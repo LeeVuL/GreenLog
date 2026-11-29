@@ -67,7 +67,7 @@
       const cl = trong.filter((v) => G.hetCachLy(v.ma));
       let html = '';
       if (cl.length) { const den = cl.map((v) => G.hetCachLy(v.ma)).sort().pop(); const ten = [...new Set(cl.map((v) => (G.laVilla(v) ? 'V' + G.soVilla(v.kv) : v.ten)))];
-        html += `<div class="bang-cl">⚠ <b>Đang cách ly thuốc</b>: ${esc(ten.slice(0, 12).join(', '))}${ten.length > 12 ? '…' : ''} đến ${G.ngayVN(den).slice(0, 5)}. Ô có dấu ⚠ là vị trí còn cách ly.</div>`; }
+        html += G.lang && G.lang() === 'en' ? `<div class="bang-cl">⚠ <b>Pesticide re-entry period</b>: ${esc(ten.slice(0, 12).join(', '))}${ten.length > 12 ? '…' : ''} until ${G.ngayVN(den).slice(0, 5)}. Tiles marked ⚠ are still restricted.</div>` : `<div class="bang-cl">⚠ <b>Đang cách ly thuốc</b>: ${esc(ten.slice(0, 12).join(', '))}${ten.length > 12 ? '…' : ''} đến ${G.ngayVN(den).slice(0, 5)}. Ô có dấu ⚠ là vị trí còn cách ly.</div>`; }
       html += `<div class="chon boc">${cums.map((c) => `<button type="button" data-cum="${esc(c)}" class="${st.cum === c ? 'dang' : ''}">${esc(c)}</button>`).join('')}</div>`;
       const nhieuMat = villa && trong.length > new Set(trong.map((v) => v.kv)).size;
       if (opt.coMat !== false && nhieuMat) html += `<div class="buoc-nho">Chọn mặt nhanh cho cả cụm</div><div class="chon">${['Cả 3', 'Trước', 'Hông', 'Sau'].map((x) => `<button type="button" data-mat="${x}" class="${(st.mat || 'Cả 3') === x ? 'dang' : ''}">${x}</button>`).join('')}</div>`;
@@ -194,7 +194,7 @@
       if ((ma.length || cum.length) && S.u.nhom !== 'Nhân viên nội bộ') {
         const ten = [...new Set(ma.map((x) => { const v = G.vt(x) || {}; return v.cum || x; }).concat(cum))];
         const den = Object.values(G._cl.vt).concat(Object.values(G._cl.cum)).sort().pop();
-        html += `<div class="canh-bao cl-homnay">⚠️ Đang cách ly thuốc: ${esc(ten.slice(0, 6).join(', '))} · đến ${G.ngayVN(den).slice(0, 5)}. Không phun chồng, báo khách tránh khu vừa phun.</div>`;
+        html += G.lang && G.lang() === 'en' ? `<div class="canh-bao cl-homnay">⚠️ Pesticide re-entry period: ${esc(ten.slice(0, 6).join(', '))} · until ${G.ngayVN(den).slice(0, 5)}. Do not spray again; ask guests to keep away from sprayed areas.</div>` : `<div class="canh-bao cl-homnay">⚠️ Đang cách ly thuốc: ${esc(ten.slice(0, 6).join(', '))} · đến ${G.ngayVN(den).slice(0, 5)}. Không phun chồng, báo khách tránh khu vừa phun.</div>`;
       }
       if (html) chao.insertAdjacentHTML('afterend', html);
       G.kiemPhieuMoi().catch(() => {});
