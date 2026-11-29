@@ -18,8 +18,8 @@
   /* việc định kỳ theo đội: mã → chức danh làm */
   const DINH_KY = {
     'Đội cơ động': { DV01: ['Cắt cỏ'], DV02: ['Bón phân + phun thuốc'], DV04: ['Bón phân + phun thuốc'], DV05: ['Bón phân + phun thuốc'],
-      DV06: ['Bón phân + phun thuốc'], DV38: ['Bón phân + phun thuốc'], DV07: ['Cắt tỉa cây bóng mát'] },
-    'Đội khu vực': { DV03: ['Nhân viên khu vực'], DV08: ['Nhân viên khu vực'], DV37: ['Nhân viên khu vực'], DV42: ['Nhân viên khu vực'] },
+      DV06: ['Bón phân + phun thuốc'], DV07: ['Cắt tỉa cây bóng mát'] },
+    'Đội khu vực': { DV03: ['Nhân viên khu vực'], DV08: ['Nhân viên khu vực'], DV37: ['Nhân viên khu vực'], DV38: ['Nhân viên khu vực'], DV42: ['Nhân viên khu vực'] }, // 0.4.10 mục 177: bón phân thủy sinh là việc Đội khu vực
   };
   G.DN_DINH_KY = DINH_KY;
   const NHOM = ['Việc hằng ngày của đội', 'Việc định kỳ còn lại trong kỳ', 'Kế hoạch tuần, phiếu, việc khác'];
