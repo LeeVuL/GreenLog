@@ -1182,7 +1182,6 @@ function caiDat() {
   const p = PropertiesService.getScriptProperties();
   Object.keys(MA).forEach(function (k) { if (MA[k]) p.setProperty(k, MA[k]); });
   p.setProperty('DULIEU_NEN', CFG.DULIEU_NEN); p.setProperty('FOLDER_ANH', CFG.FOLDER_ANH);
-  if (p.getProperty('GEMINI_KEY') && typeof chonModelGemini === 'function') { try { chonModelGemini(); } catch (e) { Logger.log('Chưa chọn được mẫu Gemini: ' + e); } }
   Logger.log('Đã lưu. VANHANH_ID = ' + p.getProperty('VANHANH_ID') + ' · CLIENT_ID ' + (p.getProperty('CLIENT_ID') ? 'có' : 'CHƯA CÓ'));
 }
 
@@ -1768,8 +1767,14 @@ function chonModelGemini() {
   const ds = (JSON.parse(r.getContentText()).models || []).filter(function (m) { return (m.supportedGenerationMethods || []).indexOf('generateContent') >= 0; }).map(function (m) { return m.name.replace(/^models\//, ''); });
   const diem = function (n) { let d = 0; if (/flash/.test(n)) d += 100; if (/lite/.test(n)) d -= 30; if (/preview|exp/.test(n)) d -= 20; if (/image|tts|audio|live|embedding|thinking|vision/.test(n)) d -= 200; const v = n.match(/gemini-(\d+(?:\.\d+)?)/); if (v) d += parseFloat(v[1]) * 10; if (/latest/.test(n)) d += 1; return d; };
   ds.sort(function (a, b) { return diem(b) - diem(a); });
-  const chon = ds[0] || ''; if (chon) PropertiesService.getScriptProperties().setProperty('GEMINI_MODEL', chon);
-  Logger.log('Mẫu Gemini dùng: ' + chon + ' (có ' + ds.length + ' mẫu: ' + ds.slice(0, 8).join(', ') + ')');
+  /* thử nhanh từng mẫu (câu ngắn), lấy mẫu đầu tiên trả lời đúng trong 12 giây */
+  let chon = ''; const thu = [];
+  ds.filter(function (n) { return diem(n) > 0; }).slice(0, 6).some(function (n) { const t0 = Date.now();
+    const rs = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + n + ':generateContent?key=' + key, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      payload: JSON.stringify({ contents: [{ parts: [{ text: 'Trả lời đúng một chữ: OK' }] }] }) });
+    const ms = Date.now() - t0; thu.push(n + ' ' + rs.getResponseCode() + ' ' + ms + 'ms');
+    if (rs.getResponseCode() === 200 && ms < 12000) { chon = n; return true; } return false; }); if (chon) PropertiesService.getScriptProperties().setProperty('GEMINI_MODEL', chon);
+  Logger.log('Mẫu Gemini dùng: ' + (chon || '(chưa chọn được)') + ' · đã thử: ' + thu.join(' | '));
   return chon;
 }
 
