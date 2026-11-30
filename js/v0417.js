@@ -45,8 +45,31 @@
   const docFile = (f) => new Promise((ok, loi) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = loi; r.readAsDataURL(f); });
   const chuDocx = async (f) => { const z = await window.JSZip.loadAsync(f); const x = await z.file('word/document.xml').async('string'); return x.replace(/<\/w:p>/g, '\n').replace(/<[^>]+>/g, '').replace(/\n{3,}/g, '\n\n'); };
   const chuXlsx = async (f) => { const rows = await G._v49.docXlsx(f); return (rows || []).map((r) => (r || []).join(' | ')).join('\n'); };
-  const MAU_THU = () => [{ ten: 'Tiệc cưới Minh – Lan', loai: 'Tiệc cưới', batDau: G.congNgay(hn(), 5) + ' 17:30', ketThuc: G.congNgay(hn(), 5) + ' 22:00', diaDiem: 'Ballroom', soKhach: 250, yeuCau: 'Cắt cỏ, dọn lá lối vào Ballroom, thêm chậu cây xanh hai bên cổng', nguonTin: 'Sales', tinCay: { ten: 0.95, batDau: 0.9, diaDiem: 0.9, soKhach: 0.6 } }];
-  const timVT = (t) => { const b = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); const x = (S.dm.vitri || []).find((v) => t && (b(v.ten) === b(t) || b(t).includes(b(v.ten)) && v.ten.length > 3)); return x || null; };
+  /* đọc sự kiện ngay trên máy, không cần Gemini (BEO Excel, Word, email chữ): ngày, giờ, địa điểm, loại, số khách, người liên hệ, sales, yêu cầu setup */
+  const THANG = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+  const z2 = (n) => String(n).padStart(2, '0');
+  const ngayTu = (x) => { if (typeof x === 'number' && x > 40000 && x < 60000) { const d = new Date(Math.round((x - 25569) * 864e5)); return d.toISOString().slice(0, 10); }
+    const t = String(x || ''); let m = t.match(/\b(\d{1,2})[-\s/]([A-Za-z]{3})[a-z]*[-\s/,]*(\d{2,4})\b/); if (m && THANG[m[2].toLowerCase()]) { const y = m[3].length === 2 ? 2000 + +m[3] : +m[3]; return `${y}-${z2(THANG[m[2].toLowerCase()])}-${z2(m[1])}`; }
+    m = t.match(/\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\b/); if (m) return `${m[3]}-${z2(m[2])}-${z2(m[1])}`; m = t.match(/\b(\d{4})-(\d{2})-(\d{2})\b/); return m ? m[0] : ''; };
+  const gioTu = (t) => { const m = String(t || '').match(/(\d{1,2})[:hH.](\d{2})?\s*(?:[-–~]|to|đến)\s*(\d{1,2})[:hH.](\d{2})?/); return m ? [`${z2(m[1])}:${m[2] || '00'}`, `${z2(m[3])}:${m[4] || '00'}`] : null; };
+  const LOAI = [[/wedding|cưới|vow renewal|ceremony/i, 'Tiệc cưới'], [/team ?building/i, 'Team building'], [/bbq|barbecue|nướng/i, 'BBQ'], [/romantic|honeymoon|proposal|cầu hôn|dinner for two/i, 'Romantic']];
+  G.docSuKienCucBo = (rows, chu) => {
+    rows = rows || String(chu || '').split('\n').map((l) => l.split(/\s*\|\s*/)); const dong = rows.map((r) => (r || []).filter((x) => x !== '' && x != null).join(' | ')); const tat = dong.join('\n');
+    const sau = (re) => { for (const r of rows) { const c = (r || []).map((x) => (x == null ? '' : x)); for (let i = 0; i < c.length; i++) { const v = String(c[i]); const m = v.match(re); if (m) { const tail = v.slice(m.index + m[0].length).replace(/^[\s:|-]+/, '').trim(); if (tail) return tail; const nx = c.slice(i + 1).find((y) => String(y).trim() !== ''); if (nx != null) return nx; } } } return ''; };
+    const duoiCot = (re) => { for (let i = 0; i < rows.length; i++) { const r = rows[i] || []; const j = r.findIndex((x) => re.test(String(x || '').trim())); if (j >= 0) { for (let k = i + 1; k < Math.min(rows.length, i + 4); k++) { const v = (rows[k] || [])[j]; if (v !== '' && v != null) return v; } } } return ''; };
+    const ngay = ngayTu(duoiCot(/^(date|ngày)$/i)) || ngayTu(sau(/\b(date|ngày tổ chức|ngày)\s*:/i)) || ngayTu(tat);
+    const gio = gioTu(duoiCot(/^(time|giờ|thời gian)$/i)) || gioTu(sau(/\b(time|giờ|thời gian)\s*:/i)) || gioTu(tat);
+    const noi = String(duoiCot(/^(venue|địa điểm|location)$/i) || sau(/\b(venue|địa điểm|location)\s*:/i) || sau(/\b(ceremony|reception|dinner)\s*:/i) || '').replace(/^'+/, '').trim();
+    const kieu = String(sau(/booking type\s*:?/i) || ''); const loai = (LOAI.find(([re]) => re.test(kieu + ' ' + tat)) || [null, 'Khác'])[1];
+    const lh = String(sau(/contact person\s*:?/i) || sau(/guest name\s*:?|tên khách\s*:/i) || '').replace(/\s*[-–]?\s*\+?\d[\d\s]{7,}$/, '').trim();
+    const sk = String(sau(/\b(pax|number of guests|no\. of guests|số khách|guests)\s*:?/i) || '').match(/\d+/); const so2 = String(sau(/\bnumber\s*:/i) || '').match(/(\d+)\s*A/i);
+    const sales = String(sau(/sales in charge\s*:?/i) || '');
+    const setup = (() => { const i = dong.findIndex((l) => /please prepare|yêu cầu|requirement/i.test(l)); return i >= 0 ? dong.slice(i, i + 6).filter((l) => !/^[A-Z&/| ]{2,}$/.test(l.trim())).join('\n').replace(/^[\s\S]*?(please prepare with|yêu cầu)\s*:?/i, '').trim() : ''; })();
+    const ten = [kieu.trim() || loai, lh].filter(Boolean).join(' · ');
+    return [{ ten: ten || 'Sự kiện', loai, batDau: ngay ? `${ngay} ${gio ? gio[0] : '00:00'}` : '', ketThuc: ngay ? `${ngay} ${gio ? gio[1] : '23:00'}` : '', diaDiem: noi, soKhach: sk ? +sk[0] : so2 ? +so2[1] : '', yeuCau: setup,
+      nguonTin: sales ? 'Sales · ' + sales.replace(/\s*\(?\+?\d[\d\s()+-]{7,}$/, '').trim() : '', tinCay: { ten: lh ? 0.8 : 0.4, batDau: ngay && gio ? 0.9 : ngay ? 0.5 : 0.1, diaDiem: noi ? 0.85 : 0.1, soKhach: sk || so2 ? 0.7 : 0.2 } }]; };
+  const timVT = (t) => { if (!t) return null; const b = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLowerCase().trim(); const tt = b(t); const vs = S.dm.vitri || [];
+    return vs.find((v) => b(v.ten) === tt) || vs.filter((v) => v.ten.length > 3 && (tt.includes(b(v.ten)) || b(v.ten).includes(tt))).sort((a, c) => Math.abs(a.ten.length - t.length) - Math.abs(c.ten.length - t.length))[0] || null; };
   const giao = (a, b) => a.bd < (b['Kết thúc'] || b['Bắt đầu']) && (a.kt || a.bd) > b['Bắt đầu'];
   async function xemTruoc(dsSK, nguon, file, maCho) {
     const cu = await G.doc('SuKien', null, 500).catch(() => []); let i = 0;
@@ -73,9 +96,14 @@
   }
   G.suKienTuFile = () => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*,.pdf,.xlsx,.docx'; inp.multiple = true;
     inp.onchange = () => chay(async () => { const fs = [...inp.files].slice(0, 4); if (!fs.length) return; let chu = ''; const tep = [];
-      for (const f of fs) { if (/\.docx$/i.test(f.name)) chu += `\nFile ${f.name}:\n` + await chuDocx(f); else if (/\.xlsx$/i.test(f.name)) chu += `\nFile ${f.name}:\n` + await chuXlsx(f); else tep.push({ ten: f.name, mime: f.type || (/\.pdf$/i.test(f.name) ? 'application/pdf' : 'image/jpeg'), data: await docFile(f) }); }
+      let rowsX = null;
+      for (const f of fs) { if (/\.docx$/i.test(f.name)) chu += `\nFile ${f.name}:\n` + await chuDocx(f); else if (/\.xlsx$/i.test(f.name)) { const r = await G._v49.docXlsx(f); rowsX = (rowsX || []).concat(r); chu += `\nFile ${f.name}:\n` + r.map((x) => (x || []).map((y) => (typeof y === 'number' && y > 40000 && y < 60000 ? ngayTu(y) : y)).join(' | ')).join('\n'); } else tep.push({ ten: f.name, mime: f.type || (/\.pdf$/i.test(f.name) ? 'application/pdf' : 'image/jpeg'), data: await docFile(f) }); }
       bao('Đang đọc ' + fs.length + ' file…');
-      let ds; if (API.thu()) { ds = MAU_THU(); bao('Chế độ chạy thử không gọi Gemini: hiện kết quả mẫu để anh xem cách làm'); } else ds = (await API.goi('ai.suKien', { tep, chu })).suKien || [];
+      /* Excel, Word: app tự đọc từng ô ngay trên máy (không đoán); ảnh, PDF: Gemini đọc (khi đăng nhập Google) */
+      let ds = [];
+      if (chu.trim()) ds = G.docSuKienCucBo(rowsX, rowsX ? '' : chu);
+      if ((!ds.length || !ds[0].batDau) && !API.thu() && (tep.length || chu.trim())) { const g = (await API.goi('ai.suKien', { tep, chu }).catch((e) => { bao('Gemini: ' + e.message, true); return {}; })).suKien || []; if (g.length) ds = g; }
+      if (!ds.length && tep.length && API.thu()) throw new Error('Chế độ chạy thử chưa đọc được ảnh, PDF (cần Gemini khi đăng nhập Google). File Excel, Word thì đọc được ngay.');
       if (!ds.length) throw new Error('Không tìm thấy sự kiện nào trong file');
       const anhLuu = tep.filter((t) => /^image\//.test(t.mime)).slice(0, 1).map((t) => 'data:' + t.mime + ';base64,' + t.data);
       xemTruoc(ds, fs.map((f) => f.name).join(', '), anhLuu.length && !API.thu() ? '' : '', null); });

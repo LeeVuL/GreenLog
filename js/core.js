@@ -11,7 +11,7 @@
   G.gioVN = (v) => { const m = String(v || '').match(/^\d{4}-(\d{2})-(\d{2})[ T](\d{2}:\d{2})/); return m ? `${m[2]}/${m[1]} ${m[3]}` : (v || ''); };
   G.thuNgan = (d) => ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][(d ? new Date(d) : new Date()).getDay()];
   G.thu = (d) => ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'][(d ? new Date(d) : new Date()).getDay()];
-  G.so = (n, k) => Number(n || 0).toLocaleString('vi-VN', { maximumFractionDigits: k == null ? 1 : k });
+  G.so = (n, k) => Number(n || 0).toLocaleString('vi-VN', { maximumFractionDigits: k == null ? 2 : k }); /* 30/11: 2 số lẻ để công tăng ca 1,25 không thành 1,3 */
   G.vt = (ma) => (G.S.dm.vitri.find((x) => x.ma === ma) || null);
   G.tenVT = (ma, khac) => { const v = G.vt(ma); return v ? `${v.ten} · ${v.kv}` : (khac || ma || ''); };
   G.cumCua = (ma) => (G.vt(ma) || {}).cum || '';
