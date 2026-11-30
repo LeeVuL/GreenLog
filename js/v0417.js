@@ -216,3 +216,61 @@
     return `<details style="margin-top:8px"><summary><b>Đã trả 7 ngày gần đây (${r.length})</b>${r.some((m) => !m['Ảnh trả'] && m['Tình trạng trả'] !== 'Mất') ? ' · <span class="chip cam">có lượt trả không ảnh</span>' : ''}</summary><div class="ds">${r.map((m) => `<div class="muc" style="gap:8px;align-items:flex-start"><div class="gian"><b>${esc(m['Mã DC'])} · ${esc(m['Tên'])}</b><div class="mo">${esc(m['Mượn cho'] || m['Người'])} · trả ${esc(G.ngayVN(String(m['Giờ trả']).slice(0, 10)).slice(0, 5))} ${esc(String(m['Giờ trả']).slice(11, 16))} · ${esc(m['Tình trạng trả'] || 'Tốt')}${m['Người nhận lại'] ? ' · ' + esc(String(m['Người nhận lại']).split(' ').pop()) + ' nhận' : ''}</div>${m['Ảnh trả'] ? `<div class="anh-tra">${G.xemAnh(m['Ảnh trả'])}</div>` : m['Tình trạng trả'] === 'Mất' ? '' : '<span class="chip cam">Không có ảnh</span>'}</div></div>`).join('')}</div></details>`; };
   const st = document.createElement('style'); st.textContent = '.anh-tra img{width:84px;height:84px;object-fit:cover;border-radius:8px;margin:4px 4px 0 0;cursor:zoom-in}'; document.head.appendChild(st);
 })();
+
+/* ============ 30/11 · Thời tiết Phú Quốc: thẻ luôn hiện ở Hôm nay / Tổng quan + màn #/thoitiet (7 ngày, từng giờ hôm nay) ============ */
+(function () {
+  const G = window.GL; const API = window.GL_API; if (!G || !API) return; const { esc } = G;
+  const so = (n, k) => G.so(+n || 0, k == null ? 0 : k);
+  const KEY = 'tt_pq2';
+  const ICON = (c, mua) => { c = +c; if (c >= 95) return '⛈'; if (c >= 80 || c >= 61) return '🌧'; if (c >= 51) return '🌦'; if (c >= 45) return '🌫'; if (c === 3) return '☁️'; if (c === 2 || c === 1) return mua >= 40 ? '🌦' : '⛅'; return mua >= 60 ? '🌧' : '☀️'; };
+  const MO_TA = (c) => { c = +c; if (c >= 95) return 'Dông'; if (c >= 80) return 'Mưa rào'; if (c >= 61) return 'Mưa'; if (c >= 51) return 'Mưa phùn'; if (c >= 45) return 'Sương mù'; if (c === 3) return 'Nhiều mây'; if (c === 2) return 'Có mây'; if (c === 1) return 'Ít mây'; return 'Nắng'; };
+  G.thoiTietDu = async (ep) => { const c = API.LS.get(KEY, null); if (!ep && c && Date.now() - c.luc < 2 * 36e5) return c;
+    try { const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=10.08&longitude=103.98&timezone=Asia%2FBangkok&forecast_days=7'
+        + '&daily=weather_code,precipitation_probability_max,precipitation_sum,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,uv_index_max'
+        + '&hourly=weather_code,precipitation_probability,precipitation,temperature_2m,wind_speed_10m&current=temperature_2m,weather_code,wind_speed_10m,relative_humidity_2m');
+      const j = await r.json(); const D = j.daily || {}; const H = j.hourly || {};
+      const ngay = (D.time || []).map((t, i) => ({ ngay: t, code: D.weather_code[i], mua: D.precipitation_probability_max[i], mm: D.precipitation_sum[i], nhiet: D.temperature_2m_max[i], thap: D.temperature_2m_min[i], gio: D.wind_speed_10m_max[i], uv: D.uv_index_max[i] }));
+      const gio = (H.time || []).map((t, i) => ({ t, code: H.weather_code[i], mua: H.precipitation_probability[i], mm: H.precipitation[i], nhiet: H.temperature_2m[i], gio: H.wind_speed_10m[i] }));
+      const out = { luc: Date.now(), ngay, gio, now: j.current || null }; API.LS.set(KEY, out);
+      API.LS.set('tt_pq', { luc: Date.now(), d: ngay.map((x) => ({ ngay: x.ngay, mua: x.mua, mm: x.mm, nhiet: x.nhiet, gio: x.gio })) }); // cho phần nhắc dời phun, bón cũ
+      return out; } catch (e) { return c || null; } };
+  const canhBao = (x) => { const c = []; if (x.mua >= 60 || x.mm >= 10) c.push(`🌧 Mưa ${x.mua}%: dời phun thuốc, bón phân, cắt cỏ`); if (x.gio >= 30) c.push(`💨 Gió ${so(x.gio)} km/h: không phun`); if (x.nhiet >= 34 && x.mua < 40) c.push(`☀️ ${so(x.nhiet)}°C: tưới sớm, tránh phun giữa trưa`); if (x.uv >= 9) c.push(`🧢 UV ${so(x.uv)}: đội nón, áo dài tay`); return c; };
+  const gioTot = (gio, ngay) => { const h = gio.filter((x) => x.t.slice(0, 10) === ngay && +x.t.slice(11, 13) >= 6 && +x.t.slice(11, 13) <= 17);
+    const ok = h.filter((x) => x.mua < 30 && x.gio < 20).map((x) => +x.t.slice(11, 13)); if (!ok.length) return 'Hôm nay không có khung giờ khô ráo, ít gió để phun';
+    const kh = []; let a = ok[0], b = ok[0]; ok.slice(1).forEach((n) => { if (n === b + 1) b = n; else { kh.push([a, b]); a = b = n; } }); kh.push([a, b]);
+    return 'Giờ hợp phun thuốc: ' + kh.map(([x, y]) => `${x}h–${y + 1}h`).join(', '); };
+  const theNho = (d) => { const hn = API.ngay(); const x = d.ngay.find((y) => y.ngay === hn) || d.ngay[0]; if (!x) return ''; const now = d.now; const cb = canhBao(x);
+    return `<a class="the tt-the tt-pq" href="#/thoitiet" style="display:block;color:inherit;text-decoration:none">
+      <div class="hang" style="gap:12px;align-items:center"><div style="font-size:40px;line-height:1">${ICON(now ? now.weather_code : x.code, x.mua)}</div>
+        <div class="gian"><b>Thời tiết Phú Quốc hôm nay</b><div class="mo">${esc(MO_TA(now ? now.weather_code : x.code))} · ${now ? 'đang ' + so(now.temperature_2m) + '°C · ' : ''}${so(x.thap)}–${so(x.nhiet)}°C · mưa ${x.mua}% · gió ${so(x.gio)} km/h</div></div><span class="mo">›</span></div>
+      <div class="tt-7">${d.ngay.slice(1, 7).map((y) => `<span><small>${esc(G.thuNgan ? G.thuNgan(y.ngay) : G.ngayVN(y.ngay).slice(0, 5))}</small><b>${ICON(y.code, y.mua)}</b><small>${so(y.nhiet)}° · ${y.mua}%</small></span>`).join('')}</div>
+      ${cb.length ? `<div class="tt-cb">${cb.map(esc).join('<br>')}</div>` : ''}<div class="mo" style="margin-top:4px">${esc(gioTot(d.gio, x.ngay))}</div></a>`; };
+  /* thẻ trên Hôm nay / Tổng quan */
+  const chen = async () => { const nd = document.getElementById('noiDung'); if (!nd || nd.querySelector('.tt-the') || nd._tt2) return;
+    if (!/^#\/(homnay|tongquan)?$/.test(location.hash || '#/')) return; if (document.body.classList.contains('la-khach')) return;
+    nd._tt2 = 1; try { const d = await G.thoiTietDu(); if (!d || !d.ngay || !d.ngay.length || nd.querySelector('.tt-the')) return;
+      nd.querySelectorAll('.canh-bao.tt-pq').forEach((x) => x.remove()); // thay dòng cảnh báo cũ
+      const ch = nd.querySelector('.chao'); const html = theNho(d);
+      if (ch) ch.insertAdjacentHTML('afterend', html); else { const dau = nd.firstElementChild; dau ? dau.insertAdjacentHTML('afterend', html) : nd.insertAdjacentHTML('afterbegin', html); } } finally { nd._tt2 = 0; } };
+  new MutationObserver(() => { clearTimeout(G._ttT); G._ttT = setTimeout(chen, 150); }).observe(document.body, { childList: true, subtree: true });
+  /* màn chi tiết */
+  G.man.thoitiet = { ten: 'Thời tiết Phú Quốc', bt: '🌦', nhom: 'Theo dõi', ph: 'homnay', cap: 1, fn: async () => {
+    const m = G.khung('Thời tiết Phú Quốc', 'Dự báo 7 ngày · từng giờ hôm nay · nguồn Open-Meteo', '#/');
+    m.innerHTML = '<div class="the mo">Đang tải dự báo…</div>';
+    const d = await G.thoiTietDu(G.man.thoitiet._moi); G.man.thoitiet._moi = 0;
+    if (!d || !d.ngay || !d.ngay.length) { m.innerHTML = '<div class="the">Chưa tải được thời tiết. Điện thoại cần có mạng, thử lại sau ít phút.</div><button class="nut chinh rong" id="ttLai">↻ Thử lại</button>'; m.querySelector('#ttLai').onclick = () => { G.man.thoitiet._moi = 1; G.taiLai(); }; return; }
+    const hn = API.ngay();
+    const gNay = +API.bayGio().slice(11, 13); const homNay = d.gio.filter((x) => x.t.slice(0, 10) === hn && +x.t.slice(11, 13) >= gNay);
+    const ds = homNay.length ? homNay : d.gio.filter((x) => x.t.slice(0, 10) === hn);
+    m.innerHTML = theNho(d).replace('<a class="the tt-the tt-pq" href="#/thoitiet"', '<div class="the tt-the"').replace(/<span class="mo">›<\/span><\/div>/, '</div>').replace(/<\/a>$/, '</div>')
+      + `<h3 class="tieu-nhom">Từng giờ hôm nay</h3><div class="the tt-gio">${ds.map((x) => `<span class="${x.mua >= 60 ? 'mua' : ''}"><small>${x.t.slice(11, 13)}h</small><b>${ICON(x.code, x.mua)}</b><small>${so(x.nhiet)}°</small><small>💧${x.mua}%</small><small>💨${so(x.gio)}</small></span>`).join('')}</div>
+      <h3 class="tieu-nhom">7 ngày tới</h3><div class="ds">${d.ngay.map((x) => { const cb = canhBao(x); return `<div class="muc" style="gap:10px;align-items:flex-start"><div style="font-size:30px">${ICON(x.code, x.mua)}</div><div class="gian"><b>${esc(G.thu ? (x.ngay === hn ? 'Hôm nay' : (G.thuNgan ? G.thuNgan(x.ngay) : '')) : '')} ${G.ngayVN(x.ngay).slice(0, 5)} · ${esc(MO_TA(x.code))}</b>
+        <div class="mo">${so(x.thap)}–${so(x.nhiet)}°C · mưa ${x.mua}%${x.mm ? ' (' + so(x.mm, 1) + ' mm)' : ''} · gió ${so(x.gio)} km/h${x.uv != null ? ' · UV ' + so(x.uv) : ''}</div>${cb.length ? `<div class="tt-cb">${cb.map(esc).join('<br>')}</div>` : ''}<div class="mo">${esc(gioTot(d.gio, x.ngay))}</div></div></div>`; }).join('')}</div>
+      <p class="mo">Cập nhật lúc ${new Date(d.luc).toTimeString().slice(0, 5)} · app tự làm mới mỗi 2 giờ · <a href="#/thoitiet" id="ttMoi">↻ Làm mới ngay</a></p>`;
+    const nut = m.querySelector('#ttMoi'); if (nut) nut.onclick = (e) => { e.preventDefault(); G.man.thoitiet._moi = 1; G.taiLai(); }; } };
+  const st = document.createElement('style');
+  st.textContent = '.tt-7{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:10px;text-align:center}.tt-7 span{display:flex;flex-direction:column;align-items:center;background:#f3f6f3;border-radius:10px;padding:4px 2px}.tt-7 b{font-size:20px;line-height:1.3}.tt-7 small{font-size:11px;opacity:.8}'
+    + '.tt-cb{margin-top:8px;padding:8px 10px;border-radius:10px;background:#fff4e5;color:#8a4b00;font-size:13px}'
+    + '.tt-gio{display:flex;gap:6px;overflow-x:auto;padding:10px}.tt-gio span{flex:0 0 56px;display:flex;flex-direction:column;align-items:center;background:#f3f6f3;border-radius:10px;padding:6px 2px}.tt-gio span.mua{background:#e6f0fb}.tt-gio b{font-size:20px}.tt-gio small{font-size:11px}';
+  document.head.appendChild(st);
+})();
