@@ -204,7 +204,7 @@
     m.innerHTML = `<div class="the"><div class="luoi2"><div><div class="so-lon">${G.so(c.tt)}</div><div class="mo">công thực tế (gồm quản lý nhà thầu)</div></div><div><div class="so-lon">${G.so(c.hd)}</div><div class="mo">công hợp đồng: T2–T7 31/ngày · CN, lễ 20/ngày</div></div></div>
       <p style="margin:10px 0 0">Chênh lệch (cộng dồn cả kỳ, ngày dư bù ngày thiếu): <b style="color:${c.chenh < 0 ? 'var(--do)' : 'var(--xanh)'}">${G.so(c.chenh)}</b></p>
       <p style="margin:4px 0 0">Bảng công tháng: hợp đồng ${G.so(c.hd)} + 12 công giám sát = <b>${G.so(c.hd + 12)}</b> → chênh lệch <b style="color:${c.chenhThang < 0 ? 'var(--do)' : 'var(--xanh)'}">${G.so(c.chenhThang)}</b> · lũy kế ${G.so(sdCu)} → <b>${G.so(sdCu + c.chenhThang)}</b></p>
-      ${c.le.length ? `<p class="mo" style="margin:6px 0 0">Ngày lễ trong kỳ: ${c.le.map(([n, t]) => `${G.ngayVN(n)} (${esc(t)})`).join(' · ')}</p>` : ''}${c.chuaDuyet ? `<p style="color:var(--do);margin:6px 0 0">${c.chuaDuyet} dòng điểm danh chưa duyệt.</p>` : ''}</div>
+      ${c.le.length ? `<p class="mo" style="margin:6px 0 0"><a href="#/ngayle">Ngày lễ trong kỳ</a>: ${c.le.map(([n, t]) => `${G.ngayVN(n)} (${esc(t)})`).join(' · ')}</p>` : ''}${c.chuaDuyet ? `<p style="color:var(--do);margin:6px 0 0">${c.chuaDuyet} dòng điểm danh chưa duyệt.</p>` : ''}</div>
       <div class="the cuon-ngang"><table class="bang"><tr><th></th>${c.ngay.map((n) => `<th style="${new Date(n).getDay() === 0 || G.laLe(n) ? 'background:#EFE3BE' : ''}">${n.slice(8)}</th>`).join('')}<th>Tổng</th></tr>
         <tr><td>Thực tế</td>${c.ngTT.map((x) => `<td>${G.so(x)}</td>`).join('')}<td><b>${G.so(c.tt)}</b></td></tr><tr><td>Hợp đồng</td>${c.ngHD.map((x) => `<td>${x}</td>`).join('')}<td><b>${c.hd}</b></td></tr>
         <tr><td>Chênh lệch</td>${c.ngTT.map((x, i) => `<td style="color:${x - c.ngHD[i] < 0 ? 'var(--do)' : 'var(--xanh)'}">${G.so(x - c.ngHD[i])}</td>`).join('')}<td><b>${G.so(c.chenh)}</b></td></tr></table></div>
@@ -212,7 +212,7 @@
     m.querySelector('#tai').onclick = () => G.taiCSV('BangCong_' + k.ten, [h].concat(rows).concat([[], ['', 'Thực tế', ''].concat(c.ngTT).concat([c.tt]), ['', 'Hợp đồng', ''].concat(c.ngHD).concat([c.hd]), ['', '12 công giám sát', ''].concat(c.ngay.map(() => '')).concat([12]), ['', 'Chênh lệch', ''].concat(c.ngTT.map((x, i) => x - c.ngHD[i])).concat([c.chenhThang])]));
   } });
   /* ngày lễ: anh chỉnh danh sách theo năm (dương + âm lịch đã đổi ngày) */
-  G.man.ngayle = { ten: 'Ngày lễ', ic: 'lich', bt: '📅', nhom: 'Quản trị', ph: 'homnay', cap: 3, an: true, fn: async () => {
+  G.man.ngayle = { ten: 'Ngày lễ', ic: 'lich', bt: '📅', nhom: 'Quản trị', ph: 'homnay', cap: 3, fn: async () => {
     const m = G.khung('Ngày lễ Việt Nam', 'CN và ngày lễ tính 20 công · lễ âm lịch đã đổi ra dương lịch', '#/baocao');
     const le = G.ngayLe(); const nam = [...new Set(Object.keys(le).map((d) => d.slice(0, 4)))];
     m.innerHTML = `<button class="nut chinh rong" id="them" style="margin-bottom:10px">＋ Thêm / sửa ngày lễ</button>${nam.map((y) => `<div class="the"><h2>Năm ${y}</h2><table class="bang">${Object.keys(le).filter((d) => d.startsWith(y)).sort().map((d) => `<tr><td>${G.ngayVN(d)}</td><td>${G.thu(d)}</td><td>${esc(le[d])}</td><td><button class="nut nho" data-bo="${d}">Bỏ</button></td></tr>`).join('')}</table></div>`).join('')}`;

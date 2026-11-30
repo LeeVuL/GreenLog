@@ -77,3 +77,9 @@
     (await cuaToi()).filter((g) => g['Hạn'] && g['Giờ nhắc'] && g['Trạng thái'] !== 'Lưu trữ' && `${g['Hạn']} ${g['Giờ nhắc']}` <= now && !da.includes(g['Mã GC'] + g['Hạn'] + g['Giờ nhắc'])).forEach((g) => { da.push(g['Mã GC'] + g['Hạn'] + g['Giờ nhắc']); bao('⏰ ' + (g['Tiêu đề'] || 'Ghi chú') + ' đến giờ'); try { new Notification('GreenLog · ' + (g['Tiêu đề'] || 'Ghi chú'), { body: String(g['Nội dung'] || '').slice(0, 100) }); } catch (e) { /* bỏ qua */ } });
     API.LS.set('gc_da_nhac', da.slice(-200)); } catch (e) { /* bỏ qua */ } }, 60000);
 })();
+
+/* 30/11: lối vào danh sách Ngày lễ từ màn Lịch (Trưởng bộ phận) */
+(function () { const G = window.GL;
+  new MutationObserver(() => { if (!/^#\/lich\b/.test(location.hash) || !G.laAnhVu || !G.laAnhVu()) return; const nd = document.getElementById('noiDung'); if (!nd || nd.querySelector('#lkNgayLe')) return;
+    nd.insertAdjacentHTML('afterbegin', '<a id="lkNgayLe" class="nut nho" href="#/ngayle" style="margin-bottom:8px;display:inline-block;text-decoration:none">🎌 Danh sách ngày lễ</a>'); }).observe(document.body, { childList: true, subtree: true });
+})();
