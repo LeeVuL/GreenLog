@@ -1,0 +1,89 @@
+/* GreenLog 0.4.17
+   Mục 196: tài khoản khách (1) Khách xem số liệu thật: link có hạn, thu hồi được, chỉ xem, ẩn bảng công, tiền, số điện thoại, ghi chú riêng; ghi nhật ký xem
+                            (2) Khách tham quan: link cố định ?thamquan=1, chạy dữ liệu mẫu trên máy khách (không qua máy chủ)
+   Mục 189: sự kiện từ ảnh, file (PDF, Excel, Word) và từ email chuyển tiếp (Gmail của tài khoản chạy Apps Script, địa chỉ có đuôi +sukien) */
+
+/* ---------------- 196 khách xem ---------------- */
+const KHACH_AN_PH = ['diemdanh', 'congnhan', 'ai'];
+const KHACH_AN_BANG = ['DiemDanh', 'DuyetCong', 'PhieuSuaCong', 'TangCa', 'GhiChu', 'MamHoc', 'NguoiDung', 'KhachXem', 'KhachXemLog', 'ChuKy', 'DuAnNTThanhToan', 'CaiDat'];
+const KHACH_AN_COT = /SĐT|Điện thoại|Gmail|Email|Đơn giá|Thành tiền|Giá trị|Số tiền|Lương|Chữ ký|Ký KS|Ký NT/i;
+function khachVao_(req) {
+  const ma = String(req.ma || '').trim(); if (!ma) throw new Error('Thiếu mã khách');
+  const r = khachHopLe_(ma); if (!r) throw new Error('Link khách đã hết hạn hoặc đã bị thu hồi');
+  const token = 'K' + Utilities.getUuid().replace(/-/g, '');
+  PropertiesService.getScriptProperties().setProperty('S_' + token, JSON.stringify({ khach: ma, het: Math.min(Date.now() + 864e5, new Date(r['Hết hạn'] + 'T23:59:59+07:00').getTime()) }));
+  ghiLo_(vh_(), 'KhachXemLog', [{ 'Mã khách': ma, 'Tên': r['Tên'], 'Giờ': bayGio_(), 'Việc': 'Mở link' }]);
+  return { token: token };
+}
+function khachHopLe_(ma) {
+  const r = bang_(vh_(), 'KhachXem').filter(function (x) { return String(x['Mã']) === ma; })[0];
+  if (!r || String(r['Thu hồi']) === 'Có' || String(r['Hết hạn']) < ngay_()) return null; return r;
+}
+function nguoiKhach_(ma) {
+  const r = khachHopLe_(ma); if (!r) return null; const q = {};
+  PHAN_HE.forEach(function (p) { q[p[0]] = KHACH_AN_PH.indexOf(p[0]) >= 0 ? 0 : 1; });
+  return { ten: 'Khách: ' + r['Tên'], gmail: '', nhom: 'Khách', vaiTro: 'Khách xem', doi: '', quyen: q, khach: true, maKhach: ma };
+}
+/* gọi từ doPost: khách chỉ được đọc, dữ liệu nhạy cảm bị bỏ */
+function khachLoc_(u, action, data) {
+  if (!u || !u.khach) return data;
+  if (['khoiDong', 'docNhieu', 'thoiTiet'].indexOf(action) < 0) throw new Error('Tài khoản khách chỉ được xem');
+  if (action === 'docNhieu') {
+    Object.keys(data).forEach(function (b) { if (KHACH_AN_BANG.indexOf(b) >= 0) { data[b] = []; return; }
+      data[b] = (data[b] || []).map(function (row) { const o = {}; Object.keys(row).forEach(function (k) { if (!KHACH_AN_COT.test(k)) o[k] = row[k]; }); return o; }); });
+  }
+  if (action === 'khoiDong') { try { ghiLo_(vh_(), 'KhachXemLog', [{ 'Mã khách': u.maKhach, 'Tên': u.ten, 'Giờ': bayGio_(), 'Việc': 'Xem app' }]); } catch (e) { /* bỏ qua */ }
+    if (data && data.congnhan) data.congnhan = data.congnhan.map(function (x) { const o = {}; Object.keys(x).forEach(function (k) { if (!/sdt|dienThoai|gmail/i.test(k)) o[k] = x[k]; }); return o; }); }
+  return data;
+}
+
+/* ---------------- 189 sự kiện từ ảnh, file, email ---------------- */
+const SK_PROMPT = 'Bạn đọc tài liệu đặt tiệc, sự kiện của resort Mövenpick Resort Waverly Phu Quoc (BEO, email của Sales, F&B, Marketing). '
+  + 'Tìm TẤT CẢ sự kiện trong tài liệu. Trả về JSON mảng, mỗi phần tử: {"ten":"","loai":"Tiệc cưới|Team building|BBQ|Romantic|Hội nghị|Khác","batDau":"YYYY-MM-DD HH:mm","ketThuc":"YYYY-MM-DD HH:mm",'
+  + '"diaDiem":"","soKhach":0,"yeuCau":"yêu cầu về cây, hoa, trang trí, dọn dẹp, cắt cỏ, che chắn… ghi ngắn","nguonTin":"người, bộ phận gửi","tinCay":{"ten":0-1,"batDau":0-1,"diaDiem":0-1,"soKhach":0-1}}. '
+  + 'Năm hiện tại ' + new Date().getFullYear() + '. Không có thông tin thì để chuỗi rỗng và tinCay thấp. Không bịa. Chỉ trả JSON.';
+function skGemini_(parts) {
+  const key = prop_('GEMINI_KEY', true); if (!key) throw new Error('Chưa có mã Gemini. Trưởng bộ phận điền GEMINI_KEY trong caiDat().');
+  const model = prop_('GEMINI_MODEL', true) || 'gemini-2.5-flash';
+  const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + key, { method: 'post', contentType: 'application/json',
+    payload: JSON.stringify({ contents: [{ parts: [{ text: SK_PROMPT }].concat(parts) }], generationConfig: { responseMimeType: 'application/json', temperature: 0.1 } }), muteHttpExceptions: true });
+  if (res.getResponseCode() === 429) throw new Error('Gemini hết lượt hôm nay (429)');
+  if (res.getResponseCode() >= 400) throw new Error('Gemini lỗi ' + res.getResponseCode());
+  const tx = ((((JSON.parse(res.getContentText()).candidates || [])[0] || {}).content || {}).parts || []).map(function (x) { return x.text || ''; }).join('');
+  let ds = []; try { ds = JSON.parse(tx.replace(/^```json|```$/g, '').trim()); } catch (e) { ds = []; } return Array.isArray(ds) ? ds : [ds];
+}
+/* r.tep: [{ten, mime, data(base64)}] (ảnh, PDF) · r.chu: chữ đã rút từ Excel, Word, email */
+function aiSuKien_(u, r) {
+  can_(u, 'sukien', 2);
+  const parts = []; if (r.chu) parts.push({ text: String(r.chu).slice(0, 30000) });
+  (r.tep || []).slice(0, 4).forEach(function (t) { if (/^(image\/|application\/pdf)/.test(t.mime)) parts.push({ inline_data: { mime_type: t.mime, data: t.data } }); });
+  if (!parts.length) throw new Error('Không có nội dung để đọc');
+  return { suKien: skGemini_(parts) };
+}
+function chuTuZip_(blob, re) { try { return Utilities.unzip(blob.setContentType('application/zip')).filter(function (f) { return re.test(f.getName()); }).map(function (f) { return f.getDataAsString().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); }).join('\n'); } catch (e) { return ''; } }
+/* chạy mỗi giờ (cài bằng caiEmailSuKien): đọc email gửi tới <gmail>+sukien@…, đọc đính kèm, đưa vào hàng chờ duyệt */
+function quetEmailSuKien() {
+  const me = Session.getEffectiveUser().getEmail(); const den = me.replace('@', '+sukien@');
+  const nhan = GmailApp.getUserLabelByName('GreenLog-SuKien') || GmailApp.createLabel('GreenLog-SuKien');
+  const th = GmailApp.search('to:' + den + ' -label:GreenLog-SuKien newer_than:14d', 0, 20); if (!th.length) return;
+  const vh = vh_(); const fol = DriveApp.getFolderById(prop_('FOLDER_ANH'));
+  th.forEach(function (t) { t.getMessages().forEach(function (m) {
+    try { const parts = [{ text: 'Email từ: ' + m.getFrom() + '\nTiêu đề: ' + m.getSubject() + '\nNgày: ' + m.getDate() + '\n\n' + m.getPlainBody().slice(0, 20000) }]; const tep = [];
+      m.getAttachments().forEach(function (a) { const mime = a.getContentType(); const ten = a.getName();
+        const f = fol.createFile(a.copyBlob()).setName('SK_' + ten); f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); tep.push(f.getUrl());
+        if (/^(image\/|application\/pdf)/.test(mime)) parts.push({ inline_data: { mime_type: mime, data: Utilities.base64Encode(a.getBytes()) } });
+        else if (/wordprocessingml|\.docx$/i.test(mime + ten)) parts.push({ text: 'File ' + ten + ':\n' + chuTuZip_(a.copyBlob(), /word\/document\.xml$/).slice(0, 20000) });
+        else if (/spreadsheetml|\.xlsx$/i.test(mime + ten)) parts.push({ text: 'File ' + ten + ':\n' + chuTuZip_(a.copyBlob(), /sharedStrings\.xml$|sheet\d+\.xml$/).slice(0, 20000) }); });
+      const ds = skGemini_(parts);
+      ghiLo_(vh, 'SuKienCho', [{ 'Mã': 'SKC' + Date.now().toString(36).toUpperCase(), 'Người gửi': m.getFrom(), 'Tiêu đề': m.getSubject(), 'Ngày nhận': Utilities.formatDate(m.getDate(), 'Asia/Ho_Chi_Minh', 'yyyy-MM-dd HH:mm'),
+        'Sự kiện (JSON)': JSON.stringify(ds), 'File': tep.join(' | '), 'Trạng thái': 'Chờ duyệt', 'Người duyệt': '', 'Giờ duyệt': '' }]);
+    } catch (e) { console.error(e); } }); t.addLabel(nhan); t.markRead(); });
+}
+/* Trưởng bộ phận chạy 1 lần: cấp quyền Gmail, tạo lịch quét mỗi giờ, ghi địa chỉ nhận vào Cài đặt */
+function caiEmailSuKien() {
+  ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'quetEmailSuKien'; }).forEach(function (t) { ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('quetEmailSuKien').timeBased().everyHours(1).create();
+  const den = Session.getEffectiveUser().getEmail().replace('@', '+sukien@');
+  ghiLo_(vh_(), 'CaiDat', [{ 'Khóa': 'Email nhận sự kiện', 'Giá trị': den }]);
+  Logger.log('Đã cài. Nhờ Sales, F&B, Marketing chuyển tiếp email đặt tiệc tới: ' + den);
+}

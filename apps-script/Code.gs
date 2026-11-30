@@ -48,6 +48,8 @@ function doPost(e) {
     if (req.action === 'dangNhap') return json_({ ok: true, data: dangNhap_(req.idToken) });
     // mục 82: link việc cho nhân viên — không đăng nhập, chỉ thao tác trong đúng 1 việc, hết hạn 18:00
     if (String(req.action).indexOf('link.') === 0 && typeof LINK_API !== 'undefined' && LINK_API[req.action]) return json_({ ok: true, data: LINK_API[req.action](req) });
+    // mục 196: khách xem bằng link có hạn
+    if (req.action === 'khach.vao') return json_({ ok: true, data: khachVao_(req) });
     const u = nguoiTuPhien_(req.token);
     if (!u) return json_({ ok: false, loi: 'HET_PHIEN' });
     const fn = API[req.action];
@@ -56,7 +58,8 @@ function doPost(e) {
     const c = CacheService.getScriptCache();
     if (req.cid) { const cu = c.get('CID_' + req.cid); if (cu) return json_(JSON.parse(cu)); }
     HOAN_ = null;
-    const out = { ok: true, data: fn(u, req) };
+    if (u.khach && ['khoiDong', 'docNhieu', 'thoiTiet'].indexOf(req.action) < 0) throw new Error('Tài khoản khách chỉ được xem');
+    const out = { ok: true, data: khachLoc_(u, req.action, fn(u, req)) };
     if (HOAN_ && req.action !== 'hoanTac') out.hoan = nhoHoan_(u, HOAN_);
     if (req.cid) { try { c.put('CID_' + req.cid, JSON.stringify(out), 21600); } catch (er) { c.put('CID_' + req.cid, JSON.stringify({ ok: true, data: { daNhan: true } }), 21600); } }
     return json_(out);
@@ -72,7 +75,7 @@ const API = {
   'diemDanh.tuDiem': ddTuDiem_, 'diemDanh.huyTuDiem': ddHuyTuDiem_, 'diemDanh.duyet': ddDuyet_,
   'dinhKy.luu': dkLuu_, 'phieu.tao': phieuTao_, 'phieu.chuyen': phieuChuyen_,
   'congNhan.duyet': cnDuyet_, 'congNhan.sua': cnSua_, 'vanChuyen.gui': vcGui_, 'hoanTac': hoanTac_, 'thoiTiet': function () { return thoiTiet_(); },
-  'ai.cay': aiCay_, 'ai.trieuChung': aiTrieuChung_, 'ai.troLy': aiTroLy_,
+  'ai.cay': aiCay_, 'ai.trieuChung': aiTrieuChung_, 'ai.troLy': aiTroLy_, 'ai.suKien': aiSuKien_,
 };
 
 /* ================= Đăng nhập, quyền ================= */
@@ -94,6 +97,7 @@ function nguoiTuPhien_(token) {
   if (!raw) return null;
   const s = JSON.parse(raw);
   if (s.het < Date.now()) { PropertiesService.getScriptProperties().deleteProperty('S_' + token); return null; }
+  if (s.khach) return nguoiKhach_(s.khach);
   return timNguoiDung_(s.email);
 }
 function timNguoiDung_(email) {

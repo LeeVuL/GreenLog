@@ -15,6 +15,7 @@ Object.assign(BANG, {
   DuAnNT: ['duan', 3], DuAnNTHoSo: ['duan', 2], DuAnNTThanhToan: ['duan', 3], // 0.4.12
   MamHoc: ['homnay', 1], // 0.4.13
   GhiChu: ['homnay', 1], // 0.4.16
+  KhachXem: ['danhmuc', 3], KhachXemLog: ['danhmuc', 3], SuKienCho: ['sukien', 2], // 0.4.17
 });
 BANG.DaoTao = ['homnay', 2];
 /* anh Pháp được ghi các bảng này dù Hôm nay chỉ Xem */

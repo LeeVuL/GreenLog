@@ -9,6 +9,13 @@
     set: (k, v) => { try { localStorage.setItem('gl_' + k, JSON.stringify(v)); } catch (e) { throw new Error('Bộ nhớ máy đầy. Vào Thêm → Dọn ảnh chạy thử (giữ nguyên dữ liệu).'); } },
     del: (k) => { try { localStorage.removeItem('gl_' + k); } catch (e) {} },
   };
+  /* mục 196: link khách. ?khach=MÃ → khách xem số liệu thật (chỉ xem) · ?thamquan=1 → khách tham quan, dữ liệu mẫu mới tinh mỗi lần mở */
+  try { const qs = new URLSearchParams(location.search);
+    const xoaThu = () => Object.keys(localStorage).filter((k) => k.startsWith('gl_tb_')).forEach((k) => localStorage.removeItem(k));
+    if (qs.get('khach')) { LS.set('che_do', 'that'); LS.set('khach_ma', qs.get('khach')); LS.del('token'); LS.del('tham_quan'); history.replaceState(null, '', location.pathname + location.hash); }
+    else if (qs.get('thamquan')) { xoaThu(); LS.set('che_do', 'thu'); LS.set('thu_i', 0); LS.set('thu_user', true); LS.set('tham_quan', 1); LS.del('token'); LS.del('khach_ma'); history.replaceState(null, '', location.pathname); }
+    else if (LS.get('tham_quan')) { xoaThu(); } /* mở lại lần sau: dữ liệu khách đã thử được xóa */
+  } catch (e) { /* bỏ qua */ }
   /* cờ "đã nạp mẫu" của dữ liệu chạy thử: bảng mẫu trống (bị xóa khi bộ nhớ đầy) thì bỏ cờ để nạp lại, không mất danh sách cây đặc biệt, SOP */
   const CO_MAU = ['mau04', 'mau_rac26b', 'va_dd59', 'mau_sop1', 'mau_sop_nt1', 'cdb_049', 'don_bongoc_049'];
   try { if (LS.get('che_do') === 'thu') { const rong = (b) => !(LS.get('tb_' + b, []) || []).length;
@@ -58,6 +65,8 @@
     return res.json();
   }
   async function goiThat(action, body) {
+    if (!LS.get('token') && LS.get('khach_ma')) { const r = await (await fetch(CFG.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'khach.vao', ma: LS.get('khach_ma') }) })).json();
+      if (!r.ok) { LS.del('khach_ma'); throw new Error(r.loi || 'Link khách không dùng được'); } LS.set('token', r.data.token); }
     const cid = GHI.includes(action) ? 'C' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) : '';
     if (cid && hang().length) { await API.guiHang(); }
     let j;
@@ -69,7 +78,7 @@
       return action === 'ghiNhieu' ? (body.dong || []) : Object.assign({ xepHang: true }, body.dong || {});
     }
     if (!j.ok) {
-      if (j.loi === 'HET_PHIEN') { LS.del('token'); location.reload(); }
+      if (j.loi === 'HET_PHIEN') { LS.del('token'); if (!LS.get('khach_ma')) location.reload(); else return goiThat(action, body); }
       throw new Error(j.loi || 'Lỗi không rõ');
     }
     if (j.hoan && !(body && body.imLang)) window.dispatchEvent(new CustomEvent('gl-hoan', { detail: j.hoan }));
@@ -400,15 +409,16 @@
   const API = {
     thu: () => LS.get('che_do') === 'thu',
     coThat: () => !!(CFG.API_URL && CFG.CLIENT_ID),
-    daDangNhap: () => (API.thu() ? !!LS.get('thu_user') : !!LS.get('token')),
+    daDangNhap: () => (API.thu() ? !!LS.get('thu_user') : !!(LS.get('token') || LS.get('khach_ma'))),
+    laKhach: () => !API.thu() && !!LS.get('khach_ma'), thamQuan: () => API.thu() && !!LS.get('tham_quan'),
     nguoiThu: NGUOI_THU,
-    async vaoThu(i) { LS.set('che_do', 'thu'); LS.set('thu_i', i); LS.set('thu_user', true); },
+    async vaoThu(i) { LS.del('tham_quan'); LS.del('khach_ma'); LS.set('che_do', 'thu'); LS.set('thu_i', i); LS.set('thu_user', true); },
     async dangNhapGoogle(idToken) {
       const j = await (await fetch(CFG.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'dangNhap', idToken }) })).json();
       if (!j.ok) throw new Error(j.loi);
-      LS.set('che_do', 'that'); LS.set('token', j.data.token);
+      LS.set('che_do', 'that'); LS.set('token', j.data.token); LS.del('tham_quan'); LS.del('khach_ma');
     },
-    dangXuat() { LS.del('token'); LS.del('thu_user'); LS.del('che_do'); },
+    dangXuat() { LS.del('token'); LS.del('thu_user'); LS.del('che_do'); LS.del('khach_ma'); LS.del('tham_quan'); },
     /* xóa dữ liệu chạy thử nhưng giữ lại dữ liệu mẫu anh đã duyệt (cây đặc biệt, SOP…): xóa cờ nạp mẫu để lần mở sau nạp lại */
     xoaDuLieuThu() { Object.keys(localStorage).filter((k) => k.startsWith('gl_tb_')).forEach((k) => localStorage.removeItem(k)); CO_MAU.forEach((k) => LS.del(k)); },
     /* chỉ bỏ ảnh trong dữ liệu chạy thử để giải phóng bộ nhớ, giữ nguyên mọi dòng */
