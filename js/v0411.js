@@ -113,8 +113,9 @@
     const ptTong = kh.length ? Math.round(kh.reduce((a, x) => a + x.pt, 0) / kh.length) : (da['Trạng thái'] === 'Hoàn thành' ? 100 : 0);
     const truoc = tc.flatMap((r) => API.dsAnh(r['Ảnh trước'])).concat(ph.flatMap((p) => API.dsAnh(p['Ảnh trước']))).slice(0, ban === 'gm' ? 3 : 6);
     const sau = tc.flatMap((r) => API.dsAnh(r['Ảnh sau'])).concat(ph.flatMap((p) => API.dsAnh(p['Ảnh sau'])), td.flatMap((t) => API.dsAnh(t['Ảnh']))).slice(0, ban === 'gm' ? 3 : 6);
-    const vtDong = vt.map((v) => ({ ten: v['Vật tư'], dvt: v['ĐVT'], kh: +v['Kế hoạch'] || 0, tt: +v['Thực tế'] || 0 })).concat(Object.keys(sp).map((k) => { const [t, u] = k.split('|'); return { ten: t, dvt: u, kh: 0, tt: sp[k] }; }))
-      .concat(bao_ ? [{ ten: 'Chất cải tạo đất hữu cơ', dvt: 'bao (25 kg)', kh: 0, tt: bao_ }] : []);
+    const ttVT = (ten) => td.reduce((s_, x) => { const f = String(x['Vật tư dùng'] || '').split(';').map((y) => y.split(':')).find((y) => y[0] && y[0].trim() === ten); return s_ + (f ? +f[1] || 0 : 0); }, 0) + (/cải tạo/i.test(ten) ? tc.reduce((s_, r) => s_ + (+r['Chất cải tạo đất hữu cơ (bao)'] || 0), 0) : 0);
+    const vtDong = vt.map((v) => ({ ten: v['Vật tư'], dvt: v['ĐVT'], kh: +v['Kế hoạch'] || 0, tt: ttVT(v['Vật tư']) })).concat(Object.keys(sp).map((k) => { const [t, u] = k.split('|'); return { ten: t, dvt: u, kh: 0, tt: sp[k] }; }))
+      .concat(bao_ && !vt.some((x) => /cải tạo/i.test(x['Vật tư'])) ? [{ ten: 'Chất cải tạo đất hữu cơ', dvt: 'bao (25 kg)', kh: 0, tt: bao_ }] : []);
     const tien = vtDong.reduce((a, v) => a + v.tt * gia(v.ten), 0);
     const kpi = [[ptTong + '%', 'Hoàn thành'], [ngay.length, 'Ngày thi công'], tongCay ? [so(tongCay), 'Cây đã trồng'] : null, m2 ? [so(m2) + ' m²', 'Cỏ'] : null, ngGio ? [so(ngGio, 1), 'Người-giờ'] : null, chuyen ? [so(chuyen), 'Chuyến vận chuyển'] : null, nguoi.length ? [nguoi.length, 'Người tham gia'] : null, tien ? [so(tien) + ' đ', 'Chi phí vật tư'] : null].filter(Boolean).slice(0, 8);
     const noiDA = G.tenVT(da['Mã vị trí']) || ''; const tq = [`${esc(da['Loại'] || 'Dự án')}${noiDA ? ' tại ' + esc(noiDA) : ''}, ${G.ngayVN(da['Bắt đầu'])} → ${G.ngayVN(da['Kết thúc'])}.`,
@@ -171,12 +172,11 @@
           if (cay.some((x) => !(+x.sl > 0))) throw new Error('Nhập số lượng từng loại cây');
           const tong = cay.reduce((s, x) => s + (+x.sl || 0), 0); const kl = v.kl !== '' && v.kl != null ? +v.kl : tong; if (!(kl > 0) && !cay.length) throw new Error('Nhập khối lượng làm hôm nay');
           const vtDung = vt.map((x, i) => (v['v' + i] ? `${x['Vật tư']}: ${v['v' + i]}` : '')).filter(Boolean).join('; ');
-          await API.goi('ghi', { bang: 'DuAnTienDo', dong: { 'Mã DA': ma, 'STT giai đoạn': gdChon.STT, 'Ngày': '', 'Khối lượng hôm nay': kl, 'Vật tư dùng': vtDung, 'Cây trồng': cay.map((x) => `${x.c.ten} ${x.sl} ${x.dvt}`).join(', '), 'Ghi chú': v.gc || '', 'Ảnh': v.anh, 'Người ghi': '' } });
-          if (cay.length) { const so = d.SoTrongCay.length; const vt0 = String(gdChon['Mã vị trí'] || da['Mã vị trí'] || '').split('|')[0].trim(); const v0 = G.vt(vt0) || {}; const baoI = vt.findIndex((x) => /cải tạo|mùn|hữu cơ/i.test(x['Vật tư']));
+          const klTD = cay.length && /trồng/i.test(gdChon['Nội dung'] || '') ? Math.max(0, kl - tong) : kl; /* giai đoạn trồng: số cây đã tính qua Sổ trồng cây, tránh cộng 2 lần */
+          await API.goi('ghi', { bang: 'DuAnTienDo', dong: { 'Mã DA': ma, 'STT giai đoạn': gdChon.STT, 'Ngày': '', 'Khối lượng hôm nay': klTD, 'Vật tư dùng': vtDung, 'Cây trồng': cay.map((x) => `${x.c.ten} ${x.sl} ${x.dvt}`).join(', '), 'Ghi chú': v.gc || '', 'Ảnh': v.anh, 'Người ghi': '' } });
+          if (cay.length) { const so = d.SoTrongCay.length; const vt0 = String(gdChon['Mã vị trí'] || da['Mã vị trí'] || '').split('|')[0].trim(); const v0 = G.vt(vt0) || {}; 
             await API.goi('ghiNhieu', { bang: 'SoTrongCay', dong: cay.map((x, i) => ({ 'STT': so + i + 1, 'Thời gian': API.ngay(), 'Khu vực': v0.kv || '', 'Mã vị trí': vt0, 'Vị trí khác': vt0 ? '' : (da['Tên'] || ''), 'Hình thức': /dặm/i.test(gdChon['Nội dung']) ? 'Trồng dặm' : 'Trồng cải tạo', 'Nguồn cây': v.nc || '', 'Mã cây': x.c.ma || '', 'Tên cây': x.c.ten, 'ĐVT': x.dvt, 'Số lượng': x.sl,
-              'Chất cải tạo đất hữu cơ (bao)': i === 0 && baoI >= 0 ? (v['v' + baoI] || '') : '', 'Ghi chú': 'Từ tiến độ dự án ' + ma + (v.gc ? ' · ' + v.gc : ''), 'Ảnh sau': i === 0 ? (v.anh || []).join(' | ') : '', 'Ảnh': i === 0 ? v.anh : [], 'Mã DA': ma, 'Mã phiếu': '', 'Người ghi': '' })) }); }
-          for (let i = 0; i < vt.length; i++) { const n = +v['v' + i] || 0; if (!n) continue; const x = vt[i];
-            await API.goi('sua', { bang: 'DuAnVatTu', khoa: { 'Mã DA': ma, 'STT giai đoạn': x['STT giai đoạn'], 'Vật tư': x['Vật tư'] }, doi: { 'Thực tế': (+x['Thực tế'] || 0) + n } }).catch(() => {}); }
+              'Chất cải tạo đất hữu cơ (bao)': '', /* đã tính qua Vật tư dùng của tiến độ */ 'Ghi chú': 'Từ tiến độ dự án ' + ma + (v.gc ? ' · ' + v.gc : ''), 'Ảnh sau': i === 0 ? (v.anh || []).join(' | ') : '', 'Ảnh': i === 0 ? v.anh : [], 'Mã DA': ma, 'Mã phiếu': '', 'Người ghi': '' })) }); }
           dong(); bao('Đã cập nhật' + (cay.length ? ` · đã ghi ${cay.length} loại cây vào Sổ trồng cây, tính vào dự án` : '')); G.taiLai(); }, e.target);
       });
     });

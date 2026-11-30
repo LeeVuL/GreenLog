@@ -36,6 +36,9 @@ const TRANG_04 = {
   TangCa: ['Ngày', 'Mã CN', 'Đội', 'Số giờ', 'Lý do', 'Ảnh', 'Người ghi', 'Trạng thái duyệt', 'Người duyệt', 'Giờ duyệt', 'Khóa'],
   DieuNguoiTam: ['Ngày', 'Mã CN', 'Từ cụm', 'Đến cụm', 'Người ghi'], LichSuKhu: ['Ngày', 'Cụm', 'Mã CN', 'Người ghi'],
   ChuKy: ['Loại tài liệu', 'Mã tài liệu', 'Vai', 'Người ký', 'Chữ ký', 'Giờ ký'],
+  DuAnNT: ['Mã DANT', 'Tên', 'Nhà thầu', 'Đại diện nhà thầu', 'SĐT nhà thầu', 'Số hợp đồng', 'Giá trị HĐ', 'Chủ đầu tư', 'Mã vị trí', 'Khởi công', 'Hoàn thành dự kiến', 'Bảo hành (tháng)', 'Phạm vi', 'Trạng thái', 'Người tạo'],
+  DuAnNTHoSo: ['Mã DANT', 'Bước', 'Mẫu', 'Số', 'Ngày', 'Nội dung', 'Ảnh', 'Ký KS', 'Ký NT', 'Người ký NT', 'Người tạo'],
+  DuAnNTThanhToan: ['Mã DANT', 'Đợt', 'Số tiền', 'Ngày', 'Điều kiện', 'Người ghi'],
   /* 0.4.11 */ KhoThuoc: ['Tên', 'Trạng thái', 'Số lượng', 'Ảnh', 'Ghi chú', 'Người', 'Giờ'],
 };
 function khoiTao04() {
