@@ -16,6 +16,8 @@
     else if (qs.get('thamquan')) { xoaThu(); LS.set('che_do', 'thu'); LS.set('thu_i', 0); LS.set('thu_user', true); LS.set('tham_quan', 1); LS.del('token'); LS.del('khach_ma'); history.replaceState(null, '', location.pathname); }
     else if (LS.get('tham_quan')) { xoaThu(); } /* mở lại lần sau: dữ liệu khách đã thử được xóa */
   } catch (e) { /* bỏ qua */ }
+  /* 30/11: đã nối máy chủ thật → máy nào đang ở chạy thử thì mở lại màn đăng nhập một lần (dữ liệu chạy thử trên máy vẫn giữ, vẫn chọn lại được) */
+  try { const C = window.GL_CONFIG || {}; if (C.API_URL && C.CLIENT_ID && LS.get('che_do') === 'thu' && !LS.get('tham_quan') && !LS.get('da_chuyen_that')) { LS.del('thu_user'); LS.set('da_chuyen_that', 1); } } catch (e) { /* bỏ qua */ }
   /* cờ "đã nạp mẫu" của dữ liệu chạy thử: bảng mẫu trống (bị xóa khi bộ nhớ đầy) thì bỏ cờ để nạp lại, không mất danh sách cây đặc biệt, SOP */
   const CO_MAU = ['mau04', 'mau_rac26b', 'va_dd59', 'mau_sop1', 'mau_sop_nt1', 'cdb_049', 'don_bongoc_049'];
   try { if (LS.get('che_do') === 'thu') { const rong = (b) => !(LS.get('tb_' + b, []) || []).length;
