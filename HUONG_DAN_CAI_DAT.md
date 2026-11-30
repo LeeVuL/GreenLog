@@ -33,6 +33,9 @@ Hiện **Phan Văn Thìn chưa có Gmail** → điền Gmail của Thìn vào. A
    - Người có quyền truy cập: **Bất kỳ ai**
 2. Bấm **Triển khai** → sao chép **URL ứng dụng web** (kết thúc bằng `/exec`).
 
+## Bước 5. Gửi Claude
+Gửi **URL /exec** và **Client ID**. Claude điền vào app và đưa lên. Sau đó mọi người mở https://leevul.github.io/GreenLog/ → **Đăng nhập bằng Gmail**.
+
 ## Bước 6. Hộp thư sự kiện riêng của GreenLog (làm khi tiện, không bắt buộc ngay)
 GreenLog **không đọc Gmail của anh**. GreenLog có hộp thư riêng: anh và Sales, F&B, Marketing tự chuyển tiếp email đặt tiệc tới đó.
 1. Tạo một Gmail mới cho GreenLog (ví dụ greenlog.movenpickpq@gmail.com). Anh tự tạo và giữ mật khẩu.
@@ -41,9 +44,6 @@ GreenLog **không đọc Gmail của anh**. GreenLog có hộp thư riêng: anh 
 4. Chọn hàm **caiHopThu** → **Chạy** → cho phép. Quyền này chỉ đọc hộp thư của chính Gmail GreenLog.
 5. Quay lại dự án GreenLog chính: điền Gmail mới vào `EMAIL_HOP_THU` trong hàm caiDat → chạy **caiDat** rồi **caiHopThuSuKien**.
 Mỗi giờ hộp thư gửi email mới về app, vào mục **Sự kiện → email chờ duyệt**.
-
-## Bước 5. Gửi Claude
-Gửi **URL /exec** và **Client ID**. Claude điền vào app và đưa lên. Sau đó mọi người mở https://leevul.github.io/GreenLog/ → **Đăng nhập bằng Gmail**.
 
 ---
 
