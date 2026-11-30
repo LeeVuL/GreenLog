@@ -136,3 +136,23 @@
         out[k] = out[k].concat(tc.map((t) => ({ 'Ngày': t['Ngày'], 'Mã CN': t['Mã CN'], 'Đội': t['Đội'], 'Buổi': 'Tăng ca', 'Trạng thái (Có mặt/Vắng/Về sớm)': 'Có mặt', 'Trạng thái': 'Có mặt', 'Công': Math.round(+t['Số giờ'] / GIO_CONG * 1000) / 1000, 'Ghi chú': 'Tăng ca ' + t['Số giờ'] + ' giờ' + (t['Lý do'] ? ' · ' + t['Lý do'] : ''), 'Tăng ca': true }))); } } catch (e) { /* bỏ qua */ }
     return out; };
 })();
+
+/* ============ 30/11 · ảnh 3 máy (Sand Man, H.Barber Surf Rake, Kubota L5018VN) ============ */
+(function () {
+  const G = window.GL; if (!G) return;
+  const ANH = { SM: ['img/may/sandman.jpg', 'Sand Man'], HB: ['img/may/hbarber.jpg', 'H.Barber Surf Rake'], KB: ['img/may/kubota.jpg', 'Kubota L5018VN'] };
+  const TEN = { 'Sand Man': 'SM', 'H.Barber': 'HB', Kubota: 'KB' };
+  G.anhMay = (ma, co) => { const a = ANH[ma] || ANH[TEN[ma]]; if (!a) return '';
+    return `<img class="anh-may ${co === 'lon' ? 'am-lon' : 'am-nho'}" src="${a[0]}" alt="${a[1]}" loading="lazy" data-xemmay="${a[0]}">`; };
+  document.addEventListener('click', (e) => { const i = e.target.closest && e.target.closest('[data-xemmay]'); if (!i) return;
+    e.preventDefault(); G.hop(i.alt, `<img src="${i.dataset.xemmay}" alt="${i.alt}" style="width:100%;border-radius:12px">`); });
+  const st = document.createElement('style');
+  st.textContent = '.anh-may{display:block;object-fit:cover;border-radius:12px;background:#eef2ee;cursor:zoom-in}.am-lon{width:100%;height:170px;margin:-2px 0 10px}.am-nho{width:100%;height:84px}.dai-may{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 12px}.dai-may small{display:block;text-align:center;margin-top:3px}.may-the2 .hang{flex-wrap:wrap}';
+  document.head.appendChild(st);
+  const nb = G.man.nb; if (!nb || !nb.fn) return; const goc = nb.fn;
+  nb.fn = async (loai, ...a) => { const r = await goc(loai, ...a); if (loai !== 'may' || !(G.q && G.q('noibo') >= 1)) return r;
+    const m = document.getElementById('noiDung'); if (m && !m.querySelector('.dai-may')) {
+      const p = m.querySelector('.khung-nd, .noi-dung') || m; const html = `<div class="dai-may">${['SM', 'HB', 'KB'].map((k) => `<div>${G.anhMay(k, 'nho')}<small class="mo">${ANH[k][1]}</small></div>`).join('')}</div>`;
+      const dau = p.querySelector('p.mo, .nhom-nut, .the'); dau ? dau.insertAdjacentHTML('beforebegin', html) : p.insertAdjacentHTML('afterbegin', html); }
+    return r; };
+})();
