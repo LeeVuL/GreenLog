@@ -170,7 +170,9 @@
   G.tomTatMuon = (dc, mu) => { const chung = dc.filter((x) => x['Loại'] === 'Chung'); const dang = mu.length; const qh = mu.filter(quaHan).length;
     const kho = chung.filter((x) => !mu.some((m) => m['Mã DC'] === x['Mã DC'])).length;
     return `<div class="the"><b>Trạng thái mượn</b><div class="hang" style="gap:6px;flex-wrap:wrap;margin-top:6px"><span class="chip xanh">🟢 Ở kho ${kho}</span><span class="chip cam">🟠 Đang cho mượn ${dang}</span>${qh ? `<span class="chip do">🔴 Quá hạn trả ${qh}</span>` : ''}</div>
-      ${mu.length ? `<div class="ds" style="margin-top:8px">${mu.map((m) => `<div class="muc"><div class="gian"><b>${esc(m['Mã DC'])} · ${esc(m['Tên'])}</b><div class="mo">${G.ttMuon(m)}</div></div></div>`).join('')}</div>` : ''}</div>`; };
+      ${mu.length ? `<div class="ds" style="margin-top:8px">${mu.map((m) => { const duoc = (G.laAnhVu && G.laAnhVu()) || m['Người'] === S.u.ten || m['Người ghi'] === S.u.ten;
+        return `<div class="muc" style="gap:8px"><div class="gian"><b>${esc(m['Mã DC'])} · ${esc(m['Tên'])}</b><div class="mo">${G.ttMuon(m)}</div></div>${duoc ? `<button class="nut chinh" data-tra="${esc(m['Mã'])}" style="min-height:44px;white-space:nowrap">↩ ${m['Mượn cho'] || (G.laAnhVu && G.laAnhVu()) ? 'Nhận lại' : 'Trả'}</button>` : ''}</div>`; }).join('')}
+      ${mu.length ? '<p class="mo" style="margin:6px 0 0">Khi đồ được mang về, bấm ↩ Nhận lại, chọn tình trạng Tốt, Hỏng hay Mất.</p>' : ''}</div>` : ''}</div>`; };
   const nguoiCho = () => { const ds = ((S.dm && S.dm.nguoi) || []).map((n) => n.ten).filter((t) => t && t !== S.u.ten); return ds; };
   G.formMuonDC = (ds, mu) => {
     if (!ds.length) return bao('Không còn dụng cụ nào ở kho để mượn');
