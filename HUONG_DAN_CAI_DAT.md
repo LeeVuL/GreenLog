@@ -1,49 +1,54 @@
-# GreenLog – Hướng dẫn nối dữ liệu thật (anh Vũ làm một lần, khoảng 20 phút)
+# GreenLog – Cài máy chủ thật (Trưởng bộ phận làm một lần, khoảng 20 phút)
 
-Tất cả làm bằng Gmail của anh. Trước khi bắt đầu, anh điền Gmail của Thìn và Trường vào trang **NguoiDung** của file GreenLog_DuLieuNen.
+Làm trên máy tính, đăng nhập Gmail levule15101994@gmail.com. Đăng nhập, cấp quyền và tạo mã đều do anh tự bấm. Xong 5 bước thì gửi Claude 2 dòng: **URL /exec** và **Client ID**.
 
-## Bước 1. Tạo dự án Apps Script
-1. Mở https://script.google.com → **Dự án mới**. Đặt tên **GreenLog**.
-2. Xóa nội dung có sẵn, tạo 3 tệp và dán đúng nội dung các tệp trong thư mục `apps-script/` của kho GreenLog:
-   - `KhoiTao.gs`
-   - `Code.gs`
-   - `Nhac.gs`
-3. Bấm **Lưu** (biểu tượng đĩa).
+## Bước 0. Kiểm tra danh sách người dùng
+Mở file **GreenLog_DuLieuNen** → trang **NguoiDung**. Mỗi người phải có Gmail ở cột Gmail.
+Hiện **Phan Văn Thìn chưa có Gmail** → điền Gmail của Thìn vào. Ai không có Gmail thì chưa đăng nhập được.
 
-## Bước 2. Chạy khởi tạo
-1. Chọn hàm **khoiTao** ở thanh trên → **Chạy**.
-2. Google hỏi quyền → **Xem xét quyền** → chọn Gmail của anh → **Nâng cao** → **Đi tới GreenLog** → **Cho phép**.
-3. Đợi khoảng 1 phút. Nhật ký hiện "Dữ liệu vận hành: … trang" là xong. Trong thư mục 01_DuLieu sẽ có thêm file **GreenLog_DuLieuVanHanh**.
+## Bước 1. Dán mã máy chủ
+1. Mở https://script.google.com → **Dự án mới** → đặt tên **GreenLog**.
+2. Mở tệp **GreenLog_MayChu.gs** (Claude gửi kèm, hoặc trong kho GitHub: thư mục `apps-script/`). Chọn tất cả, sao chép.
+3. Trong Apps Script: xóa hết nội dung tệp `Code.gs` có sẵn, dán vào, bấm **Lưu** (biểu tượng đĩa).
 
-## Bước 3. Tạo mã đăng nhập Gmail (Client ID)
-1. Mở https://console.cloud.google.com → tạo dự án **GreenLog**.
-2. **API và dịch vụ → Màn hình xin phép OAuth**: chọn **Bên ngoài**, tên ứng dụng GreenLog, email hỗ trợ là Gmail của anh → Lưu. Ở mục **Đối tượng thử nghiệm** thêm Gmail của 6 người dùng (hoặc bấm **Xuất bản ứng dụng**).
+## Bước 2. Tạo mã đăng nhập Gmail (Client ID)
+1. Mở https://console.cloud.google.com → chọn hoặc tạo dự án **GreenLog**.
+2. **API và dịch vụ → Màn hình xin phép OAuth** → **Bên ngoài** → tên ứng dụng GreenLog, email hỗ trợ là Gmail của anh → Lưu. Bấm **Xuất bản ứng dụng** để mọi người đăng nhập được.
 3. **Thông tin xác thực → Tạo thông tin xác thực → Mã ứng dụng khách OAuth** → loại **Ứng dụng web**.
    - **Nguồn gốc JavaScript được phép**: `https://leevul.github.io`
-4. Bấm Tạo → sao chép **Client ID** (dạng `....apps.googleusercontent.com`).
+4. Bấm **Tạo** → sao chép **Client ID** (dạng `....apps.googleusercontent.com`).
 
-## Bước 4. Điền mã và triển khai
-1. Trong Apps Script, mở `Code.gs`, kéo xuống cuối, hàm **caiDat**: dán Client ID vào `CLIENT_ID`, dán token Bot Zalo vào `ZALO_BOT_TOKEN`. Các mã khác để trống được.
-2. Chọn hàm **caiDat** → **Chạy**.
-3. **Triển khai → Tùy chọn triển khai mới** → loại **Ứng dụng web**:
+## Bước 3. Điền mã và khởi tạo
+1. Trong Apps Script, bấm Ctrl+F tìm `function caiDat` → dán Client ID vào giữa hai dấu nháy ở dòng `CLIENT_ID: ''`. Có mã Gemini thì dán vào `GEMINI_KEY` (không có thì để trống). Bấm **Lưu**.
+2. Ở thanh trên, chọn hàm **khoiTaoTatCa** → **Chạy**.
+3. Google hỏi quyền → **Xem xét quyền** → chọn Gmail của anh → **Nâng cao** → **Đi tới GreenLog (không an toàn)** → **Cho phép**. (Ứng dụng của chính anh nên Google báo vậy.)
+4. Đợi 1–3 phút. Nhật ký hiện **XONG** là được. Trong thư mục 01_DuLieu có thêm file **GreenLog_DuLieuVanHanh**.
+   Nếu nhật ký có dòng ⚠ thì làm theo dòng đó rồi chạy lại **khoiTaoTatCa**.
+
+## Bước 4. Triển khai
+1. **Triển khai → Tùy chọn triển khai mới** → bánh răng → **Ứng dụng web**.
    - Thực thi bằng: **Tôi**
    - Người có quyền truy cập: **Bất kỳ ai**
-4. Bấm **Triển khai** → sao chép **URL ứng dụng web** (kết thúc bằng `/exec`).
-5. Gửi Claude: **URL /exec** và **Client ID**. Claude điền vào app và đưa lên lại.
+2. Bấm **Triển khai** → sao chép **URL ứng dụng web** (kết thúc bằng `/exec`).
 
-## Bước 5. Nhắc việc qua Zalo
-1. Chọn hàm **caiTrigger** → **Chạy** (app tự nhắc mỗi ngày).
-2. Mỗi người mở Bot GreenLog trên Zalo, nhắn **Gmail của mình**.
-3. Anh chạy hàm **layChatId**. Sau đó chạy **thuGuiTin** để thử.
+## Bước 5. Gửi Claude
+Gửi **URL /exec** và **Client ID**. Claude điền vào app và đưa lên. Sau đó mọi người mở https://leevul.github.io/GreenLog/ → **Đăng nhập bằng Gmail**.
+
+---
+
+## Thử nghiệm và dữ liệu thật
+- Từ lúc nối máy chủ đến hết 19/12/2026: **thử nghiệm**. Đầu app có dòng "🧪 Đang thử nghiệm".
+- Sáng **20/12/2026**: Thêm → **Chốt thử nghiệm**. App sao lưu toàn bộ dữ liệu thử nghiệm vào thư mục 04_SaoLuu, xóa số liệu ở các bảng anh chọn, giữ danh mục. Gõ chữ **CHỐT** để xác nhận. Xong thì nhập **tồn kho đầu kỳ** ngay trên màn đó.
+
+## Khi Claude sửa máy chủ sau này
+Claude gửi tệp **GreenLog_MayChu.gs** mới → anh dán đè vào Apps Script → **Lưu** → **Triển khai → Quản lý triển khai → ✏️ → Phiên bản: Mới → Triển khai**. Đường link /exec giữ nguyên, không cần gửi lại.
+Nếu Claude dặn chạy **khoiTao04** (thêm trang, thêm cột) thì chọn hàm đó → **Chạy**.
 
 ## Mã thêm (khi cần)
 | Mã | Dùng cho | Lấy ở đâu |
 |---|---|---|
-| OPENWEATHER_KEY | Thời tiết có % mưa | openweathermap.org → đăng ký miễn phí → API keys |
-| PLANTNET_KEY | AI nhận diện cây | my.plantnet.org → đăng ký → API key |
-| GEMINI_KEY | AI phân tích triệu chứng | aistudio.google.com → Get API key |
+| GEMINI_KEY | Mầm hiểu câu hỏi, đọc ảnh sự kiện, phân tích triệu chứng | aistudio.google.com → Get API key |
+| PLANTNET_KEY | AI nhận diện cây | my.plantnet.org → API key |
+| ZALO_BOT_TOKEN | Nhắc việc qua Zalo | Bot GreenLogMVP |
 
-Điền vào hàm **caiDat**, chạy lại **caiDat**. Không cần triển khai lại.
-
-## Khi sửa mã sau này
-Dán mã mới → **Triển khai → Quản lý triển khai → ✏️ → Phiên bản: Mới → Triển khai**. Đường link /exec giữ nguyên.
+Điền vào hàm **caiDat** → chọn **caiDat** → **Chạy**. Không cần triển khai lại.

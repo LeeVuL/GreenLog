@@ -113,3 +113,52 @@ function riengKiem_(u, req) {
     if (cu().some(function (r) { return khop_(r, req.khoa) && cuaNguoiKhac(r); })) throw new Error('Đây là ghi chú của người khác');
   }
 }
+
+
+/* ===== 30/11 · Thử nghiệm từ 30/11, dữ liệu thật từ 20/12/2026: Trưởng bộ phận bấm "Chốt thử nghiệm" một lần =====
+   Sao lưu cả file vận hành sang 04_SaoLuu, xóa số liệu phát sinh của các bảng được chọn, giữ danh mục. */
+const NGAY_THAT_MAC_DINH = '2026-12-20';
+const GIU_KHI_CHOT = ['CayDacBiet', 'KhoVatTu', 'DungCu', 'KhuPhuTrach', 'ThuVienSOP', 'SOPDoc', 'CongThucPha', 'PhanQuyen', 'UyQuyen', 'ViecLapLai',
+  'GhiChu', 'MamHoc', 'KhachXem', 'AnhDaiDien', 'DeXuatThuoc', 'DeXuatCay', 'GopY', 'KyDinhKy', 'KhoThuoc', 'CaiDat', 'NguoiDung'];
+const KHONG_BAO_GIO_XOA = ['CaiDat', 'NguoiDung', 'PhanQuyen', 'UyQuyen', 'KhachXem', 'GhiChu'];
+function thuNghiemTT_() { const p = PropertiesService.getScriptProperties();
+  return { ngayThat: p.getProperty('NGAY_THAT') || NGAY_THAT_MAC_DINH, chot: p.getProperty('THU_NGHIEM_CHOT') || '', saoLuu: p.getProperty('THU_NGHIEM_SAO_LUU') || '' }; }
+function laTBP_(u) { return u && !u.khach && u.nhom === 'Trưởng bộ phận'; }
+function chotThuNghiem_(u, r) {
+  if (!laTBP_(u)) throw new Error('Chỉ Trưởng bộ phận được chốt thử nghiệm');
+  if (r.chiXem) { return { bang: vh_().getSheets().map(function (sh) { return { ten: sh.getName(), dong: Math.max(0, sh.getLastRow() - 1), giu: GIU_KHI_CHOT.indexOf(sh.getName()) >= 0, khoa: KHONG_BAO_GIO_XOA.indexOf(sh.getName()) >= 0 }; }), tt: thuNghiemTT_() }; }
+  if (String(r.xacNhan || '').trim().toUpperCase() !== 'CHỐT') throw new Error('Gõ đúng chữ CHỐT để xác nhận');
+  return voiKhoa_(function () {
+    const vh = vh_(); const tz = Session.getScriptTimeZone();
+    const ten = vh.getName() + ' – Thử nghiệm đến ' + Utilities.formatDate(new Date(), tz, 'dd/MM/yyyy HH:mm');
+    const ban = DriveApp.getFileById(vh.getId()).makeCopy(ten, DriveApp.getFolderById(CFG.FOLDER_SAOLUU));
+    let soDong = 0; const da = [];
+    [].concat(r.xoa || []).forEach(function (tenBang) {
+      if (KHONG_BAO_GIO_XOA.indexOf(tenBang) >= 0) return; const sh = vh.getSheetByName(tenBang); if (!sh) return;
+      const n = sh.getLastRow() - 1; if (n <= 0) return;
+      sh.deleteRows(2, n); quenBang_(vh, tenBang); soDong += n; da.push(tenBang);
+    });
+    const p = PropertiesService.getScriptProperties();
+    p.setProperty('THU_NGHIEM_CHOT', bayGio_()); p.setProperty('THU_NGHIEM_SAO_LUU', ban.getUrl());
+    ghi_(vh, 'NhatKyThayDoi', { 'Thời điểm': bayGio_(), 'Người': u.ten, 'Trang': '(nhiều trang)', 'Mã bản ghi': 'CHOT_THU_NGHIEM', 'Trường': da.join(', '), 'Giá trị cũ': soDong + ' dòng', 'Giá trị mới': '0', 'Lý do': 'Chốt thử nghiệm · sao lưu: ' + ban.getUrl() });
+    return { saoLuu: ban.getUrl(), soDong: soDong, bang: da, tt: thuNghiemTT_() };
+  });
+}
+/* tồn kho đầu kỳ sau khi chốt: mỗi vật tư một dòng Kiểm kê với số đếm thực tế */
+function dauKyKho_(u, r) {
+  if (!laTBP_(u)) throw new Error('Chỉ Trưởng bộ phận nhập tồn đầu kỳ');
+  const ds = [].concat(r.ds || []).filter(function (x) { return x && x.ma && +x.sl >= 0; }); if (!ds.length) return { n: 0 };
+  const gio = bayGio_();
+  ghiLo_(vh_(), 'KhoGiaoDich', ds.map(function (x, i) { return { 'Mã GD': 'GD-DK-' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyMMddHHmm') + '-' + i, 'Ngày': ngay_(), 'Giờ': gio,
+    'Mã VT': x.ma, 'Tên VT': x.ten || '', 'Loại': 'Kiểm kê', 'Số lượng': +x.sl, 'Việc': 'Tồn đầu kỳ', 'Người': u.ten, 'Ghi chú': 'Tồn đầu kỳ dữ liệu thật' }; }));
+  return { n: ds.length };
+}
+
+/* ===== Chạy MỘT LẦN khi cài lần đầu: tạo file dữ liệu vận hành, đủ các trang, lưu mã, cài lịch nhắc và hộp thư sự kiện ===== */
+function khoiTaoTatCa() {
+  khoiTao(); khoiTao04(); caiDat(); caiTrigger(); caiEmailSuKien();
+  const thieu = bang_(nen_(), 'NguoiDung').filter(function (r) { return r['Họ tên'] && !String(r['Gmail'] || '').trim(); }).map(function (r) { return r['Họ tên']; });
+  if (thieu.length) Logger.log('⚠ CHƯA CÓ GMAIL (chưa đăng nhập được): ' + thieu.join(', ') + ' → điền vào trang NguoiDung của GreenLog_DuLieuNen.');
+  if (!PropertiesService.getScriptProperties().getProperty('CLIENT_ID')) Logger.log('⚠ CHƯA CÓ CLIENT_ID → điền trong hàm caiDat rồi chạy caiDat.');
+  Logger.log('XONG. Bước tiếp: Triển khai → Tùy chọn triển khai mới → Ứng dụng web.');
+}

@@ -76,7 +76,7 @@ const API = {
   'diemDanh.tuDiem': ddTuDiem_, 'diemDanh.huyTuDiem': ddHuyTuDiem_, 'diemDanh.duyet': ddDuyet_,
   'dinhKy.luu': dkLuu_, 'phieu.tao': phieuTao_, 'phieu.chuyen': phieuChuyen_,
   'congNhan.duyet': cnDuyet_, 'congNhan.sua': cnSua_, 'vanChuyen.gui': vcGui_, 'hoanTac': hoanTac_, 'thoiTiet': function () { return thoiTiet_(); },
-  'ai.cay': aiCay_, 'ai.trieuChung': aiTrieuChung_, 'ai.troLy': aiTroLy_, 'ai.suKien': aiSuKien_,
+  'ai.cay': aiCay_, 'ai.trieuChung': aiTrieuChung_, 'ai.troLy': aiTroLy_, 'ai.suKien': aiSuKien_, 'thuNghiem.tt': function (u) { return thuNghiemTT_(); }, 'thuNghiem.chot': chotThuNghiem_, 'thuNghiem.dauKy': dauKyKho_,
 };
 
 /* ================= Đăng nhập, quyền ================= */
@@ -172,7 +172,7 @@ function khoiDong_(u) {
   thuoc.forEach(function (t) { const l = lieu.filter(function (x) { return x.ma === t.ma; })[0]; if (l) { t.lieu16 = l.lieu; t.tenNgan = l.ten; if (!t.khongPha) t.khongPha = l.khongPha; } });
   const thayCN = u.quyen.diemdanh || u.quyen.congnhan || u.quyen.baocao || u.quyen.homnay >= 3;
   return {
-    user: u, ky: ky_(ngay_()), coThoiTiet: true, coAI: !!(prop_('PLANTNET_KEY', true) || prop_('GEMINI_KEY', true)),
+    user: u, ky: ky_(ngay_()), coThoiTiet: true, thuNghiem: thuNghiemTT_(), coAI: !!(prop_('PLANTNET_KEY', true) || prop_('GEMINI_KEY', true)),
     vitri: bang_(nen, 'ViTri').map(function (r) { return { ma: r['Mã'], cum: r['Cụm'], kv: r['Khu vực'], ten: r['Vị trí'], ap: r['Áp dụng 8 việc chính'], maiChe: r['Có mái che'] || '' }; }),
     dauviec: bang_(nen, 'DauViec').map(function (r) { return { ma: r['Mã'], ten: r['Tên việc'], nhom: r['Nhóm thực hiện'], tanSuat: r['Tần suất'], anh: r['Ảnh'] }; }),
     loi: bang_(nen, 'LoiCanhQuan').map(function (r) { return { nhom: r['Nhóm'], ten: r['Loại lỗi'], muc: r['Mức độ gợi ý'] }; }),

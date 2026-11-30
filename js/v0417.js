@@ -278,3 +278,50 @@
 /* 30/11 · rà lại màn đã chốt mà đang bị ẩn khỏi menu Thêm: Túi thuốc họ dừa, Chốt năm kỳ công → hiện lại */
 (function () { const G = window.GL; if (!G || !G.man) return;
   ['tuithuoc', 'chotnam'].forEach((k) => { if (G.man[k]) G.man[k].an = false; }); })();
+
+/* ============ 30/11 · Thử nghiệm đến 19/12, dữ liệu thật từ 20/12/2026: dòng báo cho mọi người + màn "Chốt thử nghiệm" của Trưởng bộ phận ============ */
+(function () {
+  const G = window.GL; const API = window.GL_API; if (!G || !API) return; const S = G.S; const { esc, chay, bao } = G;
+  const tt = () => (S.dm && S.dm.thuNghiem) || null;
+  const dangThu = () => !API.thu() && !API.laKhach() && tt() && !tt().chot;
+  const ngayThat = () => (tt() && tt().ngayThat) || '2026-12-20';
+  const kh = G.khung; G.khung = function (...a) { const m = kh.apply(this, a);
+    try { if (dangThu() && !document.querySelector('.bang-thunghiem')) { const dau = document.querySelector('header.dau');
+      if (dau) dau.insertAdjacentHTML('beforebegin', `<div class="bang-thu bang-thunghiem">🧪 Đang thử nghiệm · dữ liệu thật tính từ ${G.ngayVN(ngayThat())}${G.laAnhVu() ? ' · <a href="#/thunghiem" style="color:inherit;font-weight:700">Chốt thử nghiệm ›</a>' : ''}</div>`); } } catch (e) { /* bỏ qua */ }
+    return m; };
+  /* gợi ý giữ / xóa từng bảng khi chốt (máy chủ cũng chặn xóa các bảng hệ thống) */
+  const TEN = { CayDacBiet: 'Danh sách cây chăm sóc đặc biệt', KhoVatTu: 'Danh mục vật tư', DungCu: 'Danh sách dụng cụ (đang cấp cho ai)', KhuPhuTrach: 'Phân khu phụ trách',
+    ThuVienSOP: 'Thư viện SOP', SOPDoc: 'Nội dung SOP', CongThucPha: 'Công thức pha thuốc', ViecLapLai: 'Việc lặp lại', GhiChu: 'Ghi chú cá nhân', MamHoc: 'Câu hỏi Mầm chưa hiểu',
+    KhachXem: 'Link khách xem', AnhDaiDien: 'Ảnh đại diện', DeXuatThuoc: 'Đề xuất thuốc, phân', DeXuatCay: 'Đề xuất cây', GopY: 'Góp ý app', KyDinhKy: 'Kỳ định kỳ', KhoThuoc: 'Tình trạng kho thuốc',
+    DiemDanh: 'Điểm danh', DuyetCong: 'Duyệt công', TangCa: 'Tăng ca', Phieu: 'Phiếu giao việc', TickDinhKy: 'Việc định kỳ đã làm', KeHoachDinhKy: 'Kế hoạch định kỳ tháng', KeHoachTuan: 'Kế hoạch tuần',
+    NhatKyPhunBon: 'Nhật ký phun, bón', VanChuyen: 'Vận chuyển', KhoGiaoDich: 'Nhập, xuất kho', DungCuMuon: 'Mượn, trả dụng cụ', DaoTao: 'Lớp đào tạo', Hop: 'Biên bản họp', DuAn: 'Dự án nội bộ', DuAnNT: 'Dự án nhà thầu', SuKien: 'Sự kiện' };
+  G.man.thunghiem = { ten: 'Chốt thử nghiệm', bt: '🧪', nhom: 'Quản trị', ph: 'homnay', cap: 3, fn: async (buoc) => {
+    const m = G.khung('Chốt thử nghiệm', 'Bắt đầu dữ liệu thật từ ' + G.ngayVN(ngayThat()), '#/them');
+    if (API.thu()) { m.innerHTML = '<div class="the">Đây là chế độ chạy thử trên máy này. Chốt thử nghiệm chỉ dùng khi app đã nối dữ liệu thật.</div>'; return; }
+    if (buoc === 'daudky' || (tt() && tt().chot)) return dauKy(m);
+    m.innerHTML = '<div class="the mo">Đang đọc các bảng dữ liệu…</div>';
+    const r = await API.goi('thuNghiem.chot', { chiXem: true }); const ds = r.bang.filter((x) => !x.khoa).sort((a, b) => (a.giu - b.giu) || (b.dong - a.dong));
+    m.innerHTML = `<div class="the the-mo"><b>Khi bấm Chốt, app sẽ:</b><ol style="margin:6px 0 0 18px;padding:0">
+        <li>Sao lưu nguyên file dữ liệu thử nghiệm vào thư mục 04_SaoLuu trên Drive (không mất gì).</li>
+        <li>Xóa số liệu ở các bảng được đánh dấu <b>Xóa</b> bên dưới.</li><li>Giữ nguyên các bảng <b>Giữ</b>, người dùng, phân quyền, ghi chú cá nhân và toàn bộ danh mục trong file Dữ liệu nền.</li></ol>
+        <p class="mo" style="margin:8px 0 0">Ảnh đã chụp vẫn nằm trong thư mục ảnh trên Drive. Sau khi chốt, anh nhập tồn kho đầu kỳ ở bước kế tiếp.</p></div>
+      <div class="ds">${ds.map((x) => `<label class="muc" style="gap:10px;cursor:pointer"><input type="checkbox" data-b="${esc(x.ten)}" ${x.giu ? '' : 'checked'} style="width:20px;height:20px"><span class="gian"><b>${esc(TEN[x.ten] || x.ten)}</b><small class="mo">${esc(x.ten)} · ${x.dong} dòng</small></span><span class="chip ${x.giu ? 'xanh' : 'cam'}" data-nhan="${esc(x.ten)}">${x.giu ? 'Giữ' : 'Xóa'}</span></label>`).join('')}</div>
+      <div class="the" style="margin-top:12px"><label class="o"><span>Gõ chữ <b>CHỐT</b> để xác nhận</span><input id="xn" autocomplete="off" placeholder="CHỐT"></label><button class="nut chinh rong" id="chot" style="min-height:56px;background:#9b2c2c">🧪 Chốt thử nghiệm · bắt đầu dữ liệu thật</button></div>`;
+    m.querySelectorAll('[data-b]').forEach((c) => { c.onchange = () => { const n = m.querySelector(`[data-nhan="${c.dataset.b}"]`); n.textContent = c.checked ? 'Xóa' : 'Giữ'; n.className = 'chip ' + (c.checked ? 'cam' : 'xanh'); }; });
+    m.querySelector('#chot').onclick = (e) => chay(async () => { const xoa = [...m.querySelectorAll('[data-b]:checked')].map((c) => c.dataset.b);
+      if (m.querySelector('#xn').value.trim().toUpperCase() !== 'CHỐT') throw new Error('Gõ đúng chữ CHỐT để xác nhận');
+      if (!(await G.xacNhan(`Sao lưu rồi xóa số liệu ở ${xoa.length} bảng. Tiếp tục?`, 'Chốt'))) return;
+      const kq = await API.goi('thuNghiem.chot', { xoa, xacNhan: 'CHỐT' }); S.dm.thuNghiem = kq.tt; document.querySelectorAll('.bang-thunghiem').forEach((x) => x.remove());
+      bao(`Đã chốt · xóa ${kq.soDong} dòng · bản sao lưu đã lưu trên Drive`); location.hash = '#/thunghiem/daudky'; }, e.target);
+  } };
+  async function dauKy(m) {
+    const vt = (await G.doc('KhoVatTu', null, 2000).catch(() => [])).filter((x) => x['Trạng thái'] !== 'Ngừng dùng');
+    const t = tt() || {};
+    m.innerHTML = `<div class="the" style="border-left:4px solid #2f7d32"><b>✓ Đã chốt thử nghiệm${t.chot ? ' lúc ' + esc(String(t.chot).slice(11, 16)) + ' ' + G.ngayVN(String(t.chot).slice(0, 10)) : ''}</b>${t.saoLuu ? `<div class="mo">Bản sao lưu dữ liệu thử nghiệm: <a href="${esc(t.saoLuu)}" target="_blank" rel="noopener">mở trên Drive</a></div>` : ''}</div>
+      <h3 class="tieu-nhom">Nhập tồn kho đầu kỳ</h3><p class="mo">Đếm thực tế trong kho rồi điền số. Bỏ trống món nào thì bỏ qua món đó. Dụng cụ đang cấp cho từng người vẫn giữ nguyên; lần kiểm tra dụng cụ ngẫu nhiên đầu tiên sẽ xác nhận lại.</p>
+      ${vt.length ? `<div class="ds">${vt.map((v) => `<div class="muc" style="gap:10px"><span class="gian"><b>${esc(v['Tên'])}</b><small class="mo">${esc(v['Nhóm'] || '')}${v['Vị trí kho'] ? ' · ' + esc(v['Vị trí kho']) : ''}</small></span><input type="number" inputmode="decimal" min="0" step="any" data-vt="${esc(v['Mã VT'])}" data-ten="${esc(v['Tên'])}" style="max-width:96px;text-align:right"><b style="min-width:36px">${esc(v['ĐVT'] || '')}</b></div>`).join('')}</div>
+        <button class="nut chinh rong" id="luuDK" style="min-height:56px;margin-top:12px">Lưu tồn đầu kỳ</button>` : G.trong('Danh mục vật tư đang trống')}`;
+    const b = m.querySelector('#luuDK'); if (b) b.onclick = (e) => chay(async () => { const ds = [...m.querySelectorAll('[data-vt]')].filter((i) => i.value !== '').map((i) => ({ ma: i.dataset.vt, ten: i.dataset.ten, sl: +String(i.value).replace(',', '.') }));
+      if (!ds.length) throw new Error('Chưa điền số nào'); const kq = await API.goi('thuNghiem.dauKy', { ds }); bao('Đã lưu tồn đầu kỳ ' + kq.n + ' món'); location.hash = '#/kho/vattu'; }, e.target);
+  }
+})();
