@@ -439,7 +439,7 @@
   if (ho && ho.bangCong) { const bc0 = ho.bangCong; ho.bangCong = (k, c) => { let h = bc0(k, c); nap();
     const ds = tcAll.filter((r) => r['Ngày'] >= k.tu && r['Ngày'] <= k.den); const tong = {}; ds.forEach((r) => { tong[r['Mã CN']] = (tong[r['Mã CN']] || 0) + (+r['Số giờ'] || 0); });
     const ks = Object.keys(tong); if (!ks.length) return h;
-    const bang = `<table style="font-size:8px;margin-top:6px;max-width:60%"><tr><th colspan="3">Tăng ca trong kỳ (giờ, đã duyệt) · không tính vào công thường</th></tr>${ks.map((ma, i) => `<tr><td class="c">${i + 1}</td><td>${esc(tenCN(ma))}</td><td class="r b">${G.so(tong[ma])} giờ</td></tr>`).join('')}<tr><td></td><td class="b">Tổng</td><td class="r b">${G.so(ks.reduce((t, x) => t + tong[x], 0))} giờ</td></tr></table>`;
+    const bang = `<table style="font-size:8px;margin-top:6px;max-width:60%"><tr><th colspan="3">Tăng ca trong kỳ (giờ, đã duyệt) · đã cộng vào công: 8 giờ = 1 công</th></tr>${ks.map((ma, i) => `<tr><td class="c">${i + 1}</td><td>${esc(tenCN(ma))}</td><td class="r b">${G.so(tong[ma])} giờ</td></tr>`).join('')}<tr><td></td><td class="b">Tổng</td><td class="r b">${G.so(ks.reduce((t, x) => t + tong[x], 0))} giờ</td></tr></table>`;
     const i = h.indexOf('<div class="grid"'); return i > 0 ? h.slice(0, i) + bang + h.slice(i) : h; }; }
 })();
 

@@ -92,3 +92,19 @@
   /* chuông Trưởng bộ phận: email sự kiện chờ duyệt */
   const ch = G.dsChuong; if (ch) G.dsChuong = async (...a) => { const out = (await ch(...a)) || []; try { if (q('sukien') >= 2 && !(API.laKhach && API.laKhach())) { const n = (await G.doc('SuKienCho').catch(() => [])).filter((x) => x['Trạng thái'] === 'Chờ duyệt').length; if (n) out.unshift({ ten: `📨 ${n} email sự kiện chờ duyệt`, phu: 'Sales, F&B, Marketing gửi', link: 'sukien' }); } } catch (e) { /* bỏ qua */ } return out; };
 })();
+
+/* ============ 190 (30/11): giờ tăng ca đã duyệt cộng vào công: 8 giờ = 1 công (1 ca + tăng ca 2 giờ = 1,25 công) ============
+   khi đọc Điểm danh để tính công (bảng công, nhật ký, báo cáo, họp, bảng điểm PQC…), app thêm 1 dòng "Tăng ca" cho mỗi người có tăng ca đã duyệt;
+   riêng màn Điểm danh không thêm để không lẫn vào danh sách điểm danh */
+(function () {
+  const API = window.GL_API; const GIO_CONG = 8;
+  const goi0 = API.goi.bind(API);
+  API.goi = async function (l, r) { const out = await goi0(l, r);
+    try { if (l !== 'docNhieu' || !r || !Array.isArray(r.ds) || r.khongTC || /^#\/diemdanh/.test(location.hash)) return out;
+      const dd = r.ds.filter((x) => x.bang === 'DiemDanh' && !(x.loc && x.loc['Buổi'])); if (!dd.length) return out;
+      for (const x of dd) { const k = x.ten || 'DiemDanh'; const loc = Object.assign({}, x.loc || {}); delete loc['Trạng thái (Có mặt/Vắng/Về sớm)']; delete loc['Trạng thái'];
+        const tc = ((await goi0('docNhieu', { ds: [{ bang: 'TangCa', loc }] }).catch(() => ({}))).TangCa || []).filter((t) => t['Trạng thái duyệt'] === 'Đã duyệt' && +t['Số giờ'] > 0);
+        if (!tc.length || !out[k]) continue;
+        out[k] = out[k].concat(tc.map((t) => ({ 'Ngày': t['Ngày'], 'Mã CN': t['Mã CN'], 'Đội': t['Đội'], 'Buổi': 'Tăng ca', 'Trạng thái (Có mặt/Vắng/Về sớm)': 'Có mặt', 'Trạng thái': 'Có mặt', 'Công': Math.round(+t['Số giờ'] / GIO_CONG * 1000) / 1000, 'Ghi chú': 'Tăng ca ' + t['Số giờ'] + ' giờ' + (t['Lý do'] ? ' · ' + t['Lý do'] : ''), 'Tăng ca': true }))); } } catch (e) { /* bỏ qua */ }
+    return out; };
+})();
