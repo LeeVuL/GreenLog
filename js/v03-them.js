@@ -198,7 +198,7 @@
     else if (st.xem === 'Tháng') { tu = st.chon.slice(0, 7) + '-01'; den = API.ngay(new Date(y, mo, 0)); } else { tu = y + '-01-01'; den = y + '-12-31'; }
     const m = G.khung('Lịch', st.xem === 'Năm' ? 'Năm ' + y : st.xem === 'Tháng' ? `Tháng ${mo}/${y}` : st.xem === 'Tuần' ? `Tuần ${G.ngayVN(tu).slice(0, 5)}–${G.ngayVN(den).slice(0, 5)}` : `${G.thu(st.chon)} ${G.ngayVN(st.chon)}`);
     const can = (b) => q(API.BANG[b][0]) >= 1; const ds = [];
-    [['SuKien'], ['DuAnGiaiDoan'], ['Phieu', 500], ['KeHoachDinhKy', 3000], ['ViecLapLai'], ['NhatKyPhunBon', 500], ['Hop', 300], ['DaoTao', 300], ['KeHoachTuan', 1000]].forEach(([b, n]) => { if (API.BANG[b] && can(b)) ds.push({ bang: b, gioiHan: n }); });
+    [['SuKien'], ['DuAnGiaiDoan'], ['Phieu', 500], ['KeHoachDinhKy', 3000], ['ViecLapLai'], ['NhatKyPhunBon', 500], ['Hop', 300], ['DaoTao', 300], ['KeHoachTuan', 1000], ['GhiChu', 1000]].forEach(([b, n]) => { if (API.BANG[b] && can(b)) ds.push({ bang: b, gioiHan: n }); });
     const d = await API.goi('docNhieu', { ds });
     const su = {}; const themSK = (ngay, loai, ten, link) => { if (ngay >= tu && ngay <= den) (su[ngay] = su[ngay] || []).push({ loai, ten, link }); };
     const moiNgay = (a, b, fn) => { let n = a < tu ? tu : a; const e = b > den ? den : b; let i = 0; while (n && n <= e && i++ < 400) { fn(n); n = G.congNgay(n, 1); } };
@@ -210,6 +210,7 @@
     (d.NhatKyPhunBon || []).filter((p) => +p['Cách ly dài nhất (ngày)'] > 0).forEach((p) => moiNgay(ngayCua(p['Ngày giờ']), p['Hết cách ly'], (n) => themSK(n, 'cachly', '⚠️ Cách ly ' + G.tenVT(p['Mã vị trí'], p['Vị trí chi tiết'] || p['Cụm']), 'phunbon')));
     (d.Hop || []).forEach((h) => themSK(ngayCua(h['Bắt đầu']), 'sukien', '👥 Họp: ' + h['Tiêu đề'], 'hop'));
     (d.DaoTao || []).forEach((h) => themSK(h['Ngày'], 'duan', '🎓 Đào tạo: ' + h['Nội dung'], 'daotao'));
+    (d.GhiChu || []).filter((g) => g['Người ghi'] === S.u.ten && g['Hạn'] && !['Lưu trữ', 'Đã xóa'].includes(g['Trạng thái'])).forEach((g) => themSK(g['Hạn'], 'cao', '📝 ' + (g['Tiêu đề'] || String(g['Nội dung']).slice(0, 40)) + (g['Giờ nhắc'] ? ' · ' + g['Giờ nhắc'] : ''), 'ghichu/' + g['Mã GC']));
     moiNgay(tu, den, (n) => { const dd = new Date(n + 'T00:00:00'); (d.ViecLapLai || []).forEach((r) => { if (G.denHanLapLai && G.denHanLapLai(r, dd)) themSK(n, 'xam', '🔁 ' + r['Nội dung'], 'laplai'); }); G.lichNoiBo(dd).forEach((x) => themSK(n, 'xam', '🔧 ' + x[1], 'nb/may')); });
     (S.dm.ngayle || []).forEach((l) => { const p = String(l.ngay).split('/'); if (p.length === 3) themSK(`${p[2]}-${p[1]}-${p[0]}`, 'xam', '🎌 ' + l.ten, 'lich'); });
     const dsNgay = (n) => `<div class="ds">${(su[n] || []).map((e) => `<a class="muc" href="#/${e.link}" style="color:inherit;text-decoration:none"><span class="cham c-${e.loai}"></span><span class="gian">${esc(e.ten)}</span>›</a>`).join('') || '<div class="muc mo">Không có việc</div>'}</div>`;

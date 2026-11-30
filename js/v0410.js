@@ -577,7 +577,7 @@
         anh ? ['nhac_nho', '📣 Nhắc nhở (từ Zalo bộ phận khác)', () => G.moNhacNho()] : null,
         anh ? ['hop', '👥 Họp đột xuất', () => { location.hash = '#/hop/dxmoi'; }] : null,
         anh ? ['lich', '📌 Ghi chú đưa vào họp', () => G.ghimHop({ loai: 'Ghi chú', tieuDe: '' })] : null]],
-      ['Khác', [['dao_tao', '🎓 Đăng ký lớp đào tạo', () => { location.hash = '#/daotao/moi'; }]]],
+      ['Khác', [['lich', '📝 Ghi chú', () => G.moGhiChu(false)], ['lich', '☑ Danh sách việc', () => G.moGhiChu(true)], ['dao_tao', '🎓 Đăng ký lớp đào tạo', () => { location.hash = '#/daotao/moi'; }]]],
     ].map(([t, ds]) => [t, ds.filter(Boolean)]).filter((x) => x[1].length);
     const tat = nhom.flatMap((x) => x[1]); let i = 0;
     G.hop('Tạo mới', nhom.map(([t, ds]) => `<h3 class="tieu-nhom" style="margin:10px 0 2px">${esc(t)}</h3><div class="ds">${ds.map((x) => `<button class="muc" data-i="${i++}" style="width:100%;border:0;background:none;text-align:left;font:inherit;cursor:pointer">${G.ic(x[0], 34)}<b class="gian">${esc(x[1])}</b>›</button>`).join('')}</div>`).join(''), (o, dong) => {
