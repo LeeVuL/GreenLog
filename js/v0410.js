@@ -43,7 +43,8 @@
       const vt = {}; const cum = {};
       ds.filter((r) => +r['Cách ly dài nhất (ngày)'] > 0 && r['Hết cách ly'] >= hn()).forEach((r) => {
         const den = r['Hết cách ly'];
-        if (r['Mã vị trí']) { if (!vt[r['Mã vị trí']] || vt[r['Mã vị trí']] < den) vt[r['Mã vị trí']] = den; }
+        const ds_ = String(r['Mã vị trí'] || '').split('|').map((x) => x.trim()).filter(Boolean);
+        if (ds_.length) ds_.forEach((m_) => { if (!vt[m_] || vt[m_] < den) vt[m_] = den; });
         else if (r['Cụm']) { if (!cum[r['Cụm']] || cum[r['Cụm']] < den) cum[r['Cụm']] = den; }
       });
       const doi = JSON.stringify([vt, cum]) !== JSON.stringify([G._cl.vt, G._cl.cum]);
@@ -52,6 +53,8 @@
     } catch (e) { /* bỏ qua */ }
     return G._cl;
   };
+  /* lưu nhật ký phun xong thì cập nhật cảnh báo ngay, không chờ 60 giây */
+  { const g0 = API.goi.bind(API); API.goi = function (l, r) { const p = g0(l, r); if (r && r.bang === 'NhatKyPhunBon' && /^ghi/.test(l)) Promise.resolve(p).then(() => { G._cl.luc = 0; setTimeout(() => G.taiCachLy(), 300); }).catch(() => {}); return p; }; }
   G.hetCachLy = (ma) => { const v = G.vt(ma) || {}; const a = G._cl.vt[ma] || ''; const b = (v.cum && G._cl.cum[v.cum]) || ''; return a > b ? a : b; };
 
   /* ============ 176 + 199 + 200 · bảng chọn vị trí ============ */
@@ -526,13 +529,17 @@
     const con = tron(giu.filter((x) => !da.has(x['Mã DC'])), r['Người'] + thang);
     const lan = Math.min(4, +r['Lần'] || 1); const conLan = Math.max(1, 4 - lan + 1);
     const n = lan >= 4 ? con.length : Math.ceil(con.length / conLan);
-    return { phan: con.slice(0, n), da: giu.filter((x) => da.has(x['Mã DC'])).length, tong: giu.length };
+    /* món vừa cấp phát (kể cả cấp lại sau mất, hỏng) sau lần kiểm gần nhất: luôn kiểm ở lần kế tiếp */
+    const moc = rows.map((x) => String(x['Giờ nộp'] || x['Ngày giao'] || '').slice(0, 10)).sort().pop() || '';
+    const moi = giu.filter((x) => String(x['Ngày giao'] || '').slice(0, 10) > moc && String(x['Ngày giao'] || '').slice(0, 7) === thang);
+    const phan = con.slice(0, n); moi.forEach((x) => { if (!phan.includes(x)) phan.push(x); });
+    return { phan, moi: moi.length, da: giu.filter((x) => da.has(x['Mã DC'])).length, tong: giu.length };
   };
   const K = G._kho; if (!K) return;
   K.formKiemTra = (r, giu) => chay(async () => {
-    const { phan, da, tong } = await G.phanKiemDC(r, giu);
+    const { phan, da, tong, moi } = await G.phanKiemDC(r, giu);
     if (!phan.length) { bao(`Tháng này đã kiểm đủ ${tong}/${tong} món`); return; }
-    G.hop(`Kiểm tra dụng cụ · lần ${r['Lần']}/4`, `<p class="mo" style="margin-top:0">Hôm nay kiểm <b>${phan.length} món</b> dưới đây (tháng này đã kiểm ${da}/${tong}). Bày ra, chụp ảnh, bỏ chọn món nào không đủ hoặc bị hỏng.</p><div class="ds">${phan.map((x) => `<label class="muc"><input type="checkbox" data-c="${esc(x['Mã DC'])}" checked> <span class="gian">${esc(x['Mã DC'])} · ${esc(x['Tên'])}</span></label>`).join('')}</div><div id="f"></div><button class="nut chinh rong" id="l">Gửi</button>`, (o, dong) => {
+    G.hop(`Kiểm tra dụng cụ · lần ${r['Lần']}/4`, `<p class="mo" style="margin-top:0">Hôm nay kiểm <b>${phan.length} món</b> dưới đây (tháng này đã kiểm ${da}/${tong}${moi ? `, có ${moi} món mới cấp phát` : ''}). Bày ra, chụp ảnh, bỏ chọn món nào không đủ hoặc bị hỏng.</p><div class="ds">${phan.map((x) => `<label class="muc"><input type="checkbox" data-c="${esc(x['Mã DC'])}" checked> <span class="gian">${esc(x['Mã DC'])} · ${esc(x['Tên'])}</span></label>`).join('')}</div><div id="f"></div><button class="nut chinh rong" id="l">Gửi</button>`, (o, dong) => {
       const lay = G.form(o.querySelector('#f'), [{ k: 'anh', nhan: 'Ảnh các món trên', loai: 'anh', bb: true, toiDa: 3 }, { k: 'gc', nhan: 'Ghi chú (món thiếu, hỏng thế nào)', loai: 'mota' }]);
       o.querySelector('#l').onclick = (e) => chay(async () => { const v = lay(); const thieu = phan.filter((x) => !o.querySelector(`[data-c="${x['Mã DC']}"]`).checked);
         if (thieu.length && !v.gc) throw new Error('Ghi rõ món thiếu, hỏng thế nào');

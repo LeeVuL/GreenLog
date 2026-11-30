@@ -182,11 +182,11 @@
   /* ------------------------------------------------------------------ giọng nói ------------------------------------------------------------------ */
   const LS = API.LS;
   const giongVi = () => { const v = (window.speechSynthesis && speechSynthesis.getVoices()) || []; const vi = v.filter((x) => /^vi/i.test(x.lang)); if (!vi.length) return null;
-    const nam = LS.get('mam_giong', 'nu') === 'nam'; const tot = (x) => (/Natural|Online|Neural|Google|Premium|Enhanced/i.test(x.name) ? 2 : 0) + (nam ? (/NamMinh|male|An\b|Nam/i.test(x.name) ? 3 : 0) : (/HoaiMy|Linh|female|My\b/i.test(x.name) ? 3 : 0));
+    const nam = LS.get('mam_giong', 'tre') === 'nam'; const tot = (x) => (/Natural|Online|Neural|Google|Premium|Enhanced/i.test(x.name) ? 2 : 0) + (nam ? (/NamMinh|male|An\b|Nam/i.test(x.name) ? 3 : 0) : (/HoaiMy|Linh|female|My\b/i.test(x.name) ? 3 : 0));
     return vi.sort((a, b) => tot(b) - tot(a))[0]; };
   if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => {};
   G.mamNoi = (text) => new Promise((ok) => { try { if (!window.speechSynthesis || LS.get('mam_tat_tieng', false)) return ok(false); const g = giongVi(); if (!g) return ok(false);
-    speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(String(text).replace(/[◯✓◐⏰🔧🧰📦🔴⚠•🐛]/gu, '').replace(/\n/g, '. ').slice(0, 600)); u.voice = g; u.lang = g.lang; u.rate = 1; u.onend = () => ok(true); u.onerror = () => ok(false); speechSynthesis.speak(u); setTimeout(() => ok(true), 20000); } catch (e) { ok(false); } });
+    speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(String(text).replace(/[◯✓◐⏰🔧🧰📦🔴⚠•🐛]/gu, '').replace(/\n/g, '. ').slice(0, 600)); u.voice = g; u.lang = g.lang; const tre = LS.get('mam_giong', 'tre') === 'tre'; u.rate = tre ? 1.08 : 1; u.pitch = tre ? 1.75 : 1; /* 192: giọng trẻ con (mặc định) */ u.onend = () => ok(true); u.onerror = () => ok(false); speechSynthesis.speak(u); setTimeout(() => ok(true), 20000); } catch (e) { ok(false); } });
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   G.mamNghe = () => new Promise((ok) => { if (!SR) return ok(null); try { const r = new SR(); r.lang = en() ? 'en-US' : 'vi-VN'; r.interimResults = false; r.maxAlternatives = 1; let xong = false;
     r.onresult = (e) => { xong = true; ok(e.results[0][0].transcript); }; r.onerror = () => { if (!xong) ok(null); }; r.onend = () => { if (!xong) ok(null); }; r.start(); G._mamSR = r; } catch (e) { ok(null); } });
@@ -210,7 +210,7 @@
   /* cài đặt: giọng đọc, tắt tiếng, công tắc Gọi Mầm ơi */
   const cd0 = G.theCaiDat; const gan0 = G.ganCaiDat;
   if (cd0) G.theCaiDat = () => cd0() + `<div class="the"><h2>${G.ROBOT(28)} Mầm</h2>
-    <div class="mo" style="margin-bottom:4px">Giọng đọc</div><div class="chon" id="mamGiong">${[['nu', 'Giọng nữ'], ['nam', 'Giọng nam'], ['tat', 'Không đọc']].map(([k, t]) => `<button type="button" data-g="${k}" class="${(LS.get('mam_tat_tieng', false) ? 'tat' : LS.get('mam_giong', 'nu')) === k ? 'dang' : ''}">${t}</button>`).join('')}</div>
+    <div class="mo" style="margin-bottom:4px">Giọng đọc</div><div class="chon" id="mamGiong">${[['tre', 'Giọng bé Mầm'], ['nu', 'Giọng nữ'], ['nam', 'Giọng nam'], ['tat', 'Không đọc']].map(([k, t]) => `<button type="button" data-g="${k}" class="${(LS.get('mam_tat_tieng', false) ? 'tat' : LS.get('mam_giong', 'tre')) === k ? 'dang' : ''}">${t}</button>`).join('')}</div>
     <p class="mo" style="margin:4px 0 8px">${giongVi() ? 'Đang dùng: ' + esc(giongVi().name) : 'Máy này chưa có giọng tiếng Việt, Mầm chỉ hiện chữ.'}</p><button type="button" class="nut nho" id="mamThu">🔊 Nghe thử</button>
     <label class="hang" style="gap:10px;margin-top:12px"><input type="checkbox" id="mamGoi" ${LS.get('mam_goi', false) ? 'checked' : ''} ${SR ? '' : 'disabled'}> <span><b>Gọi “Mầm ơi”</b><br><small class="mo">Mặc định tắt. Chỉ nghe khi đang mở app, tự tắt sau 2 phút không ai gọi, có chấm đỏ khi mic đang nghe. Không nên bật khi làm trong villa có khách.</small></span></label></div>`;
   if (gan0) G.ganCaiDat = (m) => { gan0(m);
