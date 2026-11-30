@@ -274,3 +274,7 @@
     + '.tt-gio{display:flex;gap:6px;overflow-x:auto;padding:10px}.tt-gio span{flex:0 0 56px;display:flex;flex-direction:column;align-items:center;background:#f3f6f3;border-radius:10px;padding:6px 2px}.tt-gio span.mua{background:#e6f0fb}.tt-gio b{font-size:20px}.tt-gio small{font-size:11px}';
   document.head.appendChild(st);
 })();
+
+/* 30/11 · rà lại màn đã chốt mà đang bị ẩn khỏi menu Thêm: Túi thuốc họ dừa, Chốt năm kỳ công → hiện lại */
+(function () { const G = window.GL; if (!G || !G.man) return;
+  ['tuithuoc', 'chotnam'].forEach((k) => { if (G.man[k]) G.man[k].an = false; }); })();

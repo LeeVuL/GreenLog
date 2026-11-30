@@ -87,3 +87,29 @@ function caiEmailSuKien() {
   ghiLo_(vh_(), 'CaiDat', [{ 'Khóa': 'Email nhận sự kiện', 'Giá trị': den }]);
   Logger.log('Đã cài. Nhờ Sales, F&B, Marketing chuyển tiếp email đặt tiệc tới: ' + den);
 }
+
+
+/* ===== 30/11 · Ghi chú là của riêng từng người: máy chủ chỉ trả ghi chú của chính người gọi, không ai sửa, xóa được ghi chú của người khác (kể cả Trưởng bộ phận) ===== */
+const BANG_RIENG = { GhiChu: { cot: 'Người ghi', khoa: 'Mã GC' } };
+function riengLoc_(u, action, data) {
+  if (action !== 'docNhieu' || !data || !u) return data;
+  Object.keys(BANG_RIENG).forEach(function (b) { if (data[b]) data[b] = data[b].filter(function (r) { return String(r[BANG_RIENG[b].cot] || '') === u.ten; }); });
+  return data;
+}
+function riengKiem_(u, req) {
+  const cf = req && BANG_RIENG[req.bang]; if (!cf || !u) return;
+  if (u.khach) throw new Error('Tài khoản khách không xem được ghi chú');
+  if (req.action === 'ghi' && req.dong) { req.dong[cf.cot] = u.ten; return; }
+  const cu = function () { return bang_(vh_(), req.bang); };
+  const cuaNguoiKhac = function (r) { return String(r[cf.cot] || '') && String(r[cf.cot]) !== u.ten; };
+  if (req.action === 'ghiNhieu') {
+    const ds = [].concat(req.dong || []); ds.forEach(function (d) { d[cf.cot] = u.ten; });
+    const ma = ds.map(function (d) { return String(d[cf.khoa] || ''); }).filter(String);
+    if (ma.length && cu().some(function (r) { return ma.indexOf(String(r[cf.khoa])) >= 0 && cuaNguoiKhac(r); })) throw new Error('Đây là ghi chú của người khác');
+    return;
+  }
+  if (req.action === 'sua' || req.action === 'xoa') {
+    if (req.doi && cf.cot in req.doi) req.doi[cf.cot] = u.ten;
+    if (cu().some(function (r) { return khop_(r, req.khoa) && cuaNguoiKhac(r); })) throw new Error('Đây là ghi chú của người khác');
+  }
+}

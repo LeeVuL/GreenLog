@@ -25,7 +25,7 @@
   /* ---------- màn Ghi chú ---------- */
   G.man.ghichu = { ten: 'Ghi chú', bt: '📝', nhom: 'Kế hoạch', ph: 'homnay', cap: 1, fn: async (ma) => {
     const st = G.man.ghichu.st || (G.man.ghichu.st = { tim: '', nhan: '', xem: 'Ghi chú' });
-    const m = G.khung('Ghi chú', 'Ghi chú, danh sách việc của riêng anh chị · có hạn thì hiện trên Lịch');
+    const m = G.khung('Ghi chú', '🔒 Của riêng bạn, người khác không thấy · có hạn thì hiện trên Lịch của bạn');
     const ds = await cuaToi(); const nhan = [...new Set(ds.flatMap((g) => String(g['Nhãn'] || '').split(',').map((x) => x.trim()).filter(Boolean)))];
     const ve = () => { const loc = ds.filter((g) => (st.xem === 'Lưu trữ' ? g['Trạng thái'] === 'Lưu trữ' : g['Trạng thái'] !== 'Lưu trữ') && (!st.nhan || String(g['Nhãn'] || '').split(',').map((x) => x.trim()).includes(st.nhan)) && (!st.tim || JSON.stringify([g['Tiêu đề'], g['Nội dung'], g['Danh sách'], g['Nhãn']]).toLowerCase().includes(st.tim.toLowerCase())))
         .sort((a, b) => String(b['Giờ sửa']).localeCompare(String(a['Giờ sửa'])));

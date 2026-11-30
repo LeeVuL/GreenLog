@@ -59,7 +59,8 @@ function doPost(e) {
     if (req.cid) { const cu = c.get('CID_' + req.cid); if (cu) return json_(JSON.parse(cu)); }
     HOAN_ = null;
     if (u.khach && ['khoiDong', 'docNhieu', 'thoiTiet'].indexOf(req.action) < 0) throw new Error('Tài khoản khách chỉ được xem');
-    const out = { ok: true, data: khachLoc_(u, req.action, fn(u, req)) };
+    riengKiem_(u, req);
+    const out = { ok: true, data: riengLoc_(u, req.action, khachLoc_(u, req.action, fn(u, req))) };
     if (HOAN_ && req.action !== 'hoanTac') out.hoan = nhoHoan_(u, HOAN_);
     if (req.cid) { try { c.put('CID_' + req.cid, JSON.stringify(out), 21600); } catch (er) { c.put('CID_' + req.cid, JSON.stringify({ ok: true, data: { daNhan: true } }), 21600); } }
     return json_(out);
