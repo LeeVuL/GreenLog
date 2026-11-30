@@ -143,11 +143,11 @@
   const ANH = { SM: ['img/may/sandman.jpg', 'Sand Man'], HB: ['img/may/hbarber.jpg', 'H.Barber Surf Rake'], KB: ['img/may/kubota.jpg', 'Kubota L5018VN'] };
   const TEN = { 'Sand Man': 'SM', 'H.Barber': 'HB', Kubota: 'KB' };
   G.anhMay = (ma, co) => { const a = ANH[ma] || ANH[TEN[ma]]; if (!a) return '';
-    return `<img class="anh-may ${co === 'lon' ? 'am-lon' : 'am-nho'}" src="${a[0]}" alt="${a[1]}" loading="lazy" data-xemmay="${a[0]}">`; };
+    return `<img class="anh-may ${co === 'lon' ? 'am-lon' : 'am-nho'}${(ANH[ma] ? ma : TEN[ma]) === 'SM' ? '' : ' am-nen'}" src="${a[0]}" alt="${a[1]}" loading="lazy" data-xemmay="${a[0]}">`; };
   document.addEventListener('click', (e) => { const i = e.target.closest && e.target.closest('[data-xemmay]'); if (!i) return;
     e.preventDefault(); G.hop(i.alt, `<img src="${i.dataset.xemmay}" alt="${i.alt}" style="width:100%;border-radius:12px">`); });
   const st = document.createElement('style');
-  st.textContent = '.anh-may{display:block;object-fit:cover;border-radius:12px;background:#eef2ee;cursor:zoom-in}.am-lon{width:100%;height:170px;margin:-2px 0 10px}.am-nho{width:100%;height:84px}.dai-may{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 12px}.dai-may small{display:block;text-align:center;margin-top:3px}.may-the2 .hang{flex-wrap:wrap}';
+  st.textContent = '.anh-may{display:block;object-fit:cover;border-radius:12px;background:#eef2ee;cursor:zoom-in}.am-lon{width:100%;height:170px;margin:-2px 0 10px}.am-nho{width:100%;height:84px}.dai-may{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 12px}.dai-may small{display:block;text-align:center;margin-top:3px}.may-the2 .hang{flex-wrap:wrap}.am-nen{object-fit:contain;background:#fff}';
   document.head.appendChild(st);
   const nb = G.man.nb; if (!nb || !nb.fn) return; const goc = nb.fn;
   nb.fn = async (loai, ...a) => { const r = await goc(loai, ...a); if (loai !== 'may' || !(G.q && G.q('noibo') >= 1)) return r;

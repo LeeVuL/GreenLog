@@ -152,7 +152,7 @@
     const sap = ds.filter((x) => x.tt[0] !== 'xanh');
     o.innerHTML = `<div class="nhom-nut" style="margin-bottom:10px">${laAnh() ? '<button class="nut chinh" id="nhap">＋ Nhập kho</button><button class="nut" id="moiVT">＋ Vật tư mới</button>' : ''}${laNB() ? '<button class="nut chinh" id="lay">📤 Xuất kho</button>' : ''}</div>
       ${sap.length ? `<div class="the the-do"><b>${sap.length} món sắp hết hoặc đã hết</b><div class="mo">${sap.map((x) => esc(x.v['Tên'])).join(', ')}</div></div>` : ''}
-      ${ds.length ? Object.keys(nhom).map((n) => `<h3 class="tieu-nhom">${esc(n)}</h3><div class="luoi-vt">${nhom[n].map((x) => `<button type="button" class="the vt-o vt-${x.tt[0]}" data-vt="${esc(x.v['Mã VT'])}">
+      ${ds.length ? Object.keys(nhom).map((n) => `<h3 class="tieu-nhom">${esc(n)}</h3><div class="luoi-vt">${nhom[n].map((x) => `<button type="button" class="the vt-o vt-${x.tt[0]}" data-vt="${esc(x.v['Mã VT'])}">${anhVT(x.v)}
         <span class="gian"><b>${esc(x.v['Tên'])}</b><small class="mo">${esc(x.v['Vị trí kho'] || '')}${x.v['Người dùng'] ? ' · ' + esc(x.v['Người dùng']) : ''}</small></span>
         <span class="vt-so"><b>${so(x.t)}</b> <small>${esc(x.v['ĐVT'])}</small></span><span class="chip ${x.tt[0]}">${x.tt[1]}</span>${x.nd != null ? `<small class="mo">đủ khoảng ${x.nd} ngày</small>` : ''}</button>`).join('')}</div>`).join('')
       : G.trong(laAnh() ? 'Chưa có vật tư. Bấm ＋ Vật tư mới để lập danh mục kho.' : 'Kho chưa có vật tư.')}
@@ -163,7 +163,8 @@
     if (b('lay')) b('lay').onclick = () => formLay(k, null);
     o.querySelectorAll('[data-vt]').forEach((x) => { x.onclick = () => theVT(k, x.dataset.vt); });
   }
-  const chonVTHtml = (ds, k) => `<div class="luoi-vt vt-chon">${ds.map((v) => `<button type="button" class="the vt-o" data-c="${esc(v['Mã VT'])}"><b>${esc(v['Tên'])}</b><small class="mo">Còn ${so(ton(k.gd, v['Mã VT']))} ${esc(v['ĐVT'])}</small></button>`).join('')}</div>`;
+  const anhVT = (v, c) => { const a = API.dsAnh(v && v['Ảnh'])[0]; return a ? `<img class="vt-anh ${c || ''}" src="${esc(API.anhUrl(a))}" alt="" loading="lazy">` : ''; };
+  const chonVTHtml = (ds, k) => `<div class="luoi-vt vt-chon">${ds.map((v) => `<button type="button" class="the vt-o" data-c="${esc(v['Mã VT'])}">${anhVT(v)}<b>${esc(v['Tên'])}</b><small class="mo">Còn ${so(ton(k.gd, v['Mã VT']))} ${esc(v['ĐVT'])}</small></button>`).join('')}</div>`;
   const oSo = (v, gt) => `<div class="hang so-nut" style="gap:10px;justify-content:center;margin:12px 0"><button type="button" class="nut" data-d="-1" style="min-width:56px;font-size:22px">−</button><input type="number" inputmode="decimal" id="sl" value="${gt || buoc(v['ĐVT'])}" step="${buoc(v['ĐVT'])}" min="0" style="max-width:110px;text-align:center;font-size:22px"><b>${esc(v['ĐVT'])}</b><button type="button" class="nut" data-d="1" style="min-width:56px;font-size:22px">＋</button></div>`;
   const ganSo = (o, v) => o.querySelectorAll('[data-d]').forEach((n) => { n.onclick = () => { const i = o.querySelector('#sl'); i.value = Math.max(0, Math.round((num(i.value) + +n.dataset.d * buoc(v['ĐVT'])) * 10) / 10); }; });
   function formLay(k, ma) {
@@ -179,11 +180,12 @@
   const xuatKho = (v, sl, viec, goc) => API.goi('ghi', { bang: 'KhoGiaoDich', dong: { 'Mã GD': G.ma('GD'), 'Ngày': '', 'Giờ': API.bayGio(), 'Mã VT': v['Mã VT'], 'Tên VT': v['Tên'], 'Loại': 'Xuất', 'Số lượng': sl, 'Việc': viec || '', 'Mã ghi gốc': goc || '', 'Người': '', 'Ảnh': '', 'Ghi chú': '' } });
   function formNhap(k, ma) {
     G.hop('＋ Nhập kho', `<div id="b1">${ma ? '' : '<p class="mo" style="margin-top:0">Chọn món nhập về:</p>' + chonVTHtml(k.vt, k)}</div><div id="b2"></div>`, (o, dong) => {
-      const chon = (m) => { const v = k.vt.find((x) => x['Mã VT'] === m); o.querySelector('#b1').innerHTML = `<div class="the"><b>${esc(v['Tên'])}</b><div class="mo">Đang còn ${so(ton(k.gd, m))} ${esc(v['ĐVT'])}</div></div>`;
+      const chon = (m) => { const v = k.vt.find((x) => x['Mã VT'] === m); o.querySelector('#b1').innerHTML = `<div class="the">${anhVT(v, 'vt-anh-lon')}<b>${esc(v['Tên'])}</b><div class="mo">Đang còn ${so(ton(k.gd, m))} ${esc(v['ĐVT'])}</div></div>`;
         o.querySelector('#b2').innerHTML = oSo(v) + '<div id="f"></div><button class="nut chinh rong" id="l">Lưu nhập kho</button>'; ganSo(o, v);
-        const lay = G.form(o.querySelector('#f'), [{ k: 'nguon', nhan: 'Nguồn hàng', loai: 'chips', ds: ['Công ty mua', 'Trưởng bộ phận tự mua'], bb: true, gt: 'Công ty mua' }, { k: 'gia', nhan: 'Đơn giá mỗi ' + v['ĐVT'] + ' (VNĐ)', loai: 'so', bb: true }, { k: 'anh', nhan: 'Ảnh hàng hoặc hóa đơn', loai: 'anh', toiDa: 3 }, { k: 'gc', nhan: 'Ghi chú', loai: 'mota' }]);
+        const lay = G.form(o.querySelector('#f'), [{ k: 'nguon', nhan: 'Nguồn hàng', loai: 'chips', ds: ['Công ty mua', 'Trưởng bộ phận tự mua'], bb: true, gt: 'Công ty mua' }, { k: 'gia', nhan: 'Đơn giá mỗi ' + v['ĐVT'] + ' (VNĐ)', loai: 'so', bb: true }, { k: 'anh', nhan: 'Ảnh hàng hoặc hóa đơn', loai: 'anh', toiDa: 3, tuyChon: true }, { k: 'hinh', nhan: v['Ảnh'] ? 'Đổi ảnh vật tư (chụp bao bì, nhãn mới · bỏ trống thì giữ ảnh cũ)' : 'Ảnh vật tư (chụp bao bì, nhãn · hiện trong danh mục kho)', loai: 'anh', toiDa: 1, tuyChon: true }, { k: 'gc', nhan: 'Ghi chú', loai: 'mota' }]);
         o.querySelector('#l').onclick = (e) => chay(async () => { const sl = num(o.querySelector('#sl').value); if (!(sl > 0)) throw new Error('Nhập số lượng'); const x = lay();
-          await API.goi('ghi', { bang: 'KhoGiaoDich', dong: { 'Mã GD': G.ma('GD'), 'Ngày': '', 'Giờ': API.bayGio(), 'Mã VT': m, 'Tên VT': v['Tên'], 'Loại': 'Nhập', 'Số lượng': sl, 'Đơn giá': x.gia || '', 'Nguồn': x.nguon, 'Thành tiền': Math.round(sl * num(x.gia)), 'Việc': '', 'Mã ghi gốc': '', 'Người': '', 'Ảnh': x.anh, 'Ghi chú': x.gc } });
+          await API.goi('ghi', { bang: 'KhoGiaoDich', dong: { 'Mã GD': G.ma('GD'), 'Ngày': '', 'Giờ': API.bayGio(), 'Mã VT': m, 'Tên VT': v['Tên'], 'Loại': 'Nhập', 'Số lượng': sl, 'Đơn giá': x.gia || '', 'Nguồn': x.nguon, 'Thành tiền': Math.round(sl * num(x.gia)), 'Việc': '', 'Mã ghi gốc': '', 'Người': '', 'Ảnh': (x.anh || []).join ? (x.anh || []).join(' | ') : x.anh, 'Ghi chú': x.gc } });
+          if ((x.hinh || []).length) await API.goi('sua', { bang: 'KhoVatTu', khoa: { 'Mã VT': m }, doi: { 'Ảnh': x.hinh[0] } });
           dong(); bao('Đã nhập ' + so(sl) + ' ' + v['ĐVT']); G.taiLai(); }, e.target); };
       o.querySelectorAll('[data-c]').forEach((x) => { x.onclick = () => chon(x.dataset.c); }); if (ma) chon(ma);
     });
@@ -193,8 +195,10 @@
       const lay = G.form(o.querySelector('#f'), [{ k: 'ten', nhan: 'Tên vật tư', loai: 'chu', bb: true, gt: cu && cu['Tên'] }, { k: 'nhom', nhan: 'Nhóm', loai: 'chips', ds: NHOM_VT, bb: true, gt: cu ? cu['Nhóm'] : 'Phân bón' },
         { k: 'dvt', nhan: 'Đơn vị', loai: 'chips', ds: ['kg', 'lít', 'bao', 'chai', 'gói', 'cái', 'đôi', 'cuộn'], bb: true, gt: cu ? cu['ĐVT'] : 'kg' }, { k: 'min', nhan: 'Mức tối thiểu (dưới mức này app báo)', loai: 'so', gt: cu ? cu['Tồn tối thiểu'] : '' },
         { k: 'ai', nhan: 'Ai dùng', loai: 'chips', ds: ['Hiệp', 'Nghị', 'Chung'], gt: cu ? cu['Người dùng'] || 'Chung' : 'Chung' }, { k: 'cho', nhan: 'Tự trừ khi ghi việc nào', loai: 'nhieu', ds: VIEC_VT.map((x) => x[1]), gt: cu ? String(cu['Dùng cho'] || '').split(',').map((l) => (VIEC_VT.find((x) => x[0] === l) || [])[1]).filter(Boolean) : [] },
-        { k: 'cho2', nhan: 'Để ở đâu trong kho (ví dụ: Kệ xanh, ngăn 2)', loai: 'chu', gt: cu && cu['Vị trí kho'] }]);
-      o.querySelector('#l').onclick = (e) => chay(async () => { const v = lay(); const dong_ = { 'Tên': v.ten, 'Nhóm': v.nhom, 'ĐVT': v.dvt, 'Tồn tối thiểu': v.min || 0, 'Người dùng': v.ai, 'Dùng cho': (v.cho || []).map((t) => VIEC_VT.find((x) => x[1] === t)[0]).join(','), 'Vị trí kho': v.cho2 || '' };
+        { k: 'cho2', nhan: 'Để ở đâu trong kho (ví dụ: Kệ xanh, ngăn 2)', loai: 'chu', gt: cu && cu['Vị trí kho'] },
+        { k: 'hinh', nhan: cu && cu['Ảnh'] ? 'Đổi ảnh vật tư (bỏ trống thì giữ ảnh cũ)' : 'Ảnh vật tư (chụp bao bì, nhãn)', loai: 'anh', toiDa: 1, tuyChon: true }]);
+      if (cu && cu['Ảnh']) o.querySelector('#f').insertAdjacentHTML('afterbegin', `<div class="the" style="margin-bottom:10px"><small class="mo">Ảnh hiện tại</small>${anhVT(cu, 'vt-anh-lon')}</div>`);
+      o.querySelector('#l').onclick = (e) => chay(async () => { const v = lay(); const dong_ = { 'Tên': v.ten, 'Nhóm': v.nhom, 'ĐVT': v.dvt, 'Tồn tối thiểu': v.min || 0, 'Người dùng': v.ai, 'Dùng cho': (v.cho || []).map((t) => VIEC_VT.find((x) => x[1] === t)[0]).join(','), 'Vị trí kho': v.cho2 || '' }; if ((v.hinh || []).length) dong_['Ảnh'] = v.hinh[0];
         if (cu) await API.goi('sua', { bang: 'KhoVatTu', khoa: { 'Mã VT': cu['Mã VT'] }, doi: dong_ }); else await API.goi('ghi', { bang: 'KhoVatTu', dong: Object.assign({ 'Mã VT': G.ma('VT'), 'Trạng thái': 'Đang dùng', 'Ảnh': '' }, dong_) });
         dong(); bao('Đã lưu'); G.taiLai(); }, e.target);
     });
@@ -203,7 +207,7 @@
     const v = k.vt.find((x) => x['Mã VT'] === ma); const t = ton(k.gd, ma); const ls = k.gd.filter((x) => x['Mã VT'] === ma).slice(-40).reverse(); const nd = duNgay(k.gd, ma, t);
     const thang = hn().slice(0, 7); const dungT = ls.filter((x) => x['Loại'] === 'Xuất' && String(x['Ngày']).startsWith(thang)).reduce((a, x) => a + num(x['Số lượng']), 0);
     G.hop(v['Tên'], `<div class="luoi2"><div class="the"><small class="mo">Còn trong kho</small><div class="so-lon">${so(t)} ${esc(v['ĐVT'])}</div></div><div class="the"><small class="mo">Đã dùng tháng này</small><div class="so-lon">${so(dungT)} ${esc(v['ĐVT'])}</div></div></div>
-      <p class="mo">${esc(v['Nhóm'] || '')} · tối thiểu ${so(v['Tồn tối thiểu'])} ${esc(v['ĐVT'])}${v['Vị trí kho'] ? ' · để ở ' + esc(v['Vị trí kho']) : ''}${nd != null ? ' · đủ dùng khoảng ' + nd + ' ngày' : ''}</p>${v['Ảnh'] ? `<div>${G.xemAnh(v['Ảnh'])}</div>` : ''}
+      <p class="mo">${esc(v['Nhóm'] || '')} · tối thiểu ${so(v['Tồn tối thiểu'])} ${esc(v['ĐVT'])}${v['Vị trí kho'] ? ' · để ở ' + esc(v['Vị trí kho']) : ''}${nd != null ? ' · đủ dùng khoảng ' + nd + ' ngày' : ''}</p>${v['Ảnh'] ? `<div onclick="GL.phongAnh(this.querySelector('img').src)" style="cursor:zoom-in">${anhVT(v, 'vt-anh-lon')}</div>` : laAnh() ? '<p class="mo">Chưa có ảnh · bấm Sửa để thêm ảnh vật tư</p>' : ''}
       <div class="nhom-nut">${laNB() ? '<button class="nut chinh" id="lay">📤 Xuất kho</button>' : ''}${laAnh() ? '<button class="nut chinh" id="nhap">＋ Nhập kho</button><button class="nut" id="sua">Sửa</button><button class="nut" id="kk">Kiểm kê</button>' : ''}</div>
       <h3 class="tieu-nhom">Lịch sử</h3><div class="ds">${ls.map((x) => `<div class="muc"><div class="gian"><b>${esc(x['Loại'])}${x['Việc'] ? ' · ' + esc(x['Việc']) : ''}</b><div class="mo">${G.ngayVN(x['Ngày'])} ${esc(String(x['Giờ'] || '').slice(11, 16))} · ${esc(x['Người'])}${x['Nguồn'] ? ' · ' + esc(x['Nguồn']) : ''}${x['Ghi chú'] ? ' · ' + esc(x['Ghi chú']) : ''}</div>${x['Ảnh'] ? G.xemAnh(x['Ảnh']) : ''}</div><b>${x['Loại'] === 'Xuất' ? '−' : x['Loại'] === 'Kiểm kê' && num(x['Số lượng']) < 0 ? '' : '+'}${so(x['Số lượng'])}</b></div>`).join('') || G.trong('Chưa có')}</div>`, (o, dong) => {
       const b = (id) => o.querySelector('#' + id);
