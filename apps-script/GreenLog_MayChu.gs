@@ -232,7 +232,7 @@ function khoiTao() {
 
   // 6b. GreenLog 0.3: thuốc 16L, dịch hại, hàng rào, hồ thủy sinh, DV37/DV38…
   khoiTao03_(nen, log);
-  khoiTao04().forEach(function (x) { log.push(x); });
+  // khoiTao04 chạy sau khi đã có file vận hành (bước 8)
 
   // 7. File dữ liệu vận hành
   const vhFile = timHoacTaoFile_(CFG.TEN_FILE_VANHANH, CFG.FOLDER_DULIEU);
@@ -250,6 +250,7 @@ function khoiTao() {
 
   // 8. Lưu cấu hình
   PropertiesService.getScriptProperties().setProperties({ VANHANH_ID: vhFile.getId(), KHOI_TAO_LUC: new Date().toISOString() });
+  khoiTao04().forEach(function (x) { log.push(x); });
   Logger.log(log.join('\n'));
   return log;
 }
@@ -1704,7 +1705,8 @@ function dauKyKho_(u, r) {
 
 /* ===== Chạy MỘT LẦN khi cài lần đầu: tạo file dữ liệu vận hành, đủ các trang, lưu mã, cài lịch nhắc và hộp thư sự kiện ===== */
 function khoiTaoTatCa() {
-  khoiTao(); khoiTao04(); dongBoDanhMuc(); caiDat(); caiTrigger(); caiHopThuSuKien();
+  khoiTao(); dongBoDanhMuc(); caiDat(); caiTrigger(); caiHopThuSuKien();
+  dienGmailThieu_({ 'Phan Văn Thìn': 'phanvanthin2021@gmail.com' });
   const thieu = bang_(nen_(), 'NguoiDung').filter(function (r) { return r['Họ tên'] && !String(r['Gmail'] || '').trim(); }).map(function (r) { return r['Họ tên']; });
   if (thieu.length) Logger.log('⚠ CHƯA CÓ GMAIL (chưa đăng nhập được): ' + thieu.join(', ') + ' → điền vào trang NguoiDung của GreenLog_DuLieuNen.');
   if (!PropertiesService.getScriptProperties().getProperty('CLIENT_ID')) Logger.log('⚠ CHƯA CÓ CLIENT_ID → điền trong hàm caiDat rồi chạy caiDat.');
@@ -1752,4 +1754,8 @@ function dongBoDanhMuc() {
   Logger.log('ĐỒNG BỘ DANH MỤC XONG (bản ' + goi.phienBan + ', ' + goi.tao + ')\n' + log.join('\n') + '\nBản sao lưu trước đồng bộ nằm trong thư mục 04_SaoLuu.');
   return log;
 }
+
+/* 30/11: điền Gmail còn trống trong NguoiDung (chỉ điền ô đang trống, không đổi Gmail đã có) */
+function dienGmailThieu_(map) { const sh = nen_().getSheetByName('NguoiDung'); const v = sh.getDataRange().getValues(); const h = v[0].map(String); const cT = h.indexOf('Họ tên'), cG = h.indexOf('Gmail'); if (cT < 0 || cG < 0) return;
+  for (let i = 1; i < v.length; i++) { const t = String(v[i][cT]).trim(); if (map[t] && !String(v[i][cG]).trim()) sh.getRange(i + 1, cG + 1).setValue(map[t]); } }
 
