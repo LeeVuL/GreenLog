@@ -36,6 +36,7 @@ const TRANG_04 = {
   TangCa: ['Ngày', 'Mã CN', 'Đội', 'Số giờ', 'Lý do', 'Ảnh', 'Người ghi', 'Trạng thái duyệt', 'Người duyệt', 'Giờ duyệt', 'Khóa'],
   DieuNguoiTam: ['Ngày', 'Mã CN', 'Từ cụm', 'Đến cụm', 'Người ghi'], LichSuKhu: ['Ngày', 'Cụm', 'Mã CN', 'Người ghi'],
   ChuKy: ['Loại tài liệu', 'Mã tài liệu', 'Vai', 'Người ký', 'Chữ ký', 'Giờ ký'],
+  /* 0.4.11 */ KhoThuoc: ['Tên', 'Trạng thái', 'Số lượng', 'Ảnh', 'Ghi chú', 'Người', 'Giờ'],
 };
 function khoiTao04() {
   const vh = vh_(); const log = [];

@@ -192,3 +192,74 @@
     el.innerHTML = `✓ <b>Cách ly thuốc</b>: hiện không có vị trí ${LOAI[m[1]]} nào đang cách ly. Lưu xong lần phun có chọn thuốc, các ô vừa phun sẽ hiện dấu ⚠ và dòng này chuyển màu cam, ghi rõ cách ly đến ngày nào.`;
     luoi.insertAdjacentElement('beforebegin', el); }).observe(document.body, { childList: true, subtree: true });
 })();
+
+/* ============ 180 · dịch hại theo cây (≥10, 3 công thức luân phiên) · thuốc chưa có tự vào danh mục "Kho chưa có" · Pháp báo đã mua → TBP duyệt → "Có trong kho" · bộ lọc ============ */
+(function () {
+  const API = window.GL_API; const G = window.GL; const S = G.S; const { esc, chay } = G;
+  const bao = (t, l) => G.bao(t, l);
+  Object.assign(API.BANG, { KhoThuoc: ['phunbon', 1] });
+  const CL = { movento: 7, closer: 7, oshin: 7, chess: 7, radiant: 7, minecto: 7, abamectin: 7, oberon: 7, nissorun: 7, admiral: 7, prevathon: 7, emamectin: 7, bt: 1, decis: 7, actara: 7, padan: 14, padanG: 14, metarhizium: 0, pheromone: 0, virtako: 7, toxbait: 0, neem: 3, amistartop: 7, amistar: 7, mancozeb: 7, antracol: 7, coc85: 7, kocide: 7, anvil: 7, kumulus: 1, aliette: 7, ridomil: 7, tricho: 0, validacin: 7, kasumin: 7, starner: 7, vaniva: 7, paecilo: 0, thanho: 0 };
+  const TT = { co: 'Có trong kho', chua: 'Kho chưa có', cho: 'Chờ duyệt bổ sung', het: 'Hết hàng' }; const MAU = { [TT.co]: 'xanh', [TT.chua]: 'cam', [TT.cho]: 'cam', [TT.het]: 'do' };
+  const khop = (a, b) => String(a || '').toLowerCase().replace(/\s+/g, '') === String(b || '').toLowerCase().replace(/\s+/g, '');
+  const timThuoc = (ten) => (S.dm.thuoc || []).find((t) => khop(t.tenNgan, ten) || khop(t.ten, ten) || String(t.ten).toLowerCase().startsWith(String(ten).toLowerCase().split(' ')[0] + ' ') && String(t.ten).toLowerCase().includes(String(ten).toLowerCase().split(' ').pop()));
+  G.ttKho = (t) => (t && t.kho) || TT.co;
+  G.napKhoThuoc = async () => { const SP = G.SAU_SP || {}; const kt = await G.doc('KhoThuoc', null, 1000).catch(() => []);
+    Object.keys(SP).forEach((k) => { const x = SP[k]; if (x.thuCong || timThuoc(x.sp)) return;
+      S.dm.thuoc.push({ ma: 'TPX-' + k, ten: x.sp, tenNgan: x.sp, nhom: (x.loai === 'Bẫy' ? 'Bẫy, dụng cụ' : 'Thuốc bảo vệ thực vật / ' + (x.loai || 'Thuốc')) + ' · ' + x.hc + ' (' + x.nhom + ')', dvt: x.dvt === 'g' ? 'Gói' : 'Chai', cachLy: CL[k] ?? 7, tt: 'Đang dùng', khongPha: '', lieu16: x.lieu ? `${x.lieu} ${x.dvt}/bình 16 L` : '', kho: TT.chua, tuThem: true, hc: x.hc, nhomTD: x.nhom }); });
+    (S.dm.thuoc || []).forEach((t) => { const r = kt.filter((x) => khop(x['Tên'], t.tenNgan || t.ten) || khop(x['Tên'], t.ten)).pop(); if (r) t.kho = r['Trạng thái']; else if (!t.kho) t.kho = TT.co; });
+    G._khoThuoc = kt; };
+  const bs = G.boSungDM; G.boSungDM = async (...a) => { const r = bs ? await bs(...a) : undefined; try { if (S.dm && S.dm.thuoc && !S.dm._napKT) { S.dm._napKT = 1; await G.napKhoThuoc(); } } catch (e) { /* bỏ qua */ } return r; };
+  const laPhap = () => S.u && (S.u.nhom === 'Quản lý nhà thầu' || S.u.doi === 'Quản lý nhà thầu');
+  const ghiKho = (ten, tt, them) => API.goi('ghi', { bang: 'KhoThuoc', dong: Object.assign({ 'Tên': ten, 'Trạng thái': tt, 'Người': S.u.ten, 'Giờ': API.bayGio() }, them || {}) });
+  /* Pháp: báo đã mua · TBP: duyệt / trả lại / đánh dấu hết hàng */
+  G.xuLyKhoThuoc = (t) => {
+    const tt = G.ttKho(t); const anh = G.laAnhVu();
+    G.hop(t.tenNgan || t.ten, `<p class="mo" style="margin-top:0">${esc(t.nhom || '')}</p><p>Tình trạng kho: <span class="chip ${MAU[tt] || ''}">${esc(tt)}</span>${t.lieu16 ? ` · liều ${esc(t.lieu16)}` : ''} · cách ly ${esc(t.cachLy)} ngày</p><div id="f"></div><div class="nhom-nut" id="nn"></div>`, (o, dong) => {
+      const nn = o.querySelector('#nn'); let lay = null;
+      if (laPhap() && [TT.chua, TT.het].includes(tt)) { lay = G.form(o.querySelector('#f'), [{ k: 'sl', nhan: 'Số lượng đã mua', loai: 'so' }, { k: 'anh', nhan: 'Ảnh hàng, hóa đơn', loai: 'anh', bb: true, toiDa: 3 }, { k: 'gc', nhan: 'Ghi chú', loai: 'mota' }]);
+        nn.innerHTML = '<button class="nut chinh rong" id="mua">📦 Báo đã bổ sung thuốc này</button>';
+        o.querySelector('#mua').onclick = (e) => chay(async () => { const v = lay(); await ghiKho(t.tenNgan || t.ten, TT.cho, { 'Số lượng': v.sl || '', 'Ảnh': v.anh, 'Ghi chú': v.gc || '' }); dong(); bao('Đã báo Trưởng bộ phận duyệt'); await G.napKhoThuoc(); G.taiLai(); }, e.target); }
+      if (anh) { const nut = []; if (tt === TT.cho) nut.push(['ok', '✓ Duyệt: có trong kho', 'chinh'], ['tl', '↩ Trả lại', '']); if (tt === TT.co) nut.push(['het', 'Đánh dấu hết hàng', '']); if (tt === TT.chua) nut.push(['ok', 'Đã có trong kho', 'chinh']);
+        const r = (G._khoThuoc || []).filter((x) => khop(x['Tên'], t.tenNgan || t.ten)).pop(); if (r && tt === TT.cho) o.querySelector('#f').innerHTML = `<div class="the" style="padding:10px"><b>${esc(String(r['Người']).split(' ').slice(-2).join(' '))}</b> báo đã bổ sung ${r['Số lượng'] ? esc(r['Số lượng']) + ' ' : ''}lúc ${esc(String(r['Giờ']).slice(11, 16))} ${G.ngayVN(String(r['Giờ']).slice(0, 10)).slice(0, 5)}<div class="mo">${esc(r['Ghi chú'] || '')}</div>${G.xemAnh(r['Ảnh'])}</div>`;
+        nn.innerHTML = nut.map(([k, tx, c]) => `<button class="nut ${c}" data-k="${k}">${tx}</button>`).join('') + (nut.length ? '' : '<p class="mo">Không có việc cần làm.</p>');
+        nn.querySelectorAll('[data-k]').forEach((b) => { b.onclick = (e) => chay(async () => { const k = b.dataset.k; await ghiKho(t.tenNgan || t.ten, k === 'ok' ? TT.co : k === 'het' ? TT.het : TT.chua, { 'Ghi chú': k === 'tl' ? 'Trả lại: chưa đúng hàng' : '' }); dong(); bao(k === 'ok' ? 'Đã chuyển sang Có trong kho' : 'Đã cập nhật'); await G.napKhoThuoc(); G.taiLai(); }, e.target); }); }
+      if (!anh && !laPhap()) nn.innerHTML = '<p class="mo">Thuốc chưa có trong kho thì báo Trưởng bộ phận.</p>';
+    });
+  };
+  /* chuông: TBP thấy thuốc chờ duyệt bổ sung; Pháp thấy thuốc kho chưa có */
+  const ch = G.dsChuong; if (ch) G.dsChuong = async (...a) => { const ds = (await ch(...a)) || []; try { if (G.laAnhVu()) (S.dm.thuoc || []).filter((t) => G.ttKho(t) === TT.cho).forEach((t) => ds.unshift({ ten: '📦 Chờ duyệt bổ sung thuốc: ' + (t.tenNgan || t.ten), phu: 'Pháp báo đã mua · bấm để duyệt', link: 'thuoc' })); } catch (e) { /* bỏ qua */ } return ds; };
+  /* nhóm lọc */
+  const NHOM_LOC = (t) => { const n = (t.nhom || '') + ' ' + t.ten; if (/trừ cỏ|diệt cỏ/i.test(n)) return 'Thuốc trừ cỏ'; if (/kích thích|điều hòa|ra rễ|atonik|N3M|vitamin/i.test(n)) return 'Chất kích thích'; const g = G.nhomThuoc(t); return g === 'Phân bón lá, kích thích' ? 'Phân bón lá' : g === 'Thuốc bảo vệ thực vật' ? 'Thuốc BVTV' : g === 'Phân bón gốc' ? 'Phân bón gốc' : 'Phụ gia, khác'; };
+  const doiTuong = (t) => { const SAU = G.SAU_HAI || {}; const ten = t.tenNgan || t.ten; return Object.keys(SAU).filter((k) => (SAU[k].ct || []).some((c) => c && (khop(c.sp, ten) || khop(c.sp, t.ten)))); };
+  const goc = G.man.thuoc.fn;
+  G.man.thuoc.fn = async (...a) => { await goc(...a); if (a[0]) return; const m = document.getElementById('noiDung'); if (!m) return; if (!S.dm._napKT) { S.dm._napKT = 1; await G.napKhoThuoc(); }
+    const nhomCu = new Set((S.dm.thuoc || []).map((t) => G.nhomThuoc(t)));
+    [...m.querySelectorAll('h3')].filter((h) => nhomCu.has(h.textContent.trim())).forEach((h) => { const n = h.nextElementSibling; if (n && n.classList.contains('ds')) n.remove(); h.remove(); });
+    const st = G._locThuoc || (G._locThuoc = { nhom: '', kho: '', cl: '', dt: '', tim: '' });
+    m.querySelectorAll('#locThuoc').forEach((x) => x.remove()); const box = document.createElement('div'); box.id = 'locThuoc'; m.querySelector('.nhom-nut').insertAdjacentElement('afterend', box);
+    const chip = (k, ds) => `<div class="chon boc" data-k="${k}">${['', ...ds].map((x) => `<button type="button" data-v="${esc(x)}" class="${st[k] === x ? 'dang' : ''}">${esc(x || 'Tất cả')}</button>`).join('')}</div>`;
+    const ve = () => { const ds = (S.dm.thuoc || []).filter((t) => t.tt !== 'Ngưng dùng').filter((t) => (!st.nhom || NHOM_LOC(t) === st.nhom) && (!st.kho || G.ttKho(t) === st.kho) && (!st.cl || (st.cl === 'Không cách ly' ? !(+t.cachLy > 0) : st.cl === '1–7 ngày' ? +t.cachLy > 0 && +t.cachLy <= 7 : +t.cachLy > 7)) && (!st.dt || doiTuong(t).includes(st.dt)) && (!st.tim || (t.ten + ' ' + (t.hc || '') + ' ' + (t.nhom || '')).toLowerCase().includes(st.tim.toLowerCase())));
+      const dem = (tt) => (S.dm.thuoc || []).filter((t) => G.ttKho(t) === tt).length;
+      box.innerHTML = `<div class="the"><h2 style="margin-top:0">Danh mục thuốc, phân <span class="mo">(${ds.length})</span></h2>
+        <input type="search" id="timT" placeholder="Tìm tên, hoạt chất" value="${esc(st.tim)}" style="width:100%;margin-bottom:6px">
+        <div class="mo">Nhóm</div>${chip('nhom', ['Phân bón gốc', 'Phân bón lá', 'Thuốc BVTV', 'Thuốc trừ cỏ', 'Chất kích thích', 'Phụ gia, khác'])}
+        <div class="mo">Tình trạng kho</div>${chip('kho', [TT.co, TT.chua, TT.cho, TT.het])}
+        <div class="mo">Cách ly</div>${chip('cl', ['Không cách ly', '1–7 ngày', 'Trên 7 ngày'])}
+        <div class="mo">Trị được</div><select id="dtT" style="width:100%"><option value="">Mọi đối tượng dịch hại</option>${Object.keys(G.SAU_HAI || {}).map((k) => `<option ${st.dt === k ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>
+        ${dem(TT.cho) && G.laAnhVu() ? `<div class="canh-bao" style="margin-top:8px">📦 ${dem(TT.cho)} thuốc Pháp báo đã bổ sung, chờ anh duyệt</div>` : ''}${dem(TT.chua) ? `<p class="mo" style="margin:6px 0 0">${dem(TT.chua)} thuốc trong công thức trị dịch hại chưa có trong kho (cam). ${laPhap() ? 'Mua xong bấm vào thuốc để báo.' : ''}</p>` : ''}</div>
+        <div class="ds">${ds.map((t, i) => `<div class="muc" data-t="${i}" style="cursor:pointer"><div class="gian"><b>${esc(t.tenNgan || t.ten)}</b><div class="mo">${esc(NHOM_LOC(t))}${t.hc ? ' · ' + esc(t.hc) : ''}${t.lieu16 ? ' · ' + esc(t.lieu16) : ''}${doiTuong(t).length ? ' · trị ' + esc(doiTuong(t).slice(0, 3).join(', ')) + (doiTuong(t).length > 3 ? '…' : '') : ''}</div></div><span class="chip ${MAU[G.ttKho(t)] || ''}">${esc(G.ttKho(t))}</span><span class="chip">${+t.cachLy > 0 ? 'cách ly ' + esc(t.cachLy) + ' ngày' : 'không cách ly'}</span></div>`).join('') || '<div class="muc mo">Không có thuốc nào khớp bộ lọc</div>'}</div>`;
+      box.querySelectorAll('[data-k] [data-v]').forEach((b) => { b.onclick = () => { st[b.parentElement.dataset.k] = b.dataset.v; ve(); }; });
+      box.querySelector('#dtT').onchange = (e) => { st.dt = e.target.value; ve(); };
+      const ti = box.querySelector('#timT'); ti.oninput = () => { st.tim = ti.value; clearTimeout(ti._h); ti._h = setTimeout(() => { ve(); const x = box.querySelector('#timT'); x.focus(); x.setSelectionRange(x.value.length, x.value.length); }, 350); };
+      box.querySelectorAll('[data-t]').forEach((r) => { r.onclick = () => G.xuLyKhoThuoc(ds[+r.dataset.t]); }); };
+    ve(); };
+  /* trang cây: dịch hại ≥10 loại, mỗi loại 3 công thức luân phiên, kèm tình trạng kho */
+  G.htmlSauCay = (c) => { const ds = G.sauCuaCay(c); if (!ds.length) return '<p class="mo">Cỏ dại: không chăm sóc, chỉ diệt.</p>';
+    return `<p class="mo" style="margin-top:0">${ds.length} loại thường gặp. Mỗi loại 3 công thức thuộc 3 nhóm tác động khác nhau: lần sau đổi sang công thức kế tiếp để không bị kháng thuốc. Liều cho bình 16 lít, đối chiếu nhãn.</p>` + ds.map((ten) => { const s = G.ctSau(ten, c) || {};
+      return `<details class="the" style="padding:8px 10px;margin-bottom:6px"><summary><b>${esc(ten)}</b> <span class="chip">${esc(s.loai || '')}</span></summary><div class="mo" style="margin:4px 0">${esc(s.nhan || '')}</div><ol style="margin:4px 0;padding-left:18px">${(s.ct || []).map((x) => { if (!x) return ''; const t = timThuoc(x.sp); const tt = x.thuCong ? '' : G.ttKho(t);
+        return `<li><b>${esc(x.sp)}</b>${x.hc ? ` · ${esc(x.hc)}` : ''}${x.nhom ? ` <span class="mo">(${esc(x.nhom)})</span>` : ''}${x.lieu ? ` · ${esc(x.lieu)} ${esc(x.dvt)}${/\//.test(x.dvt) ? '' : '/bình'}` : ''} ${tt ? `<span class="chip ${MAU[tt] || ''}">${esc(tt)}</span>` : ''}</li>`; }).join('')}</ol>${s.ghi ? `<div class="mo">💡 ${esc(s.ghi)}</div>` : ''}</details>`; }).join(''); };
+  new MutationObserver(() => { const m = location.hash.match(/^#\/danhmuccay\/([^/?]+)/); if (!m) return; const nd = document.getElementById('noiDung'); if (!nd || nd.querySelector('.sau-cay')) return;
+    const h = [...nd.querySelectorAll('h2')].find((x) => /Dịch hại thường gặp/.test(x.textContent)); if (!h) return; const c = (S.dm.cay || []).find((x) => x.ma === decodeURIComponent(m[1])); if (!c) return;
+    const the = h.closest('.the'); h.textContent = 'Dịch hại thường gặp và công thức luân phiên'; const ul = the.querySelector('ul'); const div = document.createElement('div'); div.className = 'sau-cay'; div.innerHTML = G.htmlSauCay(c); if (ul) ul.replaceWith(div); else the.appendChild(div); })
+    .observe(document.body, { childList: true, subtree: true });
+})();
