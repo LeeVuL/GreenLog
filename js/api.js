@@ -58,6 +58,7 @@
     TuanTra: ['Mã tuần tra', 'TT'], ViecLapLai: ['Mã LL', 'LL'], CongNhanDangKy: ['Mã ĐK', 'ĐK'], DeXuatThuoc: ['Mã ĐX', 'ĐX'], KeHoachTuan: ['Mã KHT', 'KT'],
     KeHoachDinhKy: ['Mã KH', 'KH'], CongThucPha: ['Mã CT', 'CT'], PhieuSuaCong: ['Mã phiếu', 'SC'], CanhBaoBao: ['Mã đợt', 'BAO'] };
 
+  const API_NHO = {};
   /* ---------- Chế độ thật ---------- */
   /* Mất sóng vẫn lưu: lệnh ghi được xếp hàng trên máy (mỗi lệnh một mã), tự gửi lại khi có mạng; máy chủ bỏ qua mã đã nhận */
   const GHI = ['ghi', 'ghiNhieu', 'thayNhom', 'sua', 'dinhKy.luu', 'phieu.tao', 'phieu.chuyen', 'diemDanh.gui', 'diemDanh.tuDiem', 'diemDanh.huyTuDiem', 'vanChuyen.gui'];
@@ -87,6 +88,49 @@
     if (j.hoan && !(body && body.imLang)) window.dispatchEvent(new CustomEvent('gl-hoan', { detail: j.hoan }));
     return j.data;
   }
+
+  /* ---------- 30/11 · Mở nhanh: nhớ dữ liệu đọc lần trước trên máy (hiện ngay, cập nhật ngầm) + gom nhiều lần đọc thành 1 lần hỏi máy chủ ----------
+     - Đọc (khoiDong, docNhieu): có bản đã nhớ thì trả ngay, đồng thời hỏi máy chủ; số mới khác thì lưu và vẽ lại màn (giữ vị trí cuộn).
+     - Vừa ghi xong (60 giây): đọc thẳng máy chủ trước để thấy ngay dòng vừa lưu.
+     - Mất mạng: đọc bản đã nhớ.
+     - Các lần docNhieu gọi cùng lúc (trong 25 ms) được gom làm một. */
+  const DOC = ['khoiDong', 'docNhieu'];
+  const khoaNho = (action, body) => 'c_' + action + '_' + JSON.stringify(body || {});
+  const layNho = (k) => { try { const v = localStorage.getItem('gl_' + k); return v ? JSON.parse(v) : null; } catch (e) { return null; } };
+  const luuNho = (k, d) => { let v; try { v = JSON.stringify({ t: Date.now(), d }); } catch (e) { return; } if (v.length > 1500000) return;
+    try { localStorage.setItem('gl_' + k, v); } catch (e) { xoaNho(); try { localStorage.setItem('gl_' + k, v); } catch (e2) { /* bỏ qua */ } } };
+  const xoaNho = () => { try { Object.keys(localStorage).filter((x) => x.startsWith('gl_c_')).forEach((x) => localStorage.removeItem(x)); } catch (e) { /* bỏ qua */ } };
+  const dangHoi = {}; let veLaiT = null;
+  const veLai = () => { clearTimeout(veLaiT); veLaiT = setTimeout(() => {
+    const ban = document.querySelector('dialog[open], .hop-nen, .hop.mo') || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
+    if (ban) return; // đang nhập hoặc mở hộp thoại: để lần mở màn sau tự có số mới
+    try { if (window.GL && GL.taiLai && GL.S && GL.S.u) GL.taiLai(); } catch (e) { /* bỏ qua */ } }, 500); };
+  /* gom docNhieu */
+  let gom = null;
+  function docGom(body) {
+    return new Promise((ok, loi) => {
+      if (!gom) { gom = { ds: [], cho: [] }; setTimeout(async () => { const g = gom; gom = null;
+        if (g.cho.length === 1) { try { g.cho[0].ok(await goiThat('docNhieu', { ds: g.cho[0].ds })); } catch (e) { g.cho[0].loi(e); } return; }
+        const ds = []; g.cho.forEach((c, i) => c.ds.forEach((x, j) => ds.push(Object.assign({}, x, { ten: 'g' + i + '_' + j }))));
+        try { const kq = await goiThat('docNhieu', { ds });
+          g.cho.forEach((c, i) => { const o = {}; c.ds.forEach((x, j) => { o[x.ten || x.bang] = kq['g' + i + '_' + j] || []; }); c.ok(o); }); }
+        catch (e) { g.cho.forEach(async (c) => { try { c.ok(await goiThat('docNhieu', { ds: c.ds })); } catch (e2) { c.loi(e2); } }); } // một bảng không có quyền thì hỏi riêng từng lượt
+      }, 25); }
+      gom.cho.push({ ds: (body && body.ds) || [], ok, loi });
+    });
+  }
+  const hoiMoi = (action, body) => (action === 'docNhieu' ? docGom(body) : goiThat(action, body));
+  async function docNhanh(action, body) {
+    const k = khoaNho(action, body); const cu = layNho(k);
+    const vuaGhi = Date.now() - (LS.get('vua_ghi', 0) || 0) < 60000;
+    const moi = () => { if (dangHoi[k]) return dangHoi[k];
+      dangHoi[k] = hoiMoi(action, body).then((d) => { const nhoCu = layNho(k); luuNho(k, d);
+        if (nhoCu && JSON.stringify(nhoCu.d) !== JSON.stringify(d)) veLai(); return d; }).finally(() => { setTimeout(() => { delete dangHoi[k]; }, 3000); });
+      return dangHoi[k]; };
+    if (cu && !vuaGhi) { moi().catch(() => null); return JSON.parse(JSON.stringify(cu.d)); }
+    try { return await moi(); } catch (e) { if (cu && /mạng|phản hồi/i.test(e.message || '')) return JSON.parse(JSON.stringify(cu.d)); throw e; }
+  }
+  API_NHO.xoa = xoaNho; API_NHO.docNhanh = docNhanh;
 
   /* ---------- Chế độ chạy thử ---------- */
   const CAP = { 'Không thấy': 0, 'Xem': 1, 'Ghi': 2, 'Duyệt': 3 };
@@ -419,9 +463,9 @@
     async dangNhapGoogle(idToken) {
       const j = await (await fetch(CFG.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'dangNhap', idToken }) })).json();
       if (!j.ok) throw new Error(j.loi);
-      LS.set('che_do', 'that'); LS.set('token', j.data.token); LS.del('tham_quan'); LS.del('khach_ma');
+      xoaNho(); LS.set('che_do', 'that'); LS.set('token', j.data.token); LS.del('tham_quan'); LS.del('khach_ma');
     },
-    dangXuat() { LS.del('token'); LS.del('thu_user'); LS.del('che_do'); LS.del('khach_ma'); LS.del('tham_quan'); },
+    dangXuat() { xoaNho(); LS.del('token'); LS.del('thu_user'); LS.del('che_do'); LS.del('khach_ma'); LS.del('tham_quan'); },
     /* xóa dữ liệu chạy thử nhưng giữ lại dữ liệu mẫu anh đã duyệt (cây đặc biệt, SOP…): xóa cờ nạp mẫu để lần mở sau nạp lại */
     xoaDuLieuThu() { Object.keys(localStorage).filter((k) => k.startsWith('gl_tb_')).forEach((k) => localStorage.removeItem(k)); CO_MAU.forEach((k) => LS.del(k)); },
     /* chỉ bỏ ảnh trong dữ liệu chạy thử để giải phóng bộ nhớ, giữ nguyên mọi dòng */
@@ -435,6 +479,8 @@
         if (HOAN && GHI.includes(action) && action !== 'hoanTac' && !(body && body.imLang)) window.dispatchEvent(new CustomEvent('gl-hoan', { detail: HOAN }));
         return kq;
       }
+      if (DOC.includes(action)) return docNhanh(action, body);
+      if (GHI.includes(action) || /^(phieu|diemDanh|dinhKy|vanChuyen|thuNghiem|khoThuoc)\./.test(action)) LS.set('vua_ghi', Date.now());
       return goiThat(action, body);
     },
     soHang: () => hang().length,
@@ -462,5 +508,5 @@
     dsAnh: (v) => String(v || '').split('|').map((s) => s.trim()).filter(Boolean),
     ngay, bayGio, ky, BANG,
   };
-  window.GL_API = API;
+  API._nho = API_NHO; window.GL_API = API;
 })();

@@ -1,4 +1,4 @@
-/* GreenLog – MÁY CHỦ (bản gộp một tệp, phiên bản 0.4.33)
+/* GreenLog – MÁY CHỦ (bản gộp một tệp, phiên bản 0.4.34)
    Dán TOÀN BỘ tệp này vào Apps Script (một tệp duy nhất). Không cần các tệp lẻ khác.
    Lần đầu: điền CLIENT_ID (và EMAIL_HOP_THU nếu đã tạo Gmail riêng cho GreenLog) trong hàm caiDat, rồi chạy hàm khoiTaoTatCa.
    Máy chủ này KHÔNG đọc Gmail của ai. */
@@ -1124,13 +1124,21 @@ function link_(duong) { return (prop_('APP_URL', true) || 'https://leevul.github
 const BANG_NHO = {};
 function bang_(ss, ten, dongTD) {
   const k = ss.getId() + '|' + ten; if (BANG_NHO[k]) return BANG_NHO[k].slice();
+  const laNen = ss.getId() === CFG.DULIEU_NEN; // danh mục ít đổi: nhớ 15 phút trong bộ nhớ đệm của máy chủ, khỏi mở Sheet mỗi lần
+  if (laNen) { const c = nhoLay_('B|' + ten + '|' + (dongTD || 1)); if (c) { BANG_NHO[k] = c; return c.slice(); } }
   const sh = ss.getSheetByName(ten); dongTD = dongTD || 1;
   if (!sh || sh.getLastRow() <= dongTD) return [];
   const v = sh.getDataRange().getDisplayValues(); const h = v[dongTD - 1];
   const out = v.slice(dongTD).filter(function (r) { return r.join('') !== ''; }).map(function (r) { const o = {}; h.forEach(function (kk, i) { if (kk) o[kk] = r[i]; }); return o; });
-  BANG_NHO[k] = out; return out.slice();
+  BANG_NHO[k] = out; if (laNen) nhoLuu_('B|' + ten + '|' + dongTD, out); return out.slice();
 }
-function quenBang_(ss, ten) { delete BANG_NHO[ss.getId() + '|' + ten]; }
+function quenBang_(ss, ten) { delete BANG_NHO[ss.getId() + '|' + ten]; if (ss.getId() === CFG.DULIEU_NEN) [1, 2, 3, 4].forEach(function (d) { try { CacheService.getScriptCache().remove('B|' + ten + '|' + d + '#n'); } catch (e) { /* bỏ qua */ } }); }
+/* 30/11: bộ nhớ đệm máy chủ (CacheService, mỗi ô tối đa ~100KB nên chia khúc) */
+function nhoLay_(k) { try { const c = CacheService.getScriptCache(); const n = +(c.get(k + '#n') || 0); if (!n) return null; const ks = []; for (let i = 0; i < n; i++) ks.push(k + '#' + i);
+  const m = c.getAll(ks); let s = ''; for (let i = 0; i < n; i++) { if (m[k + '#' + i] == null) return null; s += m[k + '#' + i]; } return JSON.parse(s); } catch (e) { return null; } }
+function nhoLuu_(k, o) { try { const s = JSON.stringify(o); if (s.length > 800000) return; const c = CacheService.getScriptCache(); const kh = {}; const n = Math.ceil(s.length / 25000) || 1;
+  for (let i = 0; i < n; i++) kh[k + '#' + i] = s.slice(i * 25000, (i + 1) * 25000); kh[k + '#n'] = String(n); c.putAll(kh, 900); } catch (e) { /* bỏ qua */ } }
+function xoaNhoDanhMuc() { const nen = nen_(); nen.getSheets().forEach(function (sh) { quenBang_(nen, sh.getName()); }); Logger.log('Đã xóa bộ nhớ đệm danh mục'); }
 function ghi_(ss, ten, obj) { ghiLo_(ss, ten, [obj]); }
 function ghiLo_(ss, ten, ds) {
   if (!ds.length) return;
@@ -1356,6 +1364,7 @@ function moiPhut() {
   const now = new Date(); const H = +Utilities.formatDate(now, TZ, 'H'); const M = +Utilities.formatDate(now, TZ, 'm');
   const phut = H * 60 + M; const thu = +Utilities.formatDate(now, TZ, 'u'); const ngay = +Utilities.formatDate(now, TZ, 'd');
   try { nhacKhan_(); } catch (e) { console.error(e); }
+  if (M % 10 === 0) try { hamNong_(); } catch (e) { console.error(e); }
   const luc = function (h, m) { return phut >= h * 60 + m && phut < h * 60 + m + 10; };
   try {
     if (luc(6, 0) && motLan_('lapLai')) taoViecLapLai_();
@@ -1543,6 +1552,9 @@ function tomTatTuan_() {
   }
   guiNhom_('Trưởng bộ phận', text + '\n' + link_('baocao'));
 }
+
+/* 30/11: giữ sẵn danh mục trong bộ nhớ đệm máy chủ để lúc mở app khỏi phải đọc Sheet */
+function hamNong_() { const nen = nen_(); nen.getSheets().forEach(function (sh) { const t = sh.getName(); bang_(nen, t); if (t === 'ThuocPhan') bang_(nen, t, 3); }); }
 
 /* ================= Khach0417.gs ================= */
 /* GreenLog 0.4.17

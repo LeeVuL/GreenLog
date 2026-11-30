@@ -68,6 +68,7 @@ function moiPhut() {
   const now = new Date(); const H = +Utilities.formatDate(now, TZ, 'H'); const M = +Utilities.formatDate(now, TZ, 'm');
   const phut = H * 60 + M; const thu = +Utilities.formatDate(now, TZ, 'u'); const ngay = +Utilities.formatDate(now, TZ, 'd');
   try { nhacKhan_(); } catch (e) { console.error(e); }
+  if (M % 10 === 0) try { hamNong_(); } catch (e) { console.error(e); }
   const luc = function (h, m) { return phut >= h * 60 + m && phut < h * 60 + m + 10; };
   try {
     if (luc(6, 0) && motLan_('lapLai')) taoViecLapLai_();
@@ -255,3 +256,6 @@ function tomTatTuan_() {
   }
   guiNhom_('Trưởng bộ phận', text + '\n' + link_('baocao'));
 }
+
+/* 30/11: giữ sẵn danh mục trong bộ nhớ đệm máy chủ để lúc mở app khỏi phải đọc Sheet */
+function hamNong_() { const nen = nen_(); nen.getSheets().forEach(function (sh) { const t = sh.getName(); bang_(nen, t); if (t === 'ThuocPhan') bang_(nen, t, 3); }); }
