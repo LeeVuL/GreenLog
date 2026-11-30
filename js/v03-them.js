@@ -95,11 +95,11 @@
   G.man.thuoc = Object.assign(G.man.thuoc, { ic: 'thuoc' });
 
   /* ================= TRỒNG CÂY: 3 ảnh trước / trong / sau, gợi ý dự án theo vị trí ================= */
-  G.duAnGoiY = (dsDA, maVT) => { const v = G.vt(maVT) || {}; return dsDA.filter((a) => a['Trạng thái'] !== 'Hoàn thành').map((a) => { const vs = String(a['Mã vị trí']).split('|').map((s) => s.trim()); return { a, diem: vs.includes(maVT) ? 2 : vs.some((x) => (G.vt(x) || {}).cum === v.cum) ? 1 : 0 }; }).sort((x, y) => y.diem - x.diem); };
+  G.duAnGoiY = (dsDA, maVT) => { const v = G.vt(maVT) || {}; return dsDA.filter((a) => a['Trạng thái'] !== 'Hoàn thành').map((a) => { const vs = String(a['Mã vị trí']).split('|').map((s) => s.trim()); return { a, diem: !maVT ? 0 : vs.includes(maVT) ? 2 : v.cum && vs.some((x) => (G.vt(x) || {}).cum === v.cum) ? 1 : 0 }; }).sort((x, y) => y.diem - x.diem); };
   const trongGoc = G.man.sotrongcay.fn;
   G.man.sotrongcay = Object.assign(G.man.sotrongcay, { ic: 'trong_cay', fn: async () => {
     await trongGoc(); const moi = document.querySelector('#moi'); if (!moi) return;
-    const dsDA = q('duan') ? (await API.goi('docNhieu', { ds: [{ bang: 'DuAn' }] })).DuAn : [];
+    const dsDA = q('duan') ? await API.goi('docNhieu', { ds: [{ bang: 'DuAn' }] }).then((x) => x.DuAn).catch(() => []) : [];
     moi.onclick = () => formTrong({ tieuDe: 'Ghi trồng cây', dsDA, luu: async (v, cay, anh) => {
       const so = (await API.goi('docNhieu', { ds: [{ bang: 'SoTrongCay', gioiHan: 5000 }] })).SoTrongCay.length;
       await API.goi('ghiNhieu', { bang: 'SoTrongCay', dong: cay.map((x, i) => ({ 'STT': so + i + 1, 'Thời gian': v.tg, 'Khu vực': v.vt.kv || '', 'Mã vị trí': v.vt.ma || '', 'Vị trí khác': v.vt.ma ? '' : v.vt.ten, 'Hình thức': v.ht, 'Nguồn cây': v.nc, 'Mã cây': x.c.ma || '', 'Tên cây': x.c.ten, 'ĐVT': x.dvt, 'Số lượng': x.sl,
@@ -109,14 +109,13 @@
   } });
   function formTrong(c) {
     const cay = [];
-    hop(c.tieuDe, `<div id="f"></div><h3 class="tieu-nhom">Cây trồng</h3><div id="dc"></div><button class="nut rong" id="them">＋ Thêm loại cây</button><div id="f2" style="margin-top:12px"></div>
-      <div id="da"></div><h3 class="tieu-nhom">Ảnh (bắt buộc đủ 3 loại)</h3>${c.phieu ? '<div class="o"><span class="nhan-o">Ảnh trước khi trồng</span><div id="a1"></div></div><p class="mo">Ảnh trong và sau khi trồng: người làm chụp khi báo xong.</p>' : '<div class="o"><span class="nhan-o">Ảnh trước</span><div id="a1"></div></div><div class="o"><span class="nhan-o">Ảnh trong khi trồng</span><div id="a2"></div></div><div class="o"><span class="nhan-o">Ảnh sau</span><div id="a3"></div></div>'}
+    hop(c.tieuDe, `<div id="f"></div><div id="da"></div><h3 class="tieu-nhom">Cây trồng</h3><div id="dc"></div><button class="nut rong" id="them">＋ Thêm loại cây</button><div id="f2" style="margin-top:12px"></div><h3 class="tieu-nhom">Ảnh (bắt buộc đủ 3 loại)</h3>${c.phieu ? '<div class="o"><span class="nhan-o">Ảnh trước khi trồng</span><div id="a1"></div></div><p class="mo">Ảnh trong và sau khi trồng: người làm chụp khi báo xong.</p>' : '<div class="o"><span class="nhan-o">Ảnh trước</span><div id="a1"></div></div><div class="o"><span class="nhan-o">Ảnh trong khi trồng</span><div id="a2"></div></div><div class="o"><span class="nhan-o">Ảnh sau</span><div id="a3"></div></div>'}
       <button class="nut chinh rong" id="l">${esc(c.nut || 'Lưu')}</button>`, (o, dong) => {
       const lay = G.form(o.querySelector('#f'), [{ k: 'tg', nhan: 'Ngày trồng', loai: 'ngay', bb: true }, { k: 'vt', nhan: 'Vị trí (cụm → vị trí)', loai: 'vitri', bb: true }, { k: 'ht', nhan: 'Hình thức', loai: 'chips', ds: c.hinhThuc || S.dm.hinhThuc, bb: true }, { k: 'nc', nhan: 'Nguồn cây', loai: 'chips', ds: S.dm.nguonCay, bb: true }].concat(c.truongThem || []));
       const lay2 = G.form(o.querySelector('#f2'), [{ k: 'bao', nhan: 'Chất cải tạo đất hữu cơ (bao, 1 bao = 25 kg)', loai: 'so' }, { k: 'truoc', nhan: 'Cây trước khi cải tạo', loai: 'chu' }, { k: 'gc', nhan: 'Ghi chú', loai: 'mota' }]);
       let da = ''; const veDA = (maVT) => { const g = G.duAnGoiY(c.dsDA || [], maVT); const de = g.find((x) => x.diem > 0); if (de && !da) da = de.a['Mã DA'];
-        o.querySelector('#da').innerHTML = g.length ? `<div class="o"><span class="nhan-o">Thuộc dự án ${de ? '(app gợi ý theo vị trí)' : ''}</span><div class="chon boc">${['', ...g.map((x) => x.a['Mã DA'])].map((m_) => { const a = g.find((x) => x.a['Mã DA'] === m_); return `<button type="button" data-da="${esc(m_)}" class="${da === m_ ? 'dang' : ''}">${m_ ? esc(m_ + ' · ' + a.a['Tên']) + (a.diem ? ' ★' : '') : 'Không thuộc dự án'}</button>`; }).join('')}</div></div>` : '';
-        o.querySelectorAll('[data-da]').forEach((b) => { b.onclick = () => { da = b.dataset.da; veDA(maVT); }; }); };
+        o.querySelector('#da').innerHTML = !g.length ? `<div class="o"><span class="nhan-o">Thuộc dự án</span><div class="mo">Chưa có dự án nào đang làm.${q('duan') >= 3 ? ' <a href="#/duan" id="taoDA">＋ Tạo dự án</a>' : ''}</div></div>` : `<div class="o"><span class="nhan-o">Thuộc dự án ${de ? '(app gợi ý theo vị trí)' : ''}</span><div class="chon boc">${['', ...g.map((x) => x.a['Mã DA'])].map((m_) => { const a = g.find((x) => x.a['Mã DA'] === m_); return `<button type="button" data-da="${esc(m_)}" class="${da === m_ ? 'dang' : ''}">${m_ ? esc(m_ + ' · ' + a.a['Tên']) + (a.diem ? ' ★' : '') : 'Không thuộc dự án'}</button>`; }).join('')}</div></div>`;
+        o.querySelectorAll('[data-da]').forEach((b) => { b.onclick = () => { da = b.dataset.da; veDA(maVT); }; }); const tda = o.querySelector('#taoDA'); if (tda) tda.onclick = () => dong(); };
       veDA('');
       const vtEl = o.querySelector('#f [data-f="1"]'); new MutationObserver(() => { const v = lay.__vt; void v; }).observe(vtEl, { childList: true, subtree: true });
       vtEl.addEventListener('click', () => setTimeout(function chk() { if (document.querySelector('.lop-phu .ds2')) return setTimeout(chk, 300); try { const v = lay(); if (v.vt) veDA(v.vt.ma || ''); } catch (e) { const t = vtEl.textContent; const vv = S.dm.vitri.find((x) => t.includes(x.ten) && t.includes(x.kv)); if (vv) veDA(vv.ma); } }, 300));
@@ -133,7 +132,7 @@
   }
   /* phiếu trồng dặm / trồng cải tạo: duyệt xong tự ghi Sổ trồng cây và tiến độ dự án */
   G.taoPhieuTrong = async (opt) => {
-    const dsDA = q('duan') ? (await API.goi('docNhieu', { ds: [{ bang: 'DuAn' }] })).DuAn : [];
+    const dsDA = q('duan') ? await API.goi('docNhieu', { ds: [{ bang: 'DuAn' }] }).then((x) => x.DuAn).catch(() => []) : [];
     formTrong({ tieuDe: 'Phiếu trồng dặm, trồng cải tạo', phieu: true, nut: 'Tạo phiếu', dsDA, hinhThuc: ['Trồng dặm', 'Trồng cải tạo'],
       truongThem: [{ k: 'giao', nhan: 'Giao cho', loai: 'chips', ds: G.GIAO_CHO(), bb: true }, { k: 'muc', nhan: 'Mức độ', loai: 'chips', ds: G.MUC, gt: 'Trung bình', bb: true }],
       luu: async (v, cay, anh) => {
