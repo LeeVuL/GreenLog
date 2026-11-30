@@ -21,7 +21,8 @@
   try { if (LS.get('che_do') === 'thu') { const rong = (b) => !(LS.get('tb_' + b, []) || []).length;
     if (rong('CayDacBiet')) LS.del('cdb_049');
     const sop = (LS.get('tb_ThuVienSOP', []) || []).map((x) => x['Mã SOP']); if (!sop.includes('SOP-PHUN-01')) LS.del('mau_sop1'); if (!sop.includes('SOP-NT-01')) LS.del('mau_sop_nt1');
-    if (rong('NhatKyPhunBon') && rong('Phieu') && rong('DiemDanh')) LS.del('mau04'); } } catch (e) { /* bỏ qua */ }
+    if (rong('NhatKyPhunBon') && rong('Phieu') && rong('DiemDanh')) LS.del('mau04');
+    else if (rong('KhuPhuTrach') && LS.get('mau04')) LS.set('tb_KhuPhuTrach', [['Hotel', 'CN04'], ['Hotel', 'CN07'], ['Aura', 'CN09'], ['Residences', 'CN10'], ['Residences', 'CN11'], ['Villa 1 - 14', 'CN13'], ['Villa 1 - 14', 'CN14'], ['Villa 15 - 24', 'CN15'], ['Villa 15 - 24', 'CN18'], ['Villa 25 - 48', 'CN19'], ['Villa 25 - 48', 'CN20'], ['Villa 49 - 80', 'CN21'], ['Villa 49 - 80', 'CN23'], ['Villa 49 - 80', 'CN25'], ['Villa 49 - 80', 'CN26'], ['Islander', 'CN27'], ['Public', 'CN28']].map(([c, m]) => ({ 'Cụm': c, 'Mã CN': m, 'Người ghi': 'Trưởng bộ phận' }))); /* người theo cụm bị mất khi xóa dữ liệu thử: nạp lại */ } } catch (e) { /* bỏ qua */ }
   const z = (n) => String(n).padStart(2, '0');
   const ngay = (d) => { d = d || new Date(); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); };
   const bayGio = () => { const d = new Date(); return ngay(d) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()) + ':' + z(d.getSeconds()); };

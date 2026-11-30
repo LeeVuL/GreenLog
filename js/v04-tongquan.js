@@ -120,6 +120,10 @@
     d.DaoTao.filter((x) => /Chờ duyệt/.test(x['Trạng thái'] || '')).forEach((x) => cho.push(['Đào tạo · ' + x['Nội dung'] + ' (' + x['Trạng thái'] + ')', 'daotao/' + encodeURIComponent(x['Mã ĐT'])]));
     d.KyDinhKy.filter((x) => x['Trạng thái'] === 'Chờ Trưởng bộ phận duyệt kết thúc').forEach((x) => cho.push(['Kết thúc kỳ ' + x['Kỳ'], 'kydinhky']));
     d.NgayLamViec.filter((x) => x['Loại'] === 'Chốt ngày' && x['Trạng thái'] === 'Chờ anh chốt').forEach((x) => cho.push(['Chốt ngày · ' + x['Đội'], 'homnay']));
+    /* 30/11: thêm tăng ca, thuốc bổ sung, email sự kiện chờ duyệt */
+    try { const [tc, kt, skc] = await Promise.all([G.doc('TangCa', { 'Ngày': ngayHN }).catch(() => []), Promise.resolve((S.dm.thuoc || []).filter((t) => t.kho === 'Chờ duyệt bổ sung')), G.doc('SuKienCho').catch(() => [])]);
+      [...new Set(tc.filter((x) => x['Trạng thái duyệt'] !== 'Đã duyệt').map((x) => x['Đội']))].forEach((dd) => cho.push(['Tăng ca · ' + dd, 'diemdanh']));
+      kt.forEach((t) => cho.push(['Bổ sung thuốc · ' + (t.tenNgan || t.ten), 'thuoc'])); skc.filter((x) => x['Trạng thái'] === 'Chờ duyệt').forEach((x) => cho.push(['Email sự kiện · ' + x['Tiêu đề'], 'sukien'])); } catch (e) { /* bỏ qua */ }
     // 5 tưới
     const nVT = S.dm.vitri.filter((v) => v.ap === 'Có').length; const mua = d.Tuoi.filter((x) => /mưa/i.test(x['Trạng thái'])).length;
     // 6 phát sinh
@@ -133,7 +137,7 @@
       ${kpi('diem_danh', 'Quân số hôm nay', sang.length ? `${coMat.size}/${G.TONG_DINH_BIEN}` : '—', sang.length ? (db.trong.length ? db.trong.length + ' khu trống' : 'đủ khu') : 'chưa điểm danh', db.trong.length || !sang.length ? 'do' : 'xanh', 'homnay')}
       ${kpi('viec', 'Định kỳ kỳ ' + k.ten.split('.')[0], Math.round(pTB * 100) + '%', (pTB >= moc - 0.1 ? 'đúng tiến độ' : 'chậm') + ` (ngày ${ngayThu}/${tongN})`, pTB >= moc - 0.1 ? 'xanh' : 'cam', 'viec')}
       ${kpi('phieu', 'Phiếu đang mở', pMo.length, `${pMo.filter((x) => x['Mức độ'] === 'Khẩn cấp').length} khẩn · ${pQH.length} quá hạn`, pQH.length ? 'do' : '', 'phieu')}
-      ${kpi('cham_diem', 'Chờ duyệt', cho.length, cho.length ? cho.slice(0, 2).map((c) => c[0].split(' · ')[0]).join(' · ') : 'không có', cho.length ? 'vang' : 'xanh', 'homnay')}
+      ${kpi('cham_diem', 'Chờ duyệt', cho.length, cho.length ? cho.slice(0, 2).map((c) => c[0].split(' · ')[0]).join(' · ') : 'không có', cho.length ? 'vang' : 'xanh', 'cho-duyet')}
       ${kpi('tuoi', 'Tưới hôm nay', `${d.Tuoi.length}/${nVT}`, mua ? mua + ' chỗ mưa bỏ qua' : 'chưa có chỗ mưa', 'xanh', 'tuoi')}
       ${kpi('phat_sinh', 'Việc phát sinh', ps.length, so(ngGio) + ' người-giờ', 'chanh', 'phatsinh')}
       ${kpi('dich_hai', 'Dịch hại đang xử lý', dhMo.length, dhNang.length ? dhNang.length + ' mức nặng' : 'không có mức nặng', dhNang.length ? 'do' : 'xanh', 'dichhai')}
@@ -158,7 +162,7 @@
         ${db.thieu.length ? `<p class="mo">Thiếu theo định biên: ${db.thieu.map((x) => `${esc(x.cd)} ${x.thieu}`).join(' · ')}</p>` : ''}
         ${sang.filter((x) => !/Có mặt/.test(x['Trạng thái (Có mặt/Vắng/Về sớm)'])).map((x) => `<div class="mo">${esc(x['Họ tên'])} · ${esc(x['Trạng thái (Có mặt/Vắng/Về sớm)'])}${x['Lý do'] ? ' · ' + esc(x['Lý do']) : ''}</div>`).join('')}
         <a href="#/homnay" class="nut nho" style="margin-top:10px;text-decoration:none">Hôm nay toàn bộ phận ›</a></div>
-      <div class="the"><div class="hang"><h2 class="gian" style="margin:0">Chờ duyệt</h2><span class="chip vang">${cho.length}</span></div>
+      <div class="the" id="theChoDuyet"><div class="hang"><h2 class="gian" style="margin:0">Chờ duyệt</h2><span class="chip vang">${cho.length}</span></div>
         ${cho.length ? `<table class="bang-tq">${cho.slice(0, 12).map((c) => `<tr><td>${esc(c[0])}</td><td style="text-align:right"><a class="chip xanh" href="#/${c[1]}" style="text-decoration:none">Duyệt</a></td></tr>`).join('')}</table>` : '<p class="mo">Không có việc chờ duyệt.</p>'}</div>
       <div class="the rong2"><div class="hang"><h2 class="gian" style="margin:0">Đang diễn ra</h2><a class="mo" href="#/lich">xem tất cả</a></div>
         <table class="bang-tq"><tr><th>Loại</th><th>Nội dung</th><th>Trạng thái</th></tr>${dangDR.slice(0, 10).map((x) => `<tr><td><span class="chip ${x[3]}">${esc(x[0])}</span></td><td><a href="#/${x[4]}" style="color:inherit">${esc(x[1])}</a></td><td><span class="chip ${x[3]}">${esc(x[2])}</span></td></tr>`).join('') || '<tr><td colspan="3" class="mo">Không có</td></tr>'}</table></div>
@@ -172,6 +176,8 @@
         ${d.DuAn.filter((x) => x['Trạng thái'] === 'Đang làm').map((x) => `<a href="#/duan/${encodeURIComponent(x['Mã DA'])}" style="display:block;color:inherit;margin-top:8px"><b>${esc(x['Tên'])}</b><div class="thanh" style="margin-top:4px"><i style="width:${+x['Tiến độ (%)'] || 0}%"></i></div><div class="mo">${G.ngayVN(x['Bắt đầu'])} → ${G.ngayVN(x['Kết thúc'])}</div></a>`).join('') || '<p class="mo">Không có dự án đang chạy.</p>'}</div>
     </div>`;
     m.innerHTML = html;
+    /* ô Chờ duyệt: cuộn tới danh sách chờ duyệt ngay trên trang (mỗi dòng có nút Duyệt) */
+    const kc = m.querySelector('a.kpi[href="#/cho-duyet"]'); if (kc) kc.onclick = (e) => { e.preventDefault(); const t = m.querySelector('#theChoDuyet'); if (t) { t.scrollIntoView({ behavior: 'smooth', block: 'center' }); t.style.outline = '3px solid #E8B36B'; setTimeout(() => { t.style.outline = ''; }, 1800); } };
     m.querySelectorAll('[data-kh]').forEach((b) => { b.onclick = () => { st.khoang = b.dataset.kh; G.taiLai(); }; });
     m.querySelector('#nnMoi').onclick = () => G.moNhacNho();
   }

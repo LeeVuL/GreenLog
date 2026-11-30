@@ -364,7 +364,7 @@
       const m = document.getElementById('noiDung'); const the = m && [...m.querySelectorAll('.the')].find((x) => /^Sơ đồ cụm/.test((x.querySelector('b') || {}).textContent || ''));
       if (!the) return; const o = [...the.querySelectorAll('div > div')].filter((x) => x.parentElement && x.parentElement.style.display === 'grid'); const cums = Object.keys(G.DINH_BIEN_KHU);
       const tong = cums.reduce((t, c) => t + (G.DINH_BIEN_KHU[c] || 0), 0); const n = nvKhu();
-      the.querySelector('b').insertAdjacentHTML('afterend', ` <span class="mo">· định biên khu ${tong}/${n} người${tong !== n ? ' ⚠' : ''}</span>`);
+      if (!the.querySelector('.dbk')) the.querySelector('b').insertAdjacentHTML('afterend', ` <span class="mo dbk">· định biên khu ${tong}/${n} người${tong !== n ? ' ⚠' : ''}</span>`);
       if (ngay || arg === 'mai' || q('congnhan') < 3) return;
       o.forEach((el, i) => { const c = cums[i]; if (!c) return; el.style.cursor = 'pointer'; el.title = 'Chạm để đổi định biên, người phụ trách'; el.onclick = () => suaCum(c, hn(), () => G.taiLai()); });
       the.insertAdjacentHTML('beforeend', '<div class="mo" style="margin-top:6px">Chạm vào một cụm để đổi định biên và người phụ trách.</div>');
@@ -418,9 +418,9 @@
     const html = Object.keys(nhom).map((d) => { const rs = nhom[d]; const tong = rs.reduce((t, r) => t + (+r['Số giờ'] || 0), 0); const cho = rs.filter((r) => r['Trạng thái duyệt'] !== 'Đã duyệt');
       return `<div class="the the-tc"><div class="hang"><b class="gian">⏰ Tăng ca · ${esc(d)}</b>${cho.length ? '<span class="chip cam">Chờ duyệt</span>' : '<span class="chip xanh">Đã duyệt</span>'}</div>
         <div class="mo">${rs.length} người · ${G.so(tong)} giờ${rs[0]['Lý do'] ? ' · ' + esc(rs[0]['Lý do']) : ''}</div><div class="mo">${rs.map((r) => esc(tenCN(r['Mã CN'])) + ' ' + G.so(r['Số giờ']) + 'h').join(' · ')}</div>
-        ${cho.length && G.laAnhVu() ? `<button class="nut chinh nho" data-duyet="${esc(d)}" style="margin-top:8px">Duyệt tăng ca</button>` : ''}</div>`; }).join('');
+        ${cho.length && G.laAnhVu() ? `<button class="nut chinh nho" data-duyettc="${esc(d)}" style="margin-top:8px">Duyệt tăng ca</button>` : ''}</div>`; }).join('');
     const c = m.querySelector('[data-b="Chiều"]'); const hang = c && c.closest('.hang'); if (hang) hang.insertAdjacentHTML('afterend', html); else m.insertAdjacentHTML('afterbegin', html);
-    m.querySelectorAll('[data-duyet]').forEach((b) => { b.onclick = () => chay(async () => { for (const r of nhom[b.dataset.duyet].filter((x) => x['Trạng thái duyệt'] !== 'Đã duyệt'))
+    m.querySelectorAll('[data-duyettc]').forEach((b) => { b.onclick = () => chay(async () => { for (const r of nhom[b.dataset.duyettc].filter((x) => x['Trạng thái duyệt'] !== 'Đã duyệt'))
       await API.goi('sua', { bang: 'TangCa', khoa: { 'Ngày': r['Ngày'], 'Mã CN': r['Mã CN'], 'Đội': r['Đội'] }, doi: { 'Trạng thái duyệt': 'Đã duyệt', 'Khóa': 'Có', 'Người duyệt': S.u.ten, 'Giờ duyệt': API.bayGio() } });
       bao('Đã duyệt tăng ca'); G.taiLai(); }, b); });
   }
