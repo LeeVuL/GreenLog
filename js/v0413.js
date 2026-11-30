@@ -107,5 +107,16 @@
     try { const hieu = r && r.chu && !/chưa hiểu|chưa chắc/.test(r.chu); if (!hieu) API.goi('ghi', { bang: 'MamHoc', dong: { 'Câu hỏi': String(cau).slice(0, 300), 'Người': S.u.ten, 'Giờ': API.bayGio(), 'Mầm trả lời': r && r.chu ? String(r.chu).slice(0, 200) : '(chưa trả lời được)', 'Đã dạy': '' }, imLang: true }).catch(() => {}); } catch (e) { /* bỏ qua */ }
     return r; };
   G.man.mamhoc = { ten: 'Mầm chưa hiểu', bt: '🌱', nhom: 'Theo dõi', ph: 'homnay', cap: 3, fn: async () => { const m = G.khung('Câu Mầm chưa hiểu', 'Để dạy Mầm ở đợt sửa sau');
-    const ds = (await G.doc('MamHoc', null, 500).catch(() => [])).slice().reverse(); m.innerHTML = `<p class="mo">Mỗi câu Mầm không trả lời được được ghi lại ở đây. Đợt sửa sau em dạy Mầm theo danh sách này.</p><div class="ds">${ds.map((x) => `<div class="muc"><div class="gian"><b>${esc(x['Câu hỏi'])}</b><div class="mo">${esc(String(x['Người']).split(' ').pop())} · ${esc(String(x['Giờ']).slice(0, 16))} · ${esc(x['Mầm trả lời'])}</div></div>${x['Đã dạy'] ? '<span class="chip xanh">Đã dạy</span>' : ''}</div>`).join('') || G.trong('Chưa có câu nào.')}</div>`; } };
+    const ds = (await G.doc('MamHoc', null, 500).catch(() => [])).filter((x) => !String(x['Mầm trả lời']).startsWith('👍')).slice().reverse(); m.innerHTML = `<p class="mo">Mỗi câu Mầm không trả lời được được ghi lại ở đây. Đợt sửa sau em dạy Mầm theo danh sách này.</p><div class="ds">${ds.map((x) => `<div class="muc"><div class="gian"><b>${esc(x['Câu hỏi'])}</b><div class="mo">${esc(String(x['Người']).split(' ').pop())} · ${esc(String(x['Giờ']).slice(0, 16))} · ${esc(x['Mầm trả lời'])}</div></div>${x['Đã dạy'] ? '<span class="chip xanh">Đã dạy</span>' : ''}</div>`).join('') || G.trong('Chưa có câu nào.')}</div>`; } };
+})();
+
+/* 194 · 👍/👎 dưới mỗi câu trả lời của Mầm: câu chê được ghi vào "Mầm chưa hiểu" để dạy ở đợt sau */
+(function () { const API = window.GL_API; const G = window.GL; const S = G.S;
+  new MutationObserver(() => { document.querySelectorAll('.tl-hang.tl:not([data-dg])').forEach((el) => { el.dataset.dg = 1; const bong = el.querySelector('.tl-bong'); if (!bong || !bong.textContent.trim()) return;
+    const truoc = (() => { let p = el.previousElementSibling; while (p && !p.classList.contains('toi')) p = p.previousElementSibling; return p ? p.textContent.trim() : ''; })(); if (!truoc) return;
+    const d = document.createElement('div'); d.className = 'mo'; d.style.cssText = 'font-size:12px;margin-top:4px;display:flex;gap:10px';
+    d.innerHTML = '<a href="javascript:void 0" data-v="👍">👍 Đúng ý</a><a href="javascript:void 0" data-v="👎">👎 Chưa đúng</a>';
+    d.querySelectorAll('a').forEach((a) => { a.onclick = () => { const v = a.dataset.v; d.textContent = v === '👍' ? 'Cảm ơn anh chị 🌱' : 'Mầm ghi lại để học thêm 🌱';
+      API.goi('ghi', { bang: 'MamHoc', imLang: true, dong: { 'Câu hỏi': truoc.slice(0, 300), 'Người': S.u.ten, 'Giờ': API.bayGio(), 'Mầm trả lời': (v === '👎' ? '👎 ' : '👍 ') + bong.textContent.trim().slice(0, 200), 'Đã dạy': '' } }).catch(() => {}); }; });
+    bong.appendChild(d); }); }).observe(document.body, { childList: true, subtree: true });
 })();
