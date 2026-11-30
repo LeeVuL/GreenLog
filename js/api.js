@@ -6,9 +6,15 @@
   const CFG = window.GL_CONFIG;
   const LS = {
     get: (k, d) => { try { const v = localStorage.getItem('gl_' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
-    set: (k, v) => { try { localStorage.setItem('gl_' + k, JSON.stringify(v)); } catch (e) { throw new Error('Bộ nhớ máy đầy. Vào Thêm → Xóa dữ liệu chạy thử.'); } },
+    set: (k, v) => { try { localStorage.setItem('gl_' + k, JSON.stringify(v)); } catch (e) { throw new Error('Bộ nhớ máy đầy. Vào Thêm → Dọn ảnh chạy thử (giữ nguyên dữ liệu).'); } },
     del: (k) => { try { localStorage.removeItem('gl_' + k); } catch (e) {} },
   };
+  /* cờ "đã nạp mẫu" của dữ liệu chạy thử: bảng mẫu trống (bị xóa khi bộ nhớ đầy) thì bỏ cờ để nạp lại, không mất danh sách cây đặc biệt, SOP */
+  const CO_MAU = ['mau04', 'mau_rac26b', 'va_dd59', 'mau_sop1', 'mau_sop_nt1', 'cdb_049', 'don_bongoc_049'];
+  try { if (LS.get('che_do') === 'thu') { const rong = (b) => !(LS.get('tb_' + b, []) || []).length;
+    if (rong('CayDacBiet')) LS.del('cdb_049');
+    const sop = (LS.get('tb_ThuVienSOP', []) || []).map((x) => x['Mã SOP']); if (!sop.includes('SOP-PHUN-01')) LS.del('mau_sop1'); if (!sop.includes('SOP-NT-01')) LS.del('mau_sop_nt1');
+    if (rong('NhatKyPhunBon') && rong('Phieu') && rong('DiemDanh')) LS.del('mau04'); } } catch (e) { /* bỏ qua */ }
   const z = (n) => String(n).padStart(2, '0');
   const ngay = (d) => { d = d || new Date(); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); };
   const bayGio = () => { const d = new Date(); return ngay(d) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()) + ':' + z(d.getSeconds()); };
@@ -403,7 +409,10 @@
       LS.set('che_do', 'that'); LS.set('token', j.data.token);
     },
     dangXuat() { LS.del('token'); LS.del('thu_user'); LS.del('che_do'); },
-    xoaDuLieuThu() { Object.keys(localStorage).filter((k) => k.startsWith('gl_tb_')).forEach((k) => localStorage.removeItem(k)); },
+    /* xóa dữ liệu chạy thử nhưng giữ lại dữ liệu mẫu anh đã duyệt (cây đặc biệt, SOP…): xóa cờ nạp mẫu để lần mở sau nạp lại */
+    xoaDuLieuThu() { Object.keys(localStorage).filter((k) => k.startsWith('gl_tb_')).forEach((k) => localStorage.removeItem(k)); CO_MAU.forEach((k) => LS.del(k)); },
+    /* chỉ bỏ ảnh trong dữ liệu chạy thử để giải phóng bộ nhớ, giữ nguyên mọi dòng */
+    xoaAnhThu() { let n = 0; Object.keys(localStorage).filter((k) => k.startsWith('gl_tb_')).forEach((k) => { try { const v = localStorage.getItem(k); if (!v || v.indexOf('data:image') < 0) return; const ds = JSON.parse(v); const sach = JSON.parse(JSON.stringify(ds, (kk, x) => (typeof x === 'string' && x.startsWith('data:image') && !/^Ký|Chữ ký/.test(kk) ? (n++, '') : x))); localStorage.setItem(k, JSON.stringify(sach)); } catch (e) { /* bỏ qua */ } }); return n; },
     async goi(action, body) {
       if (API.thu()) {
         const fn = THU[action]; if (!fn) throw new Error('Chưa có ở chế độ chạy thử: ' + action);

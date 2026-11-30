@@ -606,10 +606,11 @@
       + `<div class="the"><h2>${esc(S.u.ten)}</h2><p class="mo" style="margin:0 0 8px">${esc(S.u.nhom)}${S.u.doi ? ' · ' + esc(S.u.doi) : ''}</p>
         <details><summary class="mo">Quyền của tôi</summary><p class="mo">${Object.keys(S.u.quyen).filter((k) => S.u.quyen[k]).map((k) => `${k}: ${ten[S.u.quyen[k]]}`).join(' · ')}</p></details></div>
       ${G.theCaiDat ? G.theCaiDat() : ''}
-      ${API.thu() ? '<button class="nut rong" id="xoa" style="margin-bottom:10px">Xóa dữ liệu chạy thử</button>' : ''}
+      ${API.thu() ? '<button class="nut rong" id="donAnh" style="margin-bottom:10px">🧹 Dọn ảnh chạy thử (giữ nguyên dữ liệu)</button><button class="nut rong" id="xoa" style="margin-bottom:10px">Xóa dữ liệu chạy thử</button>' : ''}
       <button class="nut rong" id="ra">${API.thu() ? 'Đổi vai / thoát chạy thử' : 'Đăng xuất'}</button>
       <p class="mo" style="text-align:center;margin-top:16px">GreenLog ${esc(window.GL_CONFIG.PHIEN_BAN)}</p>`;
-    const x = m.querySelector('#xoa'); if (x) x.onclick = async () => { if (await G.xacNhan('Xóa hết dữ liệu đã thử trên máy này?', 'Xóa')) { API.xoaDuLieuThu(); bao('Đã xóa'); } };
+    const x = m.querySelector('#xoa'); if (x) x.onclick = async () => { if (await G.xacNhan('Xóa hết dữ liệu đã thử trên máy này? Danh sách cây đặc biệt, SOP mẫu sẽ tự nạp lại.', 'Xóa')) { API.xoaDuLieuThu(); bao('Đã xóa, đang nạp lại dữ liệu mẫu'); setTimeout(() => location.reload(), 800); } };
+    const da = m.querySelector('#donAnh'); if (da) da.onclick = () => { const n = API.xoaAnhThu(); bao(n ? `Đã dọn ${n} ảnh, dữ liệu giữ nguyên` : 'Không có ảnh nào cần dọn'); };
     m.querySelector('#ra').onclick = G.dangXuat; if (G.ganCaiDat) G.ganCaiDat(m);
     m.querySelectorAll('.luoi-o a').forEach((a) => { const x = G.man[a.getAttribute('href').replace('#/', '')]; if (x && x.ic && G.ic) a.querySelector('.bt').innerHTML = G.ic(x.ic, 40); });
   }
