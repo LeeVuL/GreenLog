@@ -50,6 +50,8 @@ function doPost(e) {
     if (String(req.action).indexOf('link.') === 0 && typeof LINK_API !== 'undefined' && LINK_API[req.action]) return json_({ ok: true, data: LINK_API[req.action](req) });
     // mục 196: khách xem bằng link có hạn
     if (req.action === 'khach.vao') return json_({ ok: true, data: khachVao_(req) });
+    // hộp thư riêng của GreenLog gửi email sự kiện về (không đọc Gmail của ai)
+    if (req.action === 'email.nhan') return json_({ ok: true, data: nhanEmailSuKien_(req) });
     const u = nguoiTuPhien_(req.token);
     if (!u) return json_({ ok: false, loi: 'HET_PHIEN' });
     const fn = API[req.action];
@@ -715,6 +717,7 @@ function caiDat() {
     OPENWEATHER_KEY: '',      // thời tiết, có % mưa (để trống thì dùng MET Norway)
     PLANTNET_KEY: '',         // AI nhận diện cây
     GEMINI_KEY: '',           // AI phân tích triệu chứng
+    EMAIL_HOP_THU: '',        // Gmail riêng của GreenLog để mọi người chuyển tiếp email sự kiện (không phải Gmail của anh)
   };
   const p = PropertiesService.getScriptProperties();
   Object.keys(MA).forEach(function (k) { if (MA[k]) p.setProperty(k, MA[k]); });

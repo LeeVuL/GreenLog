@@ -1,6 +1,7 @@
-/* GreenLog – MÁY CHỦ (bản gộp một tệp, phiên bản 0.4.31)
+/* GreenLog – MÁY CHỦ (bản gộp một tệp, phiên bản 0.4.32)
    Dán TOÀN BỘ tệp này vào Apps Script (một tệp duy nhất). Không cần các tệp lẻ khác.
-   Lần đầu: điền CLIENT_ID trong hàm caiDat (tìm chữ "function caiDat"), rồi chạy hàm khoiTaoTatCa. */
+   Lần đầu: điền CLIENT_ID (và EMAIL_HOP_THU nếu đã tạo Gmail riêng cho GreenLog) trong hàm caiDat, rồi chạy hàm khoiTaoTatCa.
+   Máy chủ này KHÔNG đọc Gmail của ai. */
 /* ================= KhoiTao.gs ================= */
 /**
  * GreenLog – Khởi tạo dữ liệu (Google Apps Script)
@@ -508,6 +509,8 @@ function doPost(e) {
     if (String(req.action).indexOf('link.') === 0 && typeof LINK_API !== 'undefined' && LINK_API[req.action]) return json_({ ok: true, data: LINK_API[req.action](req) });
     // mục 196: khách xem bằng link có hạn
     if (req.action === 'khach.vao') return json_({ ok: true, data: khachVao_(req) });
+    // hộp thư riêng của GreenLog gửi email sự kiện về (không đọc Gmail của ai)
+    if (req.action === 'email.nhan') return json_({ ok: true, data: nhanEmailSuKien_(req) });
     const u = nguoiTuPhien_(req.token);
     if (!u) return json_({ ok: false, loi: 'HET_PHIEN' });
     const fn = API[req.action];
@@ -1173,6 +1176,7 @@ function caiDat() {
     OPENWEATHER_KEY: '',      // thời tiết, có % mưa (để trống thì dùng MET Norway)
     PLANTNET_KEY: '',         // AI nhận diện cây
     GEMINI_KEY: '',           // AI phân tích triệu chứng
+    EMAIL_HOP_THU: '',        // Gmail riêng của GreenLog để mọi người chuyển tiếp email sự kiện (không phải Gmail của anh)
   };
   const p = PropertiesService.getScriptProperties();
   Object.keys(MA).forEach(function (k) { if (MA[k]) p.setProperty(k, MA[k]); });
@@ -1603,31 +1607,33 @@ function aiSuKien_(u, r) {
   return { suKien: skGemini_(parts) };
 }
 function chuTuZip_(blob, re) { try { return Utilities.unzip(blob.setContentType('application/zip')).filter(function (f) { return re.test(f.getName()); }).map(function (f) { return f.getDataAsString().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); }).join('\n'); } catch (e) { return ''; } }
-/* chạy mỗi giờ (cài bằng caiEmailSuKien): đọc email gửi tới <gmail>+sukien@…, đọc đính kèm, đưa vào hàng chờ duyệt */
-function quetEmailSuKien() {
-  const me = Session.getEffectiveUser().getEmail(); const den = me.replace('@', '+sukien@');
-  const nhan = GmailApp.getUserLabelByName('GreenLog-SuKien') || GmailApp.createLabel('GreenLog-SuKien');
-  const th = GmailApp.search('to:' + den + ' -label:GreenLog-SuKien newer_than:14d', 0, 20); if (!th.length) return;
-  const vh = vh_(); const fol = DriveApp.getFolderById(prop_('FOLDER_ANH'));
-  th.forEach(function (t) { t.getMessages().forEach(function (m) {
-    try { const parts = [{ text: 'Email từ: ' + m.getFrom() + '\nTiêu đề: ' + m.getSubject() + '\nNgày: ' + m.getDate() + '\n\n' + m.getPlainBody().slice(0, 20000) }]; const tep = [];
-      m.getAttachments().forEach(function (a) { const mime = a.getContentType(); const ten = a.getName();
-        const f = fol.createFile(a.copyBlob()).setName('SK_' + ten); f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); tep.push(f.getUrl());
-        if (/^(image\/|application\/pdf)/.test(mime)) parts.push({ inline_data: { mime_type: mime, data: Utilities.base64Encode(a.getBytes()) } });
-        else if (/wordprocessingml|\.docx$/i.test(mime + ten)) parts.push({ text: 'File ' + ten + ':\n' + chuTuZip_(a.copyBlob(), /word\/document\.xml$/).slice(0, 20000) });
-        else if (/spreadsheetml|\.xlsx$/i.test(mime + ten)) parts.push({ text: 'File ' + ten + ':\n' + chuTuZip_(a.copyBlob(), /sharedStrings\.xml$|sheet\d+\.xml$/).slice(0, 20000) }); });
-      const ds = skGemini_(parts);
-      ghiLo_(vh, 'SuKienCho', [{ 'Mã': 'SKC' + Date.now().toString(36).toUpperCase(), 'Người gửi': m.getFrom(), 'Tiêu đề': m.getSubject(), 'Ngày nhận': Utilities.formatDate(m.getDate(), 'Asia/Ho_Chi_Minh', 'yyyy-MM-dd HH:mm'),
-        'Sự kiện (JSON)': JSON.stringify(ds), 'File': tep.join(' | '), 'Trạng thái': 'Chờ duyệt', 'Người duyệt': '', 'Giờ duyệt': '' }]);
-    } catch (e) { console.error(e); } }); t.addLabel(nhan); t.markRead(); });
+/* 30/11: GreenLog KHÔNG đọc Gmail của Trưởng bộ phận. GreenLog có hộp thư riêng (một Gmail riêng do anh tạo); một đoạn mã nhỏ chạy
+   trong chính hộp thư đó (tệp HopThu_GreenLog.gs) gửi từng email về đây kèm mã khóa. Máy chủ chỉ nhận những gì hộp thư gửi tới. */
+function nhanEmailSuKien_(req) {
+  const p = PropertiesService.getScriptProperties();
+  if (!req.khoa || req.khoa !== p.getProperty('EMAIL_KHOA')) throw new Error('Sai mã khóa hộp thư');
+  const vh = vh_(); const fol = DriveApp.getFolderById(prop_('FOLDER_ANH')); let n = 0;
+  [].concat(req.thu || []).slice(0, 20).forEach(function (m) {
+    const parts = [{ text: 'Email từ: ' + m.tu + '\nTiêu đề: ' + m.tieuDe + '\nNgày: ' + m.ngay + '\n\n' + String(m.noiDung || '').slice(0, 20000) }]; const tep = [];
+    [].concat(m.tep || []).slice(0, 8).forEach(function (a) { const mime = a.mime || 'application/octet-stream'; const ten = a.ten || 'tep';
+      const blob = Utilities.newBlob(Utilities.base64Decode(a.b64), mime, ten);
+      const f = fol.createFile(blob).setName('SK_' + ten); f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); tep.push(f.getUrl());
+      if (/^(image\/|application\/pdf)/.test(mime)) parts.push({ inline_data: { mime_type: mime, data: a.b64 } });
+      else if (/wordprocessingml|\.docx$/i.test(mime + ten)) parts.push({ text: 'File ' + ten + ':\n' + chuTuZip_(blob, /word\/document\.xml$/).slice(0, 20000) });
+      else if (/spreadsheetml|\.xlsx$/i.test(mime + ten)) parts.push({ text: 'File ' + ten + ':\n' + chuTuZip_(blob, /sharedStrings\.xml$|sheet\d+\.xml$/).slice(0, 20000) }); });
+    let ds = []; try { ds = prop_('GEMINI_KEY', true) ? skGemini_(parts) : []; } catch (e) { console.error(e); }
+    ghiLo_(vh, 'SuKienCho', [{ 'Mã': 'SKC' + Date.now().toString(36).toUpperCase() + n, 'Người gửi': m.tu, 'Tiêu đề': m.tieuDe, 'Ngày nhận': m.ngay,
+      'Sự kiện (JSON)': JSON.stringify(ds), 'File': tep.join(' | '), 'Trạng thái': 'Chờ duyệt', 'Người duyệt': '', 'Giờ duyệt': '' }]); n++;
+  });
+  return { n: n };
 }
-/* Trưởng bộ phận chạy 1 lần: cấp quyền Gmail, tạo lịch quét mỗi giờ, ghi địa chỉ nhận vào Cài đặt */
-function caiEmailSuKien() {
-  ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'quetEmailSuKien'; }).forEach(function (t) { ScriptApp.deleteTrigger(t); });
-  ScriptApp.newTrigger('quetEmailSuKien').timeBased().everyHours(1).create();
-  const den = Session.getEffectiveUser().getEmail().replace('@', '+sukien@');
-  ghiLo_(vh_(), 'CaiDat', [{ 'Khóa': 'Email nhận sự kiện', 'Giá trị': den }]);
-  Logger.log('Đã cài. Nhờ Sales, F&B, Marketing chuyển tiếp email đặt tiệc tới: ' + den);
+/* Chạy 1 lần (khoiTaoTatCa đã gọi): tạo mã khóa cho hộp thư GreenLog, ghi địa chỉ hộp thư vào Cài đặt */
+function caiHopThuSuKien() {
+  const p = PropertiesService.getScriptProperties();
+  if (!p.getProperty('EMAIL_KHOA')) p.setProperty('EMAIL_KHOA', Utilities.getUuid().replace(/-/g, ''));
+  const hop = p.getProperty('EMAIL_HOP_THU') || '';
+  if (hop) ghiLo_(vh_(), 'CaiDat', [{ 'Khóa': 'Email nhận sự kiện', 'Giá trị': hop }]);
+  Logger.log('MÃ KHÓA HỘP THƯ (dán vào tệp HopThu_GreenLog.gs): ' + p.getProperty('EMAIL_KHOA') + (hop ? ' · hộp thư: ' + hop : ' · chưa điền EMAIL_HOP_THU trong caiDat'));
 }
 
 
@@ -1698,10 +1704,52 @@ function dauKyKho_(u, r) {
 
 /* ===== Chạy MỘT LẦN khi cài lần đầu: tạo file dữ liệu vận hành, đủ các trang, lưu mã, cài lịch nhắc và hộp thư sự kiện ===== */
 function khoiTaoTatCa() {
-  khoiTao(); khoiTao04(); caiDat(); caiTrigger(); caiEmailSuKien();
+  khoiTao(); khoiTao04(); dongBoDanhMuc(); caiDat(); caiTrigger(); caiHopThuSuKien();
   const thieu = bang_(nen_(), 'NguoiDung').filter(function (r) { return r['Họ tên'] && !String(r['Gmail'] || '').trim(); }).map(function (r) { return r['Họ tên']; });
   if (thieu.length) Logger.log('⚠ CHƯA CÓ GMAIL (chưa đăng nhập được): ' + thieu.join(', ') + ' → điền vào trang NguoiDung của GreenLog_DuLieuNen.');
   if (!PropertiesService.getScriptProperties().getProperty('CLIENT_ID')) Logger.log('⚠ CHƯA CÓ CLIENT_ID → điền trong hàm caiDat rồi chạy caiDat.');
   Logger.log('XONG. Bước tiếp: Triển khai → Tùy chọn triển khai mới → Ứng dụng web.');
+}
+
+/* ===== 30/11 · Đồng bộ danh mục: đưa danh mục đã duyệt trong app (vị trí, đầu việc, lỗi, công nhân, cây, cây chăm sóc đặc biệt, phân khu, SOP)
+   lên Google Sheet cho khớp. Sao lưu các file trước khi ghi. Chế độ "gop": sửa dòng trùng mã, thêm dòng mới, KHÔNG xóa dòng anh tự thêm;
+   chế độ "thay": thay cả bảng (chỉ dùng cho bảng đơn giản). Chạy lại bao nhiêu lần cũng được. ===== */
+const DONG_BO_URL = 'https://leevul.github.io/GreenLog/data/danhmuc-chuan.json';
+function dongBoDanhMuc() {
+  const r = UrlFetchApp.fetch(DONG_BO_URL + '?t=' + Date.now(), { muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) throw new Error('Không tải được danh mục chuẩn: ' + r.getResponseCode());
+  const goi = JSON.parse(r.getContentText()); const log = [];
+  const file = { nen: CFG.DULIEU_NEN, cay: CFG.DANHMUC_CAY, congnhan: CFG.CONG_NHAN, vh: PropertiesService.getScriptProperties().getProperty('VANHANH_ID') };
+  const saoLuu = DriveApp.getFolderById(CFG.FOLDER_SAOLUU); const tg = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
+  const daSao = {};
+  goi.bang.forEach(function (b) {
+    const id = file[b.file]; if (!id) { log.push('Bỏ qua ' + b.sheet + ' (chưa có file ' + b.file + ')'); return; }
+    if (!daSao[id]) { const f = DriveApp.getFileById(id); f.makeCopy(f.getName() + ' – trước đồng bộ ' + tg, saoLuu); daSao[id] = 1; }
+    const ss = SpreadsheetApp.openById(id); let sh = ss.getSheetByName(b.sheet); const hdr = b.hdr || 1;
+    if (!sh) { sh = ss.insertSheet(b.sheet); sh.getRange(hdr, 1, 1, b.cot.length).setValues([b.cot]).setFontWeight('bold'); }
+    let h = sh.getRange(hdr, 1, 1, Math.max(1, sh.getLastColumn())).getValues()[0].map(String);
+    if (!h.filter(String).length) { sh.getRange(hdr, 1, 1, b.cot.length).setValues([b.cot]).setFontWeight('bold'); h = b.cot.slice(); }
+    if (b.cot.length === 1 && b.cheDo === 'thay') b.dong = b.dong.map(function (x) { const o = {}; o[h[0]] = x[b.cot[0]]; return o; }); // danh sách 1 cột: ghi vào cột đầu
+    else b.cot.forEach(function (c) { if (h.indexOf(c) < 0) { h.push(c); sh.getRange(hdr, h.length).setValue(c).setFontWeight('bold'); } });
+    const dau = hdr + 1; const cu = sh.getLastRow() >= dau ? sh.getRange(dau, 1, sh.getLastRow() - hdr, h.length).getValues() : [];
+    const thanh = function (o, goc) { return h.map(function (c, i) { return (c in o) ? (o[c] == null ? '' : o[c]) : (goc ? goc[i] : ''); }); };
+    if (b.cheDo === 'thay') {
+      if (cu.length) sh.getRange(dau, 1, cu.length, h.length).clearContent();
+      if (b.dong.length) sh.getRange(dau, 1, b.dong.length, h.length).setValues(b.dong.map(function (o) { return thanh(o); }));
+      log.push(b.sheet + ' (' + b.file + '): thay ' + b.dong.length + ' dòng');
+    } else {
+      const k = h.indexOf(b.khoa); const viTri = {}; cu.forEach(function (row, i) { if (String(row[k]).trim()) viTri[String(row[k]).trim()] = i; });
+      let sua = 0, them = 0; const moi = [];
+      b.dong.forEach(function (o) { const ma = String(o[b.khoa] || '').trim(); if (!ma) return;
+        if (ma in viTri) { const i = viTri[ma]; const m = thanh(o, cu[i]); if (m.join('\u0001') !== cu[i].map(String).join('\u0001')) { cu[i] = m; sua++; } }
+        else { moi.push(thanh(o)); them++; } });
+      if (cu.length && sua) sh.getRange(dau, 1, cu.length, h.length).setValues(cu);
+      if (moi.length) sh.getRange(dau + cu.length, 1, moi.length, h.length).setValues(moi);
+      log.push(b.sheet + ' (' + b.file + '): sửa ' + sua + ', thêm ' + them);
+    }
+    if (typeof quenBang_ === 'function') quenBang_(ss, b.sheet);
+  });
+  Logger.log('ĐỒNG BỘ DANH MỤC XONG (bản ' + goi.phienBan + ', ' + goi.tao + ')\n' + log.join('\n') + '\nBản sao lưu trước đồng bộ nằm trong thư mục 04_SaoLuu.');
+  return log;
 }
 
