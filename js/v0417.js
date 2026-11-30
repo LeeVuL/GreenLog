@@ -156,3 +156,49 @@
       const dau = p.querySelector('p.mo, .nhom-nut, .the'); dau ? dau.insertAdjacentHTML('beforebegin', html) : p.insertAdjacentHTML('afterbegin', html); }
     return r; };
 })();
+
+/* ============ 30/11 · mượn, cho mượn dụng cụ: nhân viên tự ghi, có trạng thái Đang cho mượn / Quá hạn trả ============ */
+(function () {
+  const G = window.GL; const API = window.GL_API; if (!G || !API) return; const S = G.S; const { esc, chay, bao } = G;
+  const ngan = (t) => String(t || '').split(' ').pop();
+  const gioHM = (v) => String(v || '').slice(11, 16);
+  const ai = (m) => m['Mượn cho'] || m['Người'];
+  const quaHan = (m) => { const h = m['Hẹn trả']; if (!h) return String(m['Giờ mượn'] || '').slice(0, 10) < API.ngay(); return API.bayGio().slice(0, 16) > String(h).replace(' ', 'T').slice(0, 16); };
+  G.ttMuon = (m) => { const qh = quaHan(m); const h = m['Hẹn trả'] ? String(m['Hẹn trả']).replace('T', ' ') : '';
+    const hen = h ? (h.slice(0, 10) === API.ngay() ? 'hẹn trả ' + h.slice(11, 16) : 'hẹn trả ' + G.ngayVN(h.slice(0, 10)).slice(0, 5) + ' ' + h.slice(11, 16)) : '';
+    return `<span class="chip ${qh ? 'do' : 'cam'}">${qh ? '🔴 Quá hạn trả' : '🟠 Đang cho mượn'}</span> ${esc(ai(m))} · từ ${esc(gioHM(m['Giờ mượn']))}${hen ? ' · ' + esc(hen) : ''}${m['Mượn cho'] && m['Người ghi'] ? ' · ' + esc(ngan(m['Người ghi'])) + ' ghi' : ''}`; };
+  G.tomTatMuon = (dc, mu) => { const chung = dc.filter((x) => x['Loại'] === 'Chung'); const dang = mu.length; const qh = mu.filter(quaHan).length;
+    const kho = chung.filter((x) => !mu.some((m) => m['Mã DC'] === x['Mã DC'])).length;
+    return `<div class="the"><b>Trạng thái mượn</b><div class="hang" style="gap:6px;flex-wrap:wrap;margin-top:6px"><span class="chip xanh">🟢 Ở kho ${kho}</span><span class="chip cam">🟠 Đang cho mượn ${dang}</span>${qh ? `<span class="chip do">🔴 Quá hạn trả ${qh}</span>` : ''}</div>
+      ${mu.length ? `<div class="ds" style="margin-top:8px">${mu.map((m) => `<div class="muc"><div class="gian"><b>${esc(m['Mã DC'])} · ${esc(m['Tên'])}</b><div class="mo">${G.ttMuon(m)}</div></div></div>`).join('')}</div>` : ''}</div>`; };
+  const nguoiCho = () => { const ds = ((S.dm && S.dm.nguoi) || []).map((n) => n.ten).filter((t) => t && t !== S.u.ten); return ds; };
+  G.formMuonDC = (ds, mu) => {
+    if (!ds.length) return bao('Không còn dụng cụ nào ở kho để mượn');
+    const mot = ds.length === 1; const gioMac = API.bayGio().slice(11, 16) < '17:00' ? '17:00' : '';
+    G.hop(mot ? '🧰 Mượn · ' + ds[0]['Tên'] : '🧰 Mượn, cho mượn dụng cụ', `${mot ? '' : '<p class="mo" style="margin-top:0">Chọn món cần mượn (chọn được nhiều món):</p>'}<div id="f"></div><button class="nut chinh rong" id="l" style="min-height:56px">Lưu · bắt đầu mượn lúc này</button>`, (o, dong) => {
+      const truong = [];
+      if (!mot) truong.push({ k: 'mon', nhan: 'Dụng cụ', loai: 'nhieu', ds: ds.map((x) => x['Mã DC'] + ' · ' + x['Tên']), bb: true });
+      truong.push({ k: 'cho', nhan: 'Ai mượn', loai: 'chips', ds: ['Tôi', 'Người khác'], bb: true, gt: 'Tôi' },
+        { k: 'ten', nhan: 'Tên người mượn (nhân viên PQC, bộ phận khác…)', loai: 'chu', khi: (v) => v.cho === 'Người khác' },
+        { k: 'hen', nhan: 'Hẹn trả lúc', loai: 'gio', gt: gioMac }, { k: 'gc', nhan: 'Ghi chú (không bắt buộc)', loai: 'chu' });
+      const lay = G.form(o.querySelector('#f'), truong);
+      const oTen = o.querySelector('#f [data-fo="' + truong.findIndex((t) => t.k === 'ten') + '"] input'); if (oTen) { oTen.setAttribute('list', 'dsNguoiMuon'); oTen.insertAdjacentHTML('afterend', `<datalist id="dsNguoiMuon">${nguoiCho().map((t) => `<option value="${esc(t)}">`).join('')}</datalist>`); }
+      o.querySelector('#l').onclick = (e) => chay(async () => { const v = lay(); const chon = mot ? ds : ds.filter((x) => (v.mon || []).includes(x['Mã DC'] + ' · ' + x['Tên']));
+        if (!chon.length) throw new Error('Chọn ít nhất 1 dụng cụ'); const khac = v.cho === 'Người khác'; if (khac && !String(v.ten || '').trim()) throw new Error('Nhập tên người mượn');
+        const henTra = v.hen ? API.ngay() + ' ' + v.hen : '';
+        for (const c of chon) { await API.goi('ghi', { bang: 'DungCuMuon', dong: { 'Mã': G.ma('MU'), 'Mã DC': c['Mã DC'], 'Tên': c['Tên'], 'Người': S.u.ten, 'Mượn cho': khac ? v.ten.trim() : '', 'Hẹn trả': henTra, 'Người ghi': S.u.ten, 'Giờ mượn': API.bayGio(), 'Giờ trả': '', 'Ngày': '', 'Ghi chú': v.gc || '' } });
+          if (G._lsDC) await G._lsDC({ 'Mã DC': c['Mã DC'], 'Tên': c['Tên'], 'Loại': khac ? 'Cho mượn' : 'Mượn', 'Ghi chú': khac ? 'Cho ' + v.ten.trim() + ' mượn' : '' }).catch(() => null); }
+        dong(); bao((khac ? 'Đã cho ' + v.ten.trim() + ' mượn ' : 'Đã mượn ') + chon.map((x) => x['Tên']).join(', ')); G.taiLai(); }, e.target);
+    });
+  };
+  G.formTraDC = (m) => { if (!m) return;
+    G.hop((m['Mượn cho'] ? 'Nhận lại · ' : 'Trả · ') + m['Tên'], `<p class="mo" style="margin-top:0">${G.ttMuon(m)}</p><div id="f"></div><button class="nut chinh rong" id="l" style="min-height:56px">Xác nhận đã cất lại kho</button>`, (o, dong) => {
+      const lay = G.form(o.querySelector('#f'), [{ k: 'tt', nhan: 'Tình trạng khi trả', loai: 'chips', ds: ['Tốt', 'Hỏng', 'Mất'], bb: true, gt: 'Tốt' }, { k: 'gc', nhan: 'Ghi chú', loai: 'chu', khi: (v) => v.tt !== 'Tốt' }]);
+      o.querySelector('#l').onclick = (e) => chay(async () => { const v = lay();
+        await API.goi('sua', { bang: 'DungCuMuon', khoa: { 'Mã': m['Mã'] }, doi: { 'Giờ trả': API.bayGio(), 'Người nhận lại': S.u.ten, 'Tình trạng trả': v.tt, 'Ghi chú': [m['Ghi chú'], v.gc].filter(Boolean).join(' · ') } });
+        if (G._lsDC) await G._lsDC({ 'Mã DC': m['Mã DC'], 'Tên': m['Tên'], 'Loại': 'Trả', 'Ghi chú': ai(m) + ' trả · ' + v.tt }).catch(() => null);
+        if (v.tt !== 'Tốt') await API.goi('sua', { bang: 'DungCu', khoa: { 'Mã DC': m['Mã DC'] }, doi: { 'Trạng thái': 'Báo ' + v.tt.toLowerCase(), 'Ghi chú': (ai(m) + ' trả: ' + (v.gc || v.tt)) } });
+        dong(); bao(v.tt === 'Tốt' ? 'Đã cất lại kho' : 'Đã ghi ' + v.tt.toLowerCase() + ' · báo Trưởng bộ phận'); G.taiLai(); }, e.target);
+    });
+  };
+})();

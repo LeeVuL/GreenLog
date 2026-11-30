@@ -3,7 +3,7 @@ const TRANG_04 = {
   KhoVatTu: ['Mã VT', 'Tên', 'Nhóm', 'ĐVT', 'Tồn tối thiểu', 'Người dùng', 'Dùng cho', 'Vị trí kho', 'Trạng thái', 'Ảnh'],
   KhoGiaoDich: ['Mã GD', 'Ngày', 'Giờ', 'Mã VT', 'Tên VT', 'Loại', 'Số lượng', 'Đơn giá', 'Nguồn', 'Thành tiền', 'Việc', 'Mã ghi gốc', 'Người', 'Ảnh', 'Ghi chú'],
   DungCu: ['Mã DC', 'Tên', 'Loại', 'Người giữ', 'Ngày giao', 'Trạng thái', 'Ghi chú', 'Ảnh', 'Nguồn', 'Đơn giá', 'Ngày nhập', 'Hạn dùng (tháng)', 'Ảnh nhập', 'Hóa đơn', 'Ảnh giao', 'Đã nhận', 'Giờ nhận'],
-  DungCuMuon: ['Mã', 'Ngày', 'Mã DC', 'Tên', 'Người', 'Giờ mượn', 'Giờ trả'],
+  DungCuMuon: ['Mã', 'Ngày', 'Mã DC', 'Tên', 'Người', 'Giờ mượn', 'Giờ trả', 'Mượn cho', 'Hẹn trả', 'Người ghi', 'Người nhận lại', 'Tình trạng trả', 'Ghi chú'],
   KiemTraDC: ['Mã KT', 'Tháng', 'Lần', 'Chặng', 'Ngày giao', 'Người', 'Trạng thái', 'Kết quả', 'Ảnh', 'Ghi chú', 'Giờ nộp'],
   BaoTriPH: ['Mã BT', 'Ngày tạo', 'Máy', 'Mã mốc', 'Mốc', 'Giờ máy', 'Trạng thái', 'Giao cho', 'Ngày phát hành', 'Việc cần làm', 'Ngày xong', 'Đã làm', 'Ảnh', 'Ghi chú', 'Người ghi'],
   MayHong: ['Mã', 'Ngày báo', 'Máy', 'Lỗi', 'Ảnh', 'Người báo', 'Trạng thái', 'Thợ ngoài', 'Chi phí', 'Ngày xong', 'Số ngày nằm'],
@@ -48,7 +48,7 @@ const TRANG_04 = {
 function khoiTao04() {
   const vh = vh_(); const log = [];
   Object.keys(TRANG_04).forEach(function (t) { if (!vh.getSheetByName(t)) { const sh = vh.insertSheet(t); sh.getRange(1, 1, 1, TRANG_04[t].length).setValues([TRANG_04[t]]).setFontWeight('bold'); sh.setFrozenRows(1); log.push('Thêm trang ' + t); } });
-  [['CayNoiThat', 'Ảnh'], ['CayNoiThat', 'Ghi chú'], ['MaySangCat', 'Loại'], ['MaySangCat', 'Lý do'], ['MaySangCat', 'Mã lượt'], ['BatThuong', 'Mã BT'], ['BatThuong', 'Trạng thái'], ['BatThuong', 'Mã phiếu'], ['Phieu', 'Yêu cầu làm lại'], ['Phieu', 'Mã BT'], ['Phieu', 'Lý do làm thêm'], ['GiaoViecNgay', 'Mã vị trí'], ['DongHoNuoc', 'Trạng thái'], ['DongHoNuoc', 'Ghi chú']].forEach(function (x) { themCot_(vh, x[0], x[1], function () { return ''; }, log); });
+  [['CayNoiThat', 'Ảnh'], ['CayNoiThat', 'Ghi chú'], ['MaySangCat', 'Loại'], ['MaySangCat', 'Lý do'], ['MaySangCat', 'Mã lượt'], ['BatThuong', 'Mã BT'], ['BatThuong', 'Trạng thái'], ['BatThuong', 'Mã phiếu'], ['Phieu', 'Yêu cầu làm lại'], ['Phieu', 'Mã BT'], ['Phieu', 'Lý do làm thêm'], ['GiaoViecNgay', 'Mã vị trí'], ['DongHoNuoc', 'Trạng thái'], ['DongHoNuoc', 'Ghi chú'], ['DungCuMuon', 'Mượn cho'], ['DungCuMuon', 'Hẹn trả'], ['DungCuMuon', 'Người ghi'], ['DungCuMuon', 'Người nhận lại'], ['DungCuMuon', 'Tình trạng trả'], ['DungCuMuon', 'Ghi chú']].forEach(function (x) { themCot_(vh, x[0], x[1], function () { return ''; }, log); });
   chuyen042_(vh, log);
   viTriPhieu048_(log);
   cayDacBiet049_(vh, log);
