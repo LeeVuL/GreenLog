@@ -211,3 +211,22 @@ function dongBoDanhMuc() {
 /* 30/11: điền Gmail còn trống trong NguoiDung (chỉ điền ô đang trống, không đổi Gmail đã có) */
 function dienGmailThieu_(map) { const sh = nen_().getSheetByName('NguoiDung'); const v = sh.getDataRange().getValues(); const h = v[0].map(String); const cT = h.indexOf('Họ tên'), cG = h.indexOf('Gmail'); if (cT < 0 || cG < 0) return;
   for (let i = 1; i < v.length; i++) { const t = String(v[i][cT]).trim(); if (map[t] && !String(v[i][cG]).trim()) sh.getRange(i + 1, cG + 1).setValue(map[t]); } }
+
+/* 30/11: chọn mẫu Gemini còn dùng được cho mã hiện tại (Google đổi tên mẫu theo thời gian). Chạy sau khi dán GEMINI_KEY; caiDat cũng tự gọi. */
+function chonModelGemini() {
+  const key = PropertiesService.getScriptProperties().getProperty('GEMINI_KEY'); if (!key) { Logger.log('Chưa có GEMINI_KEY'); return ''; }
+  const r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=' + key, { muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) { Logger.log('Không đọc được danh sách mẫu Gemini: ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 300)); return ''; }
+  const ds = (JSON.parse(r.getContentText()).models || []).filter(function (m) { return (m.supportedGenerationMethods || []).indexOf('generateContent') >= 0; }).map(function (m) { return m.name.replace(/^models\//, ''); });
+  const diem = function (n) { let d = 0; if (/flash/.test(n)) d += 100; if (/lite/.test(n)) d -= 30; if (/preview|exp/.test(n)) d -= 20; if (/image|tts|audio|live|embedding|thinking|vision/.test(n)) d -= 200; const v = n.match(/gemini-(\d+(?:\.\d+)?)/); if (v) d += parseFloat(v[1]) * 10; if (/latest/.test(n)) d += 1; return d; };
+  ds.sort(function (a, b) { return diem(b) - diem(a); });
+  /* thử nhanh từng mẫu (câu ngắn), lấy mẫu đầu tiên trả lời đúng trong 12 giây */
+  let chon = ''; const thu = [];
+  ds.filter(function (n) { return diem(n) > 0; }).slice(0, 6).some(function (n) { const t0 = Date.now();
+    const rs = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + n + ':generateContent?key=' + key, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      payload: JSON.stringify({ contents: [{ parts: [{ text: 'Trả lời đúng một chữ: OK' }] }] }) });
+    const ms = Date.now() - t0; thu.push(n + ' ' + rs.getResponseCode() + ' ' + ms + 'ms');
+    if (rs.getResponseCode() === 200 && ms < 12000) { chon = n; return true; } return false; }); if (chon) PropertiesService.getScriptProperties().setProperty('GEMINI_MODEL', chon);
+  Logger.log('Mẫu Gemini dùng: ' + (chon || '(chưa chọn được)') + ' · đã thử: ' + thu.join(' | '));
+  return chon;
+}

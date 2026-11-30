@@ -1,4 +1,4 @@
-/* GreenLog – MÁY CHỦ (bản gộp một tệp, phiên bản 0.4.32)
+/* GreenLog – MÁY CHỦ (bản gộp một tệp, phiên bản 0.4.33)
    Dán TOÀN BỘ tệp này vào Apps Script (một tệp duy nhất). Không cần các tệp lẻ khác.
    Lần đầu: điền CLIENT_ID (và EMAIL_HOP_THU nếu đã tạo Gmail riêng cho GreenLog) trong hàm caiDat, rồi chạy hàm khoiTaoTatCa.
    Máy chủ này KHÔNG đọc Gmail của ai. */
@@ -1182,6 +1182,7 @@ function caiDat() {
   const p = PropertiesService.getScriptProperties();
   Object.keys(MA).forEach(function (k) { if (MA[k]) p.setProperty(k, MA[k]); });
   p.setProperty('DULIEU_NEN', CFG.DULIEU_NEN); p.setProperty('FOLDER_ANH', CFG.FOLDER_ANH);
+  if (p.getProperty('GEMINI_KEY') && typeof chonModelGemini === 'function') { try { chonModelGemini(); } catch (e) { Logger.log('Chưa chọn được mẫu Gemini: ' + e); } }
   Logger.log('Đã lưu. VANHANH_ID = ' + p.getProperty('VANHANH_ID') + ' · CLIENT_ID ' + (p.getProperty('CLIENT_ID') ? 'có' : 'CHƯA CÓ'));
 }
 
@@ -1758,4 +1759,17 @@ function dongBoDanhMuc() {
 /* 30/11: điền Gmail còn trống trong NguoiDung (chỉ điền ô đang trống, không đổi Gmail đã có) */
 function dienGmailThieu_(map) { const sh = nen_().getSheetByName('NguoiDung'); const v = sh.getDataRange().getValues(); const h = v[0].map(String); const cT = h.indexOf('Họ tên'), cG = h.indexOf('Gmail'); if (cT < 0 || cG < 0) return;
   for (let i = 1; i < v.length; i++) { const t = String(v[i][cT]).trim(); if (map[t] && !String(v[i][cG]).trim()) sh.getRange(i + 1, cG + 1).setValue(map[t]); } }
+
+/* 30/11: chọn mẫu Gemini còn dùng được cho mã hiện tại (Google đổi tên mẫu theo thời gian). Chạy sau khi dán GEMINI_KEY; caiDat cũng tự gọi. */
+function chonModelGemini() {
+  const key = PropertiesService.getScriptProperties().getProperty('GEMINI_KEY'); if (!key) { Logger.log('Chưa có GEMINI_KEY'); return ''; }
+  const r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=' + key, { muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) { Logger.log('Không đọc được danh sách mẫu Gemini: ' + r.getResponseCode() + ' ' + r.getContentText().slice(0, 300)); return ''; }
+  const ds = (JSON.parse(r.getContentText()).models || []).filter(function (m) { return (m.supportedGenerationMethods || []).indexOf('generateContent') >= 0; }).map(function (m) { return m.name.replace(/^models\//, ''); });
+  const diem = function (n) { let d = 0; if (/flash/.test(n)) d += 100; if (/lite/.test(n)) d -= 30; if (/preview|exp/.test(n)) d -= 20; if (/image|tts|audio|live|embedding|thinking|vision/.test(n)) d -= 200; const v = n.match(/gemini-(\d+(?:\.\d+)?)/); if (v) d += parseFloat(v[1]) * 10; if (/latest/.test(n)) d += 1; return d; };
+  ds.sort(function (a, b) { return diem(b) - diem(a); });
+  const chon = ds[0] || ''; if (chon) PropertiesService.getScriptProperties().setProperty('GEMINI_MODEL', chon);
+  Logger.log('Mẫu Gemini dùng: ' + chon + ' (có ' + ds.length + ' mẫu: ' + ds.slice(0, 8).join(', ') + ')');
+  return chon;
+}
 

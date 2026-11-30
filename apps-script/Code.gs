@@ -722,5 +722,6 @@ function caiDat() {
   const p = PropertiesService.getScriptProperties();
   Object.keys(MA).forEach(function (k) { if (MA[k]) p.setProperty(k, MA[k]); });
   p.setProperty('DULIEU_NEN', CFG.DULIEU_NEN); p.setProperty('FOLDER_ANH', CFG.FOLDER_ANH);
+  if (p.getProperty('GEMINI_KEY') && typeof chonModelGemini === 'function') { try { chonModelGemini(); } catch (e) { Logger.log('Chưa chọn được mẫu Gemini: ' + e); } }
   Logger.log('Đã lưu. VANHANH_ID = ' + p.getProperty('VANHANH_ID') + ' · CLIENT_ID ' + (p.getProperty('CLIENT_ID') ? 'có' : 'CHƯA CÓ'));
 }
