@@ -167,12 +167,13 @@
   G.ttMuon = (m) => { const qh = quaHan(m); const h = m['Hẹn trả'] ? String(m['Hẹn trả']).replace('T', ' ') : '';
     const hen = h ? (h.slice(0, 10) === API.ngay() ? 'hẹn trả ' + h.slice(11, 16) : 'hẹn trả ' + G.ngayVN(h.slice(0, 10)).slice(0, 5) + ' ' + h.slice(11, 16)) : '';
     return `<span class="chip ${qh ? 'do' : 'cam'}">${qh ? '🔴 Quá hạn trả' : '🟠 Đang cho mượn'}</span> ${esc(ai(m))} · từ ${esc(gioHM(m['Giờ mượn']))}${hen ? ' · ' + esc(hen) : ''}${m['Mượn cho'] && m['Người ghi'] ? ' · ' + esc(ngan(m['Người ghi'])) + ' ghi' : ''}`; };
+  G._muTra = [];
   G.tomTatMuon = (dc, mu) => { const chung = dc.filter((x) => x['Loại'] === 'Chung'); const dang = mu.length; const qh = mu.filter(quaHan).length;
     const kho = chung.filter((x) => !mu.some((m) => m['Mã DC'] === x['Mã DC'])).length;
     return `<div class="the"><b>Trạng thái mượn</b><div class="hang" style="gap:6px;flex-wrap:wrap;margin-top:6px"><span class="chip xanh">🟢 Ở kho ${kho}</span><span class="chip cam">🟠 Đang cho mượn ${dang}</span>${qh ? `<span class="chip do">🔴 Quá hạn trả ${qh}</span>` : ''}</div>
       ${mu.length ? `<div class="ds" style="margin-top:8px">${mu.map((m) => { const duoc = (G.laAnhVu && G.laAnhVu()) || m['Người'] === S.u.ten || m['Người ghi'] === S.u.ten;
         return `<div class="muc" style="gap:8px"><div class="gian"><b>${esc(m['Mã DC'])} · ${esc(m['Tên'])}</b><div class="mo">${G.ttMuon(m)}</div></div>${duoc ? `<button class="nut chinh" data-tra="${esc(m['Mã'])}" style="min-height:44px;white-space:nowrap">↩ ${m['Mượn cho'] || (G.laAnhVu && G.laAnhVu()) ? 'Nhận lại' : 'Trả'}</button>` : ''}</div>`; }).join('')}
-      ${mu.length ? '<p class="mo" style="margin:6px 0 0">Khi đồ được mang về, bấm ↩ Nhận lại, chọn tình trạng Tốt, Hỏng hay Mất.</p>' : ''}</div>` : ''}</div>`; };
+      ${mu.length ? '<p class="mo" style="margin:6px 0 0">Khi đồ được mang về, bấm ↩ Nhận lại, chụp ảnh đồ đã cất, chọn tình trạng Tốt, Hỏng hay Mất.</p>' : ''}</div>` : ''}${G.daTraGanDay()}</div>`; };
   const nguoiCho = () => { const ds = ((S.dm && S.dm.nguoi) || []).map((n) => n.ten).filter((t) => t && t !== S.u.ten); return ds; };
   G.formMuonDC = (ds, mu) => {
     if (!ds.length) return bao('Không còn dụng cụ nào ở kho để mượn');
@@ -195,12 +196,23 @@
   };
   G.formTraDC = (m) => { if (!m) return;
     G.hop((m['Mượn cho'] ? 'Nhận lại · ' : 'Trả · ') + m['Tên'], `<p class="mo" style="margin-top:0">${G.ttMuon(m)}</p><div id="f"></div><button class="nut chinh rong" id="l" style="min-height:56px">Xác nhận đã cất lại kho</button>`, (o, dong) => {
-      const lay = G.form(o.querySelector('#f'), [{ k: 'tt', nhan: 'Tình trạng khi trả', loai: 'chips', ds: ['Tốt', 'Hỏng', 'Mất'], bb: true, gt: 'Tốt' }, { k: 'gc', nhan: 'Ghi chú', loai: 'chu', khi: (v) => v.tt !== 'Tốt' }]);
-      o.querySelector('#l').onclick = (e) => chay(async () => { const v = lay();
-        await API.goi('sua', { bang: 'DungCuMuon', khoa: { 'Mã': m['Mã'] }, doi: { 'Giờ trả': API.bayGio(), 'Người nhận lại': S.u.ten, 'Tình trạng trả': v.tt, 'Ghi chú': [m['Ghi chú'], v.gc].filter(Boolean).join(' · ') } });
-        if (G._lsDC) await G._lsDC({ 'Mã DC': m['Mã DC'], 'Tên': m['Tên'], 'Loại': 'Trả', 'Ghi chú': ai(m) + ' trả · ' + v.tt }).catch(() => null);
+      const tbp = G.laAnhVu && G.laAnhVu();
+      const lay = G.form(o.querySelector('#f'), [{ k: 'anh', nhan: tbp ? 'Ảnh dụng cụ khi nhận lại (nên chụp)' : 'Chụp ảnh dụng cụ đã cất lại kho (bắt buộc)', loai: 'anh', toiDa: 2, bb: !tbp, tuyChon: tbp, khi: (v) => v.tt !== 'Mất' }, { k: 'tt', nhan: 'Tình trạng khi trả', loai: 'chips', ds: ['Tốt', 'Hỏng', 'Mất'], bb: true, gt: 'Tốt' }, { k: 'gc', nhan: 'Ghi chú', loai: 'chu', khi: (v) => v.tt !== 'Tốt' }]);
+      o.querySelector('#l').onclick = (e) => chay(async () => { const v = lay(); const anh = (v.anh || []).join(' | ');
+        if (!tbp && v.tt !== 'Mất' && !anh) throw new Error('Cần ảnh: chụp dụng cụ đã cất lại kho');
+        await API.goi('sua', { bang: 'DungCuMuon', khoa: { 'Mã': m['Mã'] }, doi: { 'Ảnh trả': anh, 'Giờ trả': API.bayGio(), 'Người nhận lại': S.u.ten, 'Tình trạng trả': v.tt, 'Ghi chú': [m['Ghi chú'], v.gc].filter(Boolean).join(' · ') } });
+        if (G._lsDC) await G._lsDC({ 'Mã DC': m['Mã DC'], 'Tên': m['Tên'], 'Loại': 'Trả', 'Ảnh': anh, 'Ghi chú': ai(m) + ' trả · ' + v.tt }).catch(() => null);
         if (v.tt !== 'Tốt') await API.goi('sua', { bang: 'DungCu', khoa: { 'Mã DC': m['Mã DC'] }, doi: { 'Trạng thái': 'Báo ' + v.tt.toLowerCase(), 'Ghi chú': (ai(m) + ' trả: ' + (v.gc || v.tt)) } });
         dong(); bao(v.tt === 'Tốt' ? 'Đã cất lại kho' : 'Đã ghi ' + v.tt.toLowerCase() + ' · báo Trưởng bộ phận'); G.taiLai(); }, e.target);
     });
   };
+})();
+
+/* 30/11 · trả dụng cụ phải có ảnh: danh sách đã trả 7 ngày gần đây kèm ảnh để Trưởng bộ phận kiểm chứng */
+(function () {
+  const G = window.GL; const API = window.GL_API; if (!G || !API) return; const { esc } = G;
+  G.daTraGanDay = () => { const tu = G.congNgay(API.ngay(), -7); const r = (G._muTra || []).filter((m) => m['Giờ trả'] && String(m['Giờ trả']).slice(0, 10) >= tu).slice(-15).reverse();
+    if (!r.length) return '';
+    return `<details style="margin-top:8px"><summary><b>Đã trả 7 ngày gần đây (${r.length})</b>${r.some((m) => !m['Ảnh trả'] && m['Tình trạng trả'] !== 'Mất') ? ' · <span class="chip cam">có lượt trả không ảnh</span>' : ''}</summary><div class="ds">${r.map((m) => `<div class="muc" style="gap:8px;align-items:flex-start"><div class="gian"><b>${esc(m['Mã DC'])} · ${esc(m['Tên'])}</b><div class="mo">${esc(m['Mượn cho'] || m['Người'])} · trả ${esc(G.ngayVN(String(m['Giờ trả']).slice(0, 10)).slice(0, 5))} ${esc(String(m['Giờ trả']).slice(11, 16))} · ${esc(m['Tình trạng trả'] || 'Tốt')}${m['Người nhận lại'] ? ' · ' + esc(String(m['Người nhận lại']).split(' ').pop()) + ' nhận' : ''}</div>${m['Ảnh trả'] ? `<div class="anh-tra">${G.xemAnh(m['Ảnh trả'])}</div>` : m['Tình trạng trả'] === 'Mất' ? '' : '<span class="chip cam">Không có ảnh</span>'}</div></div>`).join('')}</div></details>`; };
+  const st = document.createElement('style'); st.textContent = '.anh-tra img{width:84px;height:84px;object-fit:cover;border-radius:8px;margin:4px 4px 0 0;cursor:zoom-in}'; document.head.appendChild(st);
 })();

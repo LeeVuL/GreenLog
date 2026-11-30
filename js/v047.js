@@ -126,7 +126,7 @@
   async function manDungCu2(o) {
     const thang = hn().slice(0, 7);
     if (laNB()) await G.ktDungCu(S.u.ten).catch(() => null); else if (laAnh()) { for (const t of nb2()) await G.ktDungCu(t).catch(() => null); }
-    const d = await taiDC(); const dc = d.DungCu.filter((x) => !/Thanh lý|^Mất$/.test(x['Trạng thái'] || '')); const mu = d.DungCuMuon.filter((x) => !x['Giờ trả']);
+    const d = await taiDC(); const dc = d.DungCu.filter((x) => !/Thanh lý|^Mất$/.test(x['Trạng thái'] || '')); const mu = d.DungCuMuon.filter((x) => !x['Giờ trả']); G._muTra = d.DungCuMuon;
     const kt = d.KiemTraDC.filter((x) => x['Tháng'] === thang); const kho = trongKho(dc); const chung = dc.filter((x) => x['Loại'] === 'Chung');
     const dangMuon = (ma) => mu.find((x) => x['Mã DC'] === ma);
     const nguoi = laNB() ? [S.u.ten].concat(nb2().filter((t) => t !== S.u.ten)) : nb2();
