@@ -230,3 +230,11 @@ function chonModelGemini() {
   Logger.log('Mẫu Gemini dùng: ' + (chon || '(chưa chọn được)') + ' · đã thử: ' + thu.join(' | '));
   return chon;
 }
+
+/* 30/11: kiểm tra bot Zalo (không in token) */
+function chanDoanZalo() {
+  const z = PropertiesService.getScriptProperties().getProperty('ZALO_BOT_TOKEN'); if (!z) { Logger.log('Chưa có ZALO_BOT_TOKEN'); return; }
+  const g = function (p, post) { const r = UrlFetchApp.fetch('https://bot-api.zaloplatforms.com/bot' + z + '/' + p, post ? { method: 'post', contentType: 'application/json', payload: JSON.stringify({ timeout: 5 }), muteHttpExceptions: true } : { muteHttpExceptions: true }); return r.getResponseCode() + ' ' + r.getContentText().slice(0, 400); };
+  Logger.log('getMe: ' + g('getMe', false));
+  Logger.log('getUpdates POST: ' + g('getUpdates', true));
+}

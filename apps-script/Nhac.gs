@@ -38,7 +38,7 @@ function layChatId() {
   ['Zalo chat_id', 'Telegram chat_id'].forEach(function (c) { if (h.indexOf(c) < 0) { sh.getRange(1, sh.getLastColumn() + 1).setValue(c); h.push(c); } });
   const ds = bang_(nen, 'NguoiDung'); const ghiNhan = [];
   const xuLy = function (kenh, cot, url) {
-    const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true }); if (res.getResponseCode() >= 400) return;
+    const res = UrlFetchApp.fetch(url, kenh === 'Zalo' ? { method: 'post', contentType: 'application/json', payload: JSON.stringify({ timeout: 20 }), muteHttpExceptions: true } : { muteHttpExceptions: true }); if (res.getResponseCode() >= 400) { Logger.log(kenh + ' lỗi ' + res.getResponseCode()); return; }
     const j = JSON.parse(res.getContentText()); const ds_ = Array.isArray(j.result) ? j.result : (j.result ? [j.result] : []);
     ds_.forEach(function (u) {
       const m = u.message || {}; const txt = String(m.text || '').trim().toLowerCase(); const id = (m.chat || {}).id || (m.from || {}).id;

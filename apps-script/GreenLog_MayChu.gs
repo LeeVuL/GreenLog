@@ -1326,7 +1326,7 @@ function layChatId() {
   ['Zalo chat_id', 'Telegram chat_id'].forEach(function (c) { if (h.indexOf(c) < 0) { sh.getRange(1, sh.getLastColumn() + 1).setValue(c); h.push(c); } });
   const ds = bang_(nen, 'NguoiDung'); const ghiNhan = [];
   const xuLy = function (kenh, cot, url) {
-    const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true }); if (res.getResponseCode() >= 400) return;
+    const res = UrlFetchApp.fetch(url, kenh === 'Zalo' ? { method: 'post', contentType: 'application/json', payload: JSON.stringify({ timeout: 20 }), muteHttpExceptions: true } : { muteHttpExceptions: true }); if (res.getResponseCode() >= 400) { Logger.log(kenh + ' lỗi ' + res.getResponseCode()); return; }
     const j = JSON.parse(res.getContentText()); const ds_ = Array.isArray(j.result) ? j.result : (j.result ? [j.result] : []);
     ds_.forEach(function (u) {
       const m = u.message || {}; const txt = String(m.text || '').trim().toLowerCase(); const id = (m.chat || {}).id || (m.from || {}).id;
@@ -1776,5 +1776,13 @@ function chonModelGemini() {
     if (rs.getResponseCode() === 200 && ms < 12000) { chon = n; return true; } return false; }); if (chon) PropertiesService.getScriptProperties().setProperty('GEMINI_MODEL', chon);
   Logger.log('Mẫu Gemini dùng: ' + (chon || '(chưa chọn được)') + ' · đã thử: ' + thu.join(' | '));
   return chon;
+}
+
+/* 30/11: kiểm tra bot Zalo (không in token) */
+function chanDoanZalo() {
+  const z = PropertiesService.getScriptProperties().getProperty('ZALO_BOT_TOKEN'); if (!z) { Logger.log('Chưa có ZALO_BOT_TOKEN'); return; }
+  const g = function (p, post) { const r = UrlFetchApp.fetch('https://bot-api.zaloplatforms.com/bot' + z + '/' + p, post ? { method: 'post', contentType: 'application/json', payload: JSON.stringify({ timeout: 5 }), muteHttpExceptions: true } : { muteHttpExceptions: true }); return r.getResponseCode() + ' ' + r.getContentText().slice(0, 400); };
+  Logger.log('getMe: ' + g('getMe', false));
+  Logger.log('getUpdates POST: ' + g('getUpdates', true));
 }
 
