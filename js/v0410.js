@@ -505,13 +505,16 @@
     { k: 'HB200', h: 200, ten: 'Mỗi 200 giờ', ds: ['Thay lọc dầu thủy lực', 'Vệ sinh nắp thông hơi bình dầu thủy lực', 'Kiểm tra mức dầu thủy lực', 'Kiểm tra, chỉnh xích truyền động trục chính · chỉ dùng chất bôi trơn khô, KHÔNG bơm mỡ (mỡ bám cát)', 'Tra dầu chốt tăng đơ tấm gạt'] },
     { k: 'HB500', h: 500, ten: 'Mỗi 500 giờ', ds: ['Siết lại bu lông đầu băng tải', 'Chỉnh, thay mỡ hoặc thay bạc đạn bánh xe', 'Vệ sinh lưới lọc bình dầu thủy lực', 'Vệ sinh, bơm mỡ cụm tăng đơ tấm gạt'] },
     { k: 'HB1000', h: 1000, ten: 'Mỗi 1.000 giờ', ds: ['Thay dầu thủy lực ISO 32, khoảng 38 lít'] }] });
-  Object.assign(may('KB'), { cach: 'Theo đồng hồ giờ máy lúc Nhận, Trả máy · lịch tạm theo khung chung, chốt lại theo sổ tay khi có bảng tên máy', moc: [
-    { k: 'KB50D', h: 50, dau: true, ten: '50 giờ đầu', ds: ['Thay nhớt và lọc nhớt', 'Thay lọc dầu truyền động', 'Siết bulong bánh xe'] },
-    { k: 'KB25', h: 25, ten: 'Mỗi 25 giờ', ds: ['Vệ sinh lưới tản nhiệt két nước (cát, lá dễ làm nghẹt)', 'Kiểm tra nhớt, nước làm mát, áp suất lốp'] },
-    { k: 'KB50', h: 50, ten: 'Mỗi 50 giờ', ds: ['Bơm mỡ các vú mỡ và trục PTO', 'Kiểm tra công tắc an toàn', 'Kiểm tra ắc quy, dây điện', 'Siết bulong bánh xe'] },
-    { k: 'KB100', h: 100, ten: 'Mỗi 100 giờ', ds: ['Thay nhớt máy và lọc nhớt cùng lúc', 'Vệ sinh lọc gió', 'Kiểm tra dây curoa quạt'] },
-    { k: 'KB200', h: 200, ten: 'Mỗi 200 giờ', ds: ['Thay lọc dầu thủy lực', 'Kiểm tra ống két nước'] },
-    { k: 'KB400', h: 400, ten: 'Mỗi 400 giờ', ds: ['Thay dầu truyền động', 'Thay lọc nhiên liệu', 'Báo ENG làm'] }] });
+  /* 30/11: anh xác nhận máy là Kubota L5018VN (động cơ V2403-M-DI 4 xi lanh, 50 HP, số cơ, bình dầu 48 lít), dùng làm đầu kéo H.Barber.
+     Khung bảo dưỡng chuẩn dòng L của Kubota, rút ngắn vì chạy cát, muối, kéo máy sàng liên tục (điều kiện khắc nghiệt) */
+  Object.assign(may('KB'), { cach: 'Kubota L5018VN · động cơ V2403-M-DI 50 HP · theo đồng hồ giờ máy lúc Nhận, Trả máy · lịch chuẩn dòng L, rút ngắn cho bãi biển (cát, muối) · đối chiếu sổ tay đi kèm máy · MỖI NGÀY trước khi chạy: xem nhớt, nước làm mát, dầu truyền động, lốp, rò rỉ; vệ sinh lưới két nước; chạy bãi biển xong xịt rửa nước ngọt gầm, càng nâng, trục PTO (chống muối)', moc: [
+    { k: 'KB50D', h: 50, dau: true, ten: '50 giờ đầu (máy mới)', ds: ['Thay nhớt máy và lọc nhớt', 'Thay lọc dầu thủy lực (lọc dầu truyền động)', 'Siết lại bulong bánh xe'] },
+    { k: 'KB50', h: 50, ten: 'Mỗi 50 giờ', ds: ['Bơm mỡ các vú mỡ: trục trước, khớp lái, càng nâng 3 điểm, trục PTO và trục các đăng nối H.Barber', 'Vệ sinh lọc gió thô (bụi cát nhiều)', 'Kiểm tra ắc quy, cọc bình, dây điện', 'Kiểm tra công tắc an toàn khởi động', 'Siết bulong bánh xe'] },
+    { k: 'KB100', h: 100, ten: 'Mỗi 100 giờ', ds: ['Thay nhớt máy và lọc nhớt (chuẩn 200 giờ, rút còn 100 giờ vì kéo nặng trên cát)', 'Kiểm tra dây curoa quạt, độ căng', 'Kiểm tra, chỉnh hành trình tự do bàn đạp ly hợp và phanh'] },
+    { k: 'KB200', h: 200, ten: 'Mỗi 200 giờ', ds: ['Thay lọc dầu thủy lực (lọc dầu truyền động)', 'Xả nước, cặn ở cốc lọc nhiên liệu', 'Kiểm tra ống két nước, ống nhiên liệu, kẹp ống', 'Kiểm tra độ chụm bánh trước'] },
+    { k: 'KB400', h: 400, ten: 'Mỗi 400 giờ', ds: ['Thay dầu truyền động, thủy lực (dầu Kubota UDT hoặc tương đương)', 'Thay dầu cầu trước (4WD)', 'Thay lọc nhiên liệu'] },
+    { k: 'KB800', h: 800, ten: 'Mỗi 800 giờ', ds: ['Báo ENG hoặc đại lý chỉnh khe hở xupap', 'Kiểm tra kim phun'] },
+    { k: 'KB1000', h: 1000, ten: 'Mỗi 1.000 giờ hoặc mỗi năm', ds: ['Thay lọc gió thô và lọc gió tinh', 'Thay nước làm mát (2 năm một lần nếu chưa tới 1.000 giờ)'] }] });
 })();
 
 /* ============ 195 · kiểm tra dụng cụ: 4 lần/tháng, mỗi lần một phần, hết tháng đủ tất cả dụng cụ đang giữ ============
