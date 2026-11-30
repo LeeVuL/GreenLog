@@ -21,7 +21,7 @@
     const tuyen = location.hash.replace(/^#\/?/, '').split('/')[0];
     $app.innerHTML = `
       ${API.thu() ? '<div class="bang-thu">Chế độ chạy thử · dữ liệu mẫu, chỉ lưu trên máy này</div>' : ''}
-      <header class="dau">${lui ? `<button class="nut-tron" id="nutLui">‹</button>` : '<img src="icons/icon-192.png" alt="">'}
+      <header class="dau">${lui ? `<button class="nut-tron" id="nutLui">‹</button>` : '<img loading="lazy" decoding="async" src="icons/icon-192.png" alt="">'}
         <div class="tieude"><b>${esc(tieuDe)}</b><small>${esc(phu || '')}</small></div>
         <button class="nut-tron" id="nutTk">${esc(S.u.ten.split(' ').pop())}</button></header>
       <main id="noiDung"><div class="dang-tai">Đang tải…</div></main>
@@ -36,7 +36,7 @@
   /* ---------- đăng nhập ---------- */
   function manVao() {
     window.onhashchange = null;
-    $app.innerHTML = `<div class="vao"><img class="logo" src="icons/GreenLog_Logo_Ngang.svg" alt="GreenLog">
+    $app.innerHTML = `<div class="vao"><img loading="lazy" decoding="async" class="logo" src="icons/GreenLog_Logo_Ngang.svg" alt="GreenLog">
       <div class="hop-vao">
         ${API.coThat() ? `<p class="mo">Đăng nhập bằng Gmail đã đăng ký với Trưởng bộ phận</p><div id="nutGoogle" style="display:flex;justify-content:center;margin-bottom:18px"></div><hr style="border:0;border-top:1px solid var(--vien2);margin:18px 0">` : ''}
         <p class="mo"><b>Chạy thử</b> với dữ liệu mẫu, chọn vai để xem mỗi người thấy gì:</p>

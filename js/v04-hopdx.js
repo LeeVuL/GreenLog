@@ -83,7 +83,7 @@
         <div style="border-bottom:4px solid #C9E265;padding-bottom:8px;margin-bottom:10px"><div class="mo">GreenLog · Bộ phận Cảnh quan · Mövenpick Resort Waverly Phu Quoc</div><h1>BIÊN BẢN HỌP: ${esc(h['Tiêu đề'])}</h1>
         <div class="mo">${esc(G.gioVN(h['Bắt đầu']))} · ${esc(h['Địa điểm'] || '')} · ${esc(h['Trạng thái'])}</div></div>
         <p><b>Người dự (${ng.length}):</b> ${esc(ng.join(', '))}</p><table><tr><th>#</th><th>Nội dung</th><th>Xử lý</th></tr>${tr}</table>
-        ${h['Ảnh'] ? `<div style="margin-top:10px">${API.dsAnh(h['Ảnh']).map((a) => `<img src="${esc(API.anhUrl(a))}" style="width:48%;margin:1%">`).join('')}</div>` : ''}
+        ${h['Ảnh'] ? `<div style="margin-top:10px">${API.dsAnh(h['Ảnh']).map((a) => `<img loading="lazy" decoding="async" src="${esc(API.anhUrl(a))}" style="width:48%;margin:1%">`).join('')}</div>` : ''}
         <p class="mo" style="margin-top:20px">Chủ trì: Trưởng bộ phận Cảnh Quan</p>`);
     });
   }

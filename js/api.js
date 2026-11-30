@@ -127,9 +127,67 @@
       dangHoi[k] = hoiMoi(action, body).then((d) => { const nhoCu = layNho(k); luuNho(k, d);
         if (nhoCu && JSON.stringify(nhoCu.d) !== JSON.stringify(d)) veLai(); return d; }).finally(() => { setTimeout(() => { delete dangHoi[k]; }, 3000); });
       return dangHoi[k]; };
-    if (cu && !vuaGhi) { moi().catch(() => null); return JSON.parse(JSON.stringify(cu.d)); }
-    try { return await moi(); } catch (e) { if (cu && /mạng|phản hồi/i.test(e.message || '')) return JSON.parse(JSON.stringify(cu.d)); throw e; }
+    const phu = (d) => (action === 'docNhieu' ? phuLen(JSON.parse(JSON.stringify(d)), (body && body.ds) || []) : JSON.parse(JSON.stringify(d)));
+    if (cu && !vuaGhi) { moi().catch(() => null); return phu(cu.d); }
+    try { return phu(await moi()); } catch (e) { if (cu && /mạng|phản hồi/i.test(e.message || '')) return phu(cu.d); throw e; }
   }
+  /* ---------- 30/11 · Lưu tức thì: bấm Lưu là xong ngay, máy tự gửi lên máy chủ ở phía sau ----------
+     - ghi / ghiNhieu / sua: kiểm tra quyền + ảnh trên máy, tự cấp mã (vd DH261130-K7Q2), xếp hàng gửi, trả kết quả ngay.
+     - Các màn đọc dữ liệu thấy ngay dòng vừa lưu (phủ lên dữ liệu đã nhớ) cho tới khi máy chủ trả số mới.
+     - Máy chủ từ chối (hiếm) → báo rõ "Chưa lưu được …" và bỏ dòng tạm. Điều gì không chắc thì đi đường cũ (chờ máy chủ). */
+  const NHANH = ['ghi', 'ghiNhieu', 'sua'];
+  const GAN_DAY = []; // đã gửi xong trong 2 phút gần đây: còn phủ cho tới khi dữ liệu mới về
+  const laAnh = (v) => (Array.isArray(v) ? v.some(laAnh) : typeof v === 'string' && v.indexOf('data:image') === 0);
+  const ngau = () => { const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let t = ''; for (let i = 0; i < 4; i++) t += c[Math.floor(Math.random() * c.length)]; return t; };
+  function dienNhanh(u, bang, dong) { // điền giống máy chủ, giữ nguyên ảnh dạng mảng để máy chủ tự lưu
+    const g = Object.assign({}, dong); const gio = bayGio();
+    COT_GIO.forEach((c) => { if (c in g && !g[c]) g[c] = gio; });
+    if (!COT_GIO.some((c) => c in g) && !('Giờ' in g)) g['Giờ ghi'] = gio;
+    if ('Ngày' in g && !g['Ngày']) g['Ngày'] = ngay();
+    const m = MA_SO[bang]; if (m && !g[m[0]]) { const d = new Date(); g[m[0]] = m[1] + String(d.getFullYear()).slice(2) + z(d.getMonth() + 1) + z(d.getDate()) + '-' + ngau(); }
+    const r = Object.assign({}, g); COT_NGUOI.forEach((c) => { if (c in r && !r[c]) r[c] = u.ten; });
+    Object.keys(r).forEach((k) => { if (r[k] == null) r[k] = ''; else if (Array.isArray(r[k])) r[k] = r[k].join(' | '); else r[k] = String(r[k]); });
+    return { gui: g, hien: r };
+  }
+  function ghiNhanh(action, body) {
+    const u = window.GL && GL.S && GL.S.u; if (!u || !u.quyen || !body.bang || API.laKhach()) return null;
+    try {
+      if (action === 'sua') { if (!body.khoa || !body.doi) return null; quyenBang(u, body.bang, laDuyet(body.doi) ? 3 : 2, 'sua'); }
+      else { quyenBang(u, body.bang, 2); canAnh(body.bang, action === 'ghi' ? [body.dong || {}] : (body.dong || [])); }
+    } catch (e) { return null; } // máy không chắc → hỏi thẳng máy chủ (máy chủ quyết)
+    let gui; let kq; let hien;
+    if (action === 'ghi') { if (!body.dong) return null; const d = dienNhanh(u, body.bang, body.dong); gui = Object.assign({}, body, { dong: d.gui }); kq = d.hien; hien = [d.hien]; }
+    else if (action === 'ghiNhieu') { if (!Array.isArray(body.dong)) return null; const ds = body.dong.map((x) => dienNhanh(u, body.bang, x)); gui = Object.assign({}, body, { dong: ds.map((d) => d.gui) }); kq = ds.map((d) => d.hien); hien = kq; }
+    else { gui = body; kq = { n: 1 }; }
+    const cid = 'C' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    const muc = { cid, action, body: gui, hien, luc: bayGio(), t: Date.now(), nhanh: 1 };
+    try { LS.set('hang', hang().concat([muc])); } catch (e) { xoaNho(); try { LS.set('hang', hang().concat([muc])); } catch (e2) { return null; } }
+    setTimeout(() => API.guiHang(), 0);
+    return Promise.resolve(JSON.parse(JSON.stringify(kq)));
+  }
+  function baoLoiNhanh(x, loi) {
+    try { if (window.GL && GL.bao) GL.bao('⚠️ Một mục vừa lưu chưa vào được máy chủ: ' + (loi || 'máy chủ từ chối') + '. Anh/chị mở lại và lưu lần nữa.', true); } catch (e) { /* bỏ qua */ }
+  }
+  const trungDong = (a, b, mau) => Object.keys(mau).every((k) => laAnh(mau[k]) || /^(Người|Giờ)/.test(k) && !mau[k] || String(a[k] == null ? '' : a[k]) === String(b[k] == null ? '' : b[k]));
+  function phuLen(d, ds) {
+    const bay = Date.now(); while (GAN_DAY.length && bay - GAN_DAY[0].daGui > 120000) GAN_DAY.shift();
+    const ops = GAN_DAY.concat(hang().filter((x) => x.nhanh)); if (!ops.length) return d;
+    ds.forEach((x) => {
+      const k = x.ten || x.bang; let rows = d[k]; if (!Array.isArray(rows)) return;
+      ops.forEach((o) => {
+        const b = o.body || {}; if (b.bang !== x.bang) return; const cho = !o.daGui;
+        if (o.action === 'sua') { rows.forEach((r) => { if (khop(r, b.khoa)) Object.keys(b.doi).forEach((c) => { if (cho || !laAnh(b.doi[c])) r[c] = Array.isArray(b.doi[c]) ? b.doi[c].join(' | ') : (b.doi[c] == null ? '' : String(b.doi[c])); }); }); return; }
+        const m = MA_SO[b.bang]; const moi = o.hien || [];
+        const coRoi = (h, i) => rows.some((r) => (m && h[m[0]] ? r[m[0]] === h[m[0]] : trungDong(r, h, (Array.isArray(b.dong) ? b.dong[i] : b.dong) || h)));
+        if (moi.length && moi.every(coRoi)) return; // máy chủ đã có
+        if (o.action === 'ghiNhieu' && b.thay) rows = rows.filter((r) => !moi.some((h) => b.thay.every((c) => r[c] === h[c])));
+        moi.forEach((h, i) => { if (!coRoi(h, i) && khop(h, x.loc)) rows.push(Object.assign({}, h)); });
+      });
+      d[k] = rows;
+    });
+    return d;
+  }
+  if (!API_NHO.batDau) { API_NHO.batDau = 1; setTimeout(() => { try { if (!API.thu() && hang().length && navigator.onLine !== false) API.guiHang(); } catch (e) { /* bỏ qua */ } }, 1500); setInterval(() => { try { API.baoHang(); } catch (e) { /* bỏ qua */ } }, 5000); }
   API_NHO.xoa = xoaNho; API_NHO.docNhanh = docNhanh;
 
   /* ---------- Chế độ chạy thử ---------- */
@@ -480,23 +538,26 @@
         return kq;
       }
       if (DOC.includes(action)) return docNhanh(action, body);
+      if (NHANH.includes(action)) { const r = ghiNhanh(action, body || {}); if (r) return r; }
       if (GHI.includes(action) || /^(phieu|diemDanh|dinhKy|vanChuyen|thuNghiem|khoThuoc)\./.test(action)) LS.set('vua_ghi', Date.now());
       return goiThat(action, body);
     },
     soHang: () => hang().length,
-    baoHang() { const n = hang().length; document.querySelectorAll('.bang-hang').forEach((b) => { b.textContent = n ? `📶 Mất sóng: ${n} mục đang chờ gửi, tự gửi khi có mạng` : ''; b.style.display = n ? '' : 'none'; }); },
+    baoHang() { const h = hang(); const n = (navigator.onLine === false || h.some((x) => !x.nhanh || Date.now() - (x.t || 0) > 20000)) ? h.length : 0; document.querySelectorAll('.bang-hang').forEach((b) => { b.textContent = n ? `📶 Mất sóng: ${n} mục đang chờ gửi, tự gửi khi có mạng` : ''; b.style.display = n ? '' : 'none'; }); },
     async guiHang() {
-      if (API.thu() || API.guiHang.dang) return; API.guiHang.dang = true;
+      if (API.thu() || API.guiHang.dang) return; API.guiHang.dang = true; let daGui = 0;
       try {
         let ds = hang();
         while (ds.length) {
           const x = ds[0]; let j;
           try { j = await guiMot(x.action, x.body, x.cid); } catch (e) { break; }
           if (!j.ok && j.loi === 'HET_PHIEN') break;
-          if (!j.ok) { const loi = LS.get('hangLoi', []); loi.push(Object.assign({ loi: j.loi }, x)); LS.set('hangLoi', loi); }
-          ds = hang().filter((y) => y.cid !== x.cid); LS.set('hang', ds);
+          if (!j.ok) { const loi = LS.get('hangLoi', []); loi.push(Object.assign({ loi: j.loi }, x)); try { LS.set('hangLoi', loi.slice(-20)); } catch (e) { /* bỏ qua */ }
+            if (x.nhanh) baoLoiNhanh(x, j.loi); }
+          else if (x.nhanh) { GAN_DAY.push(Object.assign({ daGui: Date.now() }, x)); if (j.hoan && !x.body.imLang) window.dispatchEvent(new CustomEvent('gl-hoan', { detail: j.hoan })); }
+          ds = hang().filter((y) => y.cid !== x.cid); LS.set('hang', ds); daGui++;
         }
-      } finally { API.guiHang.dang = false; API.baoHang(); }
+      } finally { API.guiHang.dang = false; API.baoHang(); if (daGui) veLai(); }
     },
     anhUrl(v) {
       v = String(v || '').trim(); if (!v) return '';

@@ -42,7 +42,7 @@
   if (thuocGoc) G.man.thuoc = Object.assign(G.man.thuoc, { fn: async (...a) => {
     await thuocGoc(...a); const m = document.getElementById('noiDung'); if (!m) return; const d = await G.anhDM();
     m.querySelectorAll('.muc').forEach((r) => { const b = r.querySelector('b'); if (!b) return; const ten = b.textContent.trim(); const k = timThuoc(d, ten);
-      if (k && !r.querySelector('img')) r.insertAdjacentHTML('afterbegin', `<img src="${esc(d.thuoc[k].anh[0].url)}" alt="${esc(k)}" referrerpolicy="no-referrer" style="width:56px;height:56px;object-fit:contain;border-radius:8px;background:#fff;margin-right:8px;cursor:zoom-in" onclick="event.preventDefault();event.stopPropagation();GL.phongAnh && GL.phongAnh(this.src)" title="${esc(d.thuoc[k].anh[0].ghiChu || '')}">`);
+      if (k && !r.querySelector('img')) r.insertAdjacentHTML('afterbegin', `<img loading="lazy" decoding="async" src="${esc(d.thuoc[k].anh[0].url)}" alt="${esc(k)}" referrerpolicy="no-referrer" style="width:56px;height:56px;object-fit:contain;border-radius:8px;background:#fff;margin-right:8px;cursor:zoom-in" onclick="event.preventDefault();event.stopPropagation();GL.phongAnh && GL.phongAnh(this.src)" title="${esc(d.thuoc[k].anh[0].ghiChu || '')}">`);
       if (G.suaAnhDuoc() && !r.querySelector('[data-sua-anh]')) b.insertAdjacentHTML('afterend', ` <button class="nut nho" style="padding:2px 8px;font-size:12px" data-sua-anh="Thuốc" data-ten="${esc(ten)}">${k ? '✏️ Ảnh' : '＋ Ảnh'}</button>`); });
     ganSua(m);
   } });
@@ -58,7 +58,7 @@
       <div id="tai" style="margin-top:8px"></div><div id="ds" style="margin-top:10px"></div>
       <button type="button" class="nut chinh rong" id="luu" style="margin-top:10px">Lưu ảnh</button>`, (o, dong) => {
       const a = G.oAnh(o.querySelector('#tai'), { toiDa: 6, tuyChon: true }); const cam = o.querySelector('[data-a=chup]'); if (cam) cam.remove();
-      const ve = () => { o.querySelector('#ds').innerHTML = ds.length ? ds.map((x, i) => `<div class="the" style="display:flex;gap:10px;padding:8px;margin-bottom:8px"><img src="${esc(x.url)}" referrerpolicy="no-referrer" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:10px;background:#EEF2EE;flex:none">
+      const ve = () => { o.querySelector('#ds').innerHTML = ds.length ? ds.map((x, i) => `<div class="the" style="display:flex;gap:10px;padding:8px;margin-bottom:8px"><img loading="lazy" decoding="async" src="${esc(x.url)}" referrerpolicy="no-referrer" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:10px;background:#EEF2EE;flex:none">
           <div class="gian" style="min-width:0"><select data-g="${i}" style="margin-bottom:4px">${goi.map((g) => `<option value="${g}" ${x.goc === g ? 'selected' : ''}>${GOC[g]}</option>`).join('')}</select><input data-n="${i}" value="${esc(x.nguon || x.tacGia)}" placeholder="Nguồn / tác giả (không bắt buộc)">
           <div class="nhom-nut" style="margin-top:4px"><button type="button" class="nut nho" data-len="${i}" ${i ? '' : 'disabled'}>↑</button><button type="button" class="nut nho" data-xuong="${i}" ${i < ds.length - 1 ? '' : 'disabled'}>↓</button><button type="button" class="nut nho" data-xoa="${i}">✕ Xóa</button></div></div></div>`).join('') : '<p class="mo">Chưa có ảnh.</p>';
         o.querySelectorAll('[data-g]').forEach((s) => { s.onchange = () => { ds[+s.dataset.g].goc = s.value; }; });

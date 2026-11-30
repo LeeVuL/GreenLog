@@ -140,7 +140,7 @@
     const anh = [...el.querySelectorAll('img')].map((i) => i.src);
     const dong = el.innerText.split('\n').map((s) => s.trim()).filter(Boolean);
     const ma = (el.innerText.match(MA_RE) || [])[1]; const h2 = el.closest('.hop') && el.closest('.hop').querySelector('.hop-dau h2'); const tu = ma || (h2 && h2.textContent.trim().length > 2 ? h2.textContent.trim().replace(/^[^\p{L}\d]+/u, '') : tieu.split(' · ')[0].replace(/[›⚠✓●◯🔴🟢]/gu, '').trim());
-    G.hop(tieu.slice(0, 60), `${anh.length ? `<div>${anh.map((u) => `<img class="anh-xem" src="${esc(u)}" alt="" onclick="GL.phongAnh(this.src)">`).join('')}</div>` : ''}
+    G.hop(tieu.slice(0, 60), `${anh.length ? `<div>${anh.map((u) => `<img loading="lazy" decoding="async" class="anh-xem" src="${esc(u)}" alt="" onclick="GL.phongAnh(this.src)">`).join('')}</div>` : ''}
       <table class="bang">${dong.map((s) => `<tr><td>${esc(s)}</td></tr>`).join('')}</table>
       <div class="nhom-nut" style="margin-top:10px"><button class="nut chinh" data-ls="1">🕘 Lịch sử “${esc(tu.slice(0, 30))}”</button></div>`, (o) => { o.querySelector('[data-ls]').onclick = () => G.lichSuCua(tu); });
   });

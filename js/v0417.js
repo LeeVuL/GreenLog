@@ -152,7 +152,7 @@
   G.anhMay = (ma, co) => { const a = ANH[ma] || ANH[TEN[ma]]; if (!a) return '';
     return `<img class="anh-may ${co === 'lon' ? 'am-lon' : 'am-nho'}${(ANH[ma] ? ma : TEN[ma]) === 'SM' ? '' : ' am-nen'}" src="${a[0]}" alt="${a[1]}" loading="lazy" data-xemmay="${a[0]}">`; };
   document.addEventListener('click', (e) => { const i = e.target.closest && e.target.closest('[data-xemmay]'); if (!i) return;
-    e.preventDefault(); G.hop(i.alt, `<img src="${i.dataset.xemmay}" alt="${i.alt}" style="width:100%;border-radius:12px">`); });
+    e.preventDefault(); G.hop(i.alt, `<img loading="lazy" decoding="async" src="${i.dataset.xemmay}" alt="${i.alt}" style="width:100%;border-radius:12px">`); });
   const st = document.createElement('style');
   st.textContent = '.anh-may{display:block;object-fit:cover;border-radius:12px;background:#eef2ee;cursor:zoom-in}.am-lon{width:100%;height:170px;margin:-2px 0 10px}.am-nho{width:100%;height:84px}.dai-may{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 12px}.dai-may small{display:block;text-align:center;margin-top:3px}.may-the2 .hang{flex-wrap:wrap}.am-nen{object-fit:contain;background:#fff}';
   document.head.appendChild(st);

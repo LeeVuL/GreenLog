@@ -76,7 +76,7 @@
     const file = new File([blob], tenFile, { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [file] }) && /Android|iPhone|iPad/i.test(navigator.userAgent)) { try { await navigator.share({ files: [file], title: 'GreenLog' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
     const url = URL.createObjectURL(blob);
-    G.hop('📤 Gửi ảnh vào nhóm Zalo', `<img src="${url}" alt="" style="width:100%;border-radius:12px;border:1px solid var(--vien)">
+    G.hop('📤 Gửi ảnh vào nhóm Zalo', `<img loading="lazy" decoding="async" src="${url}" alt="" style="width:100%;border-radius:12px;border:1px solid var(--vien)">
       <p class="mo"><b>Trên máy tính:</b> bấm 📋 Sao chép ảnh, mở nhóm Zalo trên máy tính rồi bấm <b>Ctrl+V</b> (Mac: ⌘+V) để dán, bấm Gửi. Hoặc bấm ⬇ Tải ảnh rồi kéo ảnh vào Zalo.</p>
       <div class="nhom-nut">${navigator.canShare && navigator.canShare({ files: [file] }) ? '<button class="nut chinh" id="sh">📤 Chia sẻ (Zalo)</button>' : ''}<button class="nut ${navigator.canShare && navigator.canShare({ files: [file] }) ? '' : 'chinh'}" id="cp">📋 Sao chép ảnh</button><a class="nut" href="${url}" download="${esc(tenFile)}">⬇ Tải ảnh</a>${chu ? '<button class="nut" id="chu">Gửi dạng chữ</button>' : ''}</div>`, (o) => {
       o.querySelector('#cp').onclick = () => chay(async () => { if (!window.ClipboardItem || !navigator.clipboard) throw new Error('Trình duyệt này không chép ảnh được · bấm Tải ảnh'); await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); bao('Đã chép ảnh · mở Zalo bấm Ctrl+V'); }, o.querySelector('#cp'));

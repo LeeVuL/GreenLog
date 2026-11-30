@@ -147,7 +147,7 @@
       <div class="luoi-anh"></div><p class="mo goi-y" style="margin:6px 0 0">${opt.batBuoc ? 'Bắt buộc ít nhất 1 ảnh. ' : ''}Tối đa ${toiDa} ảnh. Ảnh Zalo: giữ ảnh → Sao chép → bấm Dán ảnh.</p>`;
     const luoi = goc.querySelector('.luoi-anh');
     const ve = () => {
-      luoi.innerHTML = ds.map((d, i) => `<div class="anh-nho"><img src="${d}" alt=""><button type="button" data-x="${i}">✕</button></div>`).join('');
+      luoi.innerHTML = ds.map((d, i) => `<div class="anh-nho"><img loading="lazy" decoding="async" src="${d}" alt=""><button type="button" data-x="${i}">✕</button></div>`).join('');
       luoi.querySelectorAll('[data-x]').forEach((b) => { b.onclick = () => { ds.splice(+b.dataset.x, 1); ve(); }; });
     };
     const them = async (files) => {
@@ -172,7 +172,7 @@
     return { bam: () => ds.map((d) => (G.anhInfo[d] || {}).bam || '').join(' | '), ds: () => ds.slice(), kiemTra: () => { if (opt.batBuoc && !ds.length) throw new Error('Cần ít nhất 1 ảnh'); return ds.slice(); } };
   };
   G.xemAnh = (v) => API.dsAnh(v).map((a) => `<img class="anh-xem" src="${esc(API.anhUrl(a))}" alt="" loading="lazy" onclick="GL.phongAnh(this.src)">`).join('');
-  G.phongAnh = (src) => { const l = G.h(`<div class="lop-phu den" style="align-items:center"><img src="${esc(src)}" style="max-width:96vw;max-height:90vh;border-radius:8px"></div>`); l.onclick = () => l.remove(); document.body.appendChild(l); };
+  G.phongAnh = (src) => { const l = G.h(`<div class="lop-phu den" style="align-items:center"><img loading="lazy" decoding="async" src="${esc(src)}" style="max-width:96vw;max-height:90vh;border-radius:8px"></div>`); l.onclick = () => l.remove(); document.body.appendChild(l); };
 
   /* nút micro: nói thành chữ (tiếng Việt) */
   G.mic = function (nut, o) {

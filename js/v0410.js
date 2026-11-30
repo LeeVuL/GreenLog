@@ -698,7 +698,7 @@
   });
   const chenKy = async (html) => { if (!/class="o-ky" data-ma="[^"]+"/.test(html)) return html;
     const mas = [...new Set([...html.matchAll(/class="o-ky" data-ma="([^"]+)"/g)].map((m) => m[1]))]; const ky = (await G.doc('ChuKy').catch(() => [])).filter((x) => mas.includes(x['Mã tài liệu']));
-    return html.replace(/<div class="o-ky" data-ma="([^"]+)" data-vai="(\w+)"><\/div>/g, (all, ma, vai) => { const k = ky.filter((x) => x['Mã tài liệu'] === ma && x['Vai'] === vai).pop(); return k && /^data:image\/png;base64,/.test(k['Chữ ký']) ? `<div class="o-ky" data-ma="${ma}" data-vai="${vai}"><img src="${k['Chữ ký']}" alt="chữ ký"></div>` : all; }); };
+    return html.replace(/<div class="o-ky" data-ma="([^"]+)" data-vai="(\w+)"><\/div>/g, (all, ma, vai) => { const k = ky.filter((x) => x['Mã tài liệu'] === ma && x['Vai'] === vai).pop(); return k && /^data:image\/png;base64,/.test(k['Chữ ký']) ? `<div class="o-ky" data-ma="${ma}" data-vai="${vai}"><img loading="lazy" decoding="async" src="${k['Chữ ký']}" alt="chữ ký"></div>` : all; }); };
   const inGoc = G.inA4; G.inA4 = function (t, html) { if (typeof html === 'string' && html.includes('o-ky')) { const w = window.open('', '_blank'); const goc = window.open; window.open = () => w;
       return chenKy(html).then((h2) => inGoc.call(G, t, h2)).finally(() => { window.open = goc; }); } return inGoc.apply(G, arguments); };
   /* nút ký trên màn hình họp */

@@ -139,7 +139,7 @@ ul.bl{list-style:none}ul.bl li{padding:3px 0 3px 14px;position:relative;border-b
       const da = s.x.DuAn.filter((a) => a['Trạng thái'] === 'Đang làm' || (a['Trạng thái'] === 'Hoàn thành' && (a['Kết thúc'] || '') >= s.tu));
       out.push(`<div class="pg">${top('Projects &amp; before / after', 'Dự án cải tạo &amp; hình ảnh trước / sau')}<h2>Landscape projects<span class="vi">Dự án cải tạo cảnh quan</span><b>${da.length}</b></h2>
         ${da.map((a) => { const an = (opt.anh[a['Mã DA']] || []); return `<div style="margin-bottom:8px"><b style="font-size:10.5px">${esc(a['Tên'])}</b> · ${esc(a['Tiến độ (%)'] || '')}%<span class="vi">${esc(a['Loại'] || '')} · ${G.ngayVN(a['Bắt đầu'])} → ${G.ngayVN(a['Kết thúc'])}</span>
-          ${an.length ? `<div class="two" style="margin-top:5px">${an.slice(0, 2).map((x) => `<img class="ph" src="${esc(API.anhUrl(x))}">`).join('')}</div>` : ''}</div>`; }).join('') || '<p>—</p>'}
+          ${an.length ? `<div class="two" style="margin-top:5px">${an.slice(0, 2).map((x) => `<img loading="lazy" decoding="async" class="ph" src="${esc(API.anhUrl(x))}">`).join('')}</div>` : ''}</div>`; }).join('') || '<p>—</p>'}
         <h2>Requests from GM &amp; site checks<span class="vi">Việc GM giao &amp; kiểm tra hiện trường</span></h2><table><tr><th>Date</th><th>Request</th><th>Status</th></tr>${s.yc.filter((r) => /GM/.test(r['Nguồn'])).map((r) => `<tr><td>${G.ngayVN(r['Ngày']).slice(0, 5)}</td><td>${esc(r['Nội dung'])}</td><td>${esc(r['Trạng thái'])}</td></tr>`).join('') || '<tr><td colspan="3">—</td></tr>'}</table>${foot()}</div>`);
     }
     if (opt.phan.includes(5)) {
