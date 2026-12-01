@@ -11,7 +11,8 @@ function guiTin_(chat, text, khan) {
   const z = prop_('ZALO_BOT_TOKEN', true); const t = prop_('TELEGRAM_BOT_TOKEN', true);
   if (z && chat.zalo) fetchIm_('https://bot-api.zaloplatforms.com/bot' + z + '/sendMessage', { chat_id: chat.zalo, text: text });
   if (t && chat.tele) fetchIm_('https://api.telegram.org/bot' + t + '/sendMessage', { chat_id: chat.tele, text: text, disable_web_page_preview: true });
-  try { ghi_(vh_(), 'ThongBaoLog', { 'Thời điểm': bayGio_(), 'Kênh': [chat.zalo ? 'Zalo' : '', chat.tele ? 'Telegram' : ''].filter(String).join('+') || 'chưa có chat_id', 'Người nhận': chat.ten, 'Loại tin': khan ? 'Khẩn' : '', 'Nội dung': text.slice(0, 200), 'Kết quả': 'Đã gửi' }); } catch (e) {}
+  if (chat.push) guiDay_(chat, text, khan);
+  try { ghi_(vh_(), 'ThongBaoLog', { 'Thời điểm': bayGio_(), 'Kênh': [chat.zalo ? 'Zalo' : '', chat.tele ? 'Telegram' : '', chat.push ? 'App' : ''].filter(String).join('+') || 'chưa có chat_id', 'Người nhận': chat.ten, 'Loại tin': khan ? 'Khẩn' : '', 'Nội dung': text.slice(0, 200), 'Kết quả': 'Đã gửi' }); } catch (e) {}
 }
 function fetchIm_(url, body) {
   try { UrlFetchApp.fetch(url, { method: 'post', contentType: 'application/json', payload: JSON.stringify(body), muteHttpExceptions: true }); } catch (e) { console.error(e); }
@@ -19,7 +20,7 @@ function fetchIm_(url, body) {
 function danhBa_() {
   return bang_(nen_(), 'NguoiDung').map(function (r) {
     const v = String(r['Vai trò']);
-    return { ten: r['Họ tên'], nhom: r['Nhóm quyền'] || r['Nhóm'], doi: /cơ động/i.test(v) ? 'Đội cơ động' : /khu vực/i.test(v) ? 'Đội khu vực' : '', zalo: r['Zalo chat_id'], tele: r['Telegram chat_id'] };
+    return { ten: r['Họ tên'], nhom: r['Nhóm quyền'] || r['Nhóm'], doi: /cơ động/i.test(v) ? 'Đội cơ động' : /khu vực/i.test(v) ? 'Đội khu vực' : '', zalo: r['Zalo chat_id'], tele: r['Telegram chat_id'], push: r['Thiết bị thông báo'] || '' };
   });
 }
 function guiNhom_(nhom, text, khan) { danhBa_().filter(function (x) { return x.nhom === nhom; }).forEach(function (x) { guiTin_(x, text, khan); }); }
@@ -262,3 +263,29 @@ function tomTatTuan_() {
 
 /* 30/11: giữ sẵn danh mục trong bộ nhớ đệm máy chủ để lúc mở app khỏi phải đọc Sheet */
 function hamNong_() { const nen = nen_(); nen.getSheets().forEach(function (sh) { const t = sh.getName(); bang_(nen, t); if (t === 'ThuocPhan') bang_(nen, t, 3); }); }
+
+/* ---------- 01/12: thông báo reo trên điện thoại (Firebase Cloud Messaging, dự án greenlog-516310) ---------- */
+const FCM_DU_AN = 'greenlog-516310';
+function dangKyDay_(u, r) {
+  const tk = String((r && r.token) || '').trim(); if (!/^[\w:-]{60,}$/.test(tk)) throw new Error('Mã thiết bị không hợp lệ');
+  const nen = nen_(); const sh = nen.getSheetByName('NguoiDung');
+  const cu = bang_(nen, 'NguoiDung').filter(function (x) { return x['Họ tên'] === u.ten; })[0]; if (!cu) throw new Error('Không tìm thấy người dùng');
+  let ds = []; try { ds = JSON.parse(cu['Thiết bị thông báo'] || '[]'); } catch (e) { ds = []; }
+  ds = ds.filter(function (x) { return x !== tk; }); ds.push(tk); ds = ds.slice(-5); // tối đa 5 máy mỗi người
+  capNhat_(sh, function (x) { return x['Họ tên'] === u.ten; }, { 'Thiết bị thông báo': JSON.stringify(ds) }); quenBang_(nen, 'NguoiDung');
+  return { ok: true, soMay: ds.length };
+}
+function guiDay_(chat, text, khan) {
+  let ds = []; try { ds = JSON.parse(chat.push || '[]'); } catch (e) { return; } if (!ds.length) return;
+  const dong = String(text).split('\n'); const link = (String(text).match(/https?:\/\/\S+/) || [''])[0];
+  const than = dong.filter(function (x) { return x.indexOf('http') !== 0; }).join('\n').slice(0, 900);
+  const reqs = ds.map(function (tk) { return { url: 'https://fcm.googleapis.com/v1/projects/' + FCM_DU_AN + '/messages:send', method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'x-goog-user-project': FCM_DU_AN },
+    payload: JSON.stringify({ message: { token: tk, data: { tieuDe: khan ? '🚨 GreenLog · KHẨN' : 'GreenLog', noiDung: than, url: link, khan: khan ? '1' : '' },
+      webpush: { headers: { Urgency: 'high', TTL: khan ? '3600' : '43200' } } } }) }; });
+  let res = []; try { res = UrlFetchApp.fetchAll(reqs); } catch (e) { console.error(e); return; }
+  const hong = []; res.forEach(function (x, i) { const c = x.getResponseCode(); if (c === 404 || (c === 400 && /registration|UNREGISTERED|INVALID_ARGUMENT/.test(x.getContentText()))) hong.push(ds[i]); else if (c >= 400) console.error('FCM ' + c + ' ' + x.getContentText().slice(0, 300)); });
+  if (hong.length) try { capNhat_(nen_().getSheetByName('NguoiDung'), function (x) { return x['Họ tên'] === chat.ten; }, { 'Thiết bị thông báo': JSON.stringify(ds.filter(function (t) { return hong.indexOf(t) < 0; })) }); quenBang_(nen_(), 'NguoiDung'); } catch (e) { console.error(e); }
+}
+/* chạy trong trình soạn thảo để cấp quyền gửi thông báo và thử gửi cho Trưởng bộ phận */
+function thuThongBaoApp() { guiNhom_('Trưởng bộ phận', '🔔 Thử thông báo GreenLog lúc ' + bayGio_(), true); Logger.log('Đã gửi thử'); }
