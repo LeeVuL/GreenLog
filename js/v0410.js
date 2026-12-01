@@ -182,7 +182,7 @@
     document.body.appendChild(el); if (khan) keu();
     if (G.demChuong) G.demChuong();
   };
-  setInterval(() => { if (S.u) { G.kiemPhieuMoi().catch(() => {}); if (G.demChuong) G.demChuong(); } }, 60000);
+  setInterval(() => { if (S.u && document.visibilityState === 'visible') { G.kiemPhieuMoi().catch(() => {}); if (G.demChuong) G.demChuong(); } }, 300000); // 01/12: 5 phút/lần, chỉ khi đang mở app
 
   /* Hôm nay (mọi vai trừ Trưởng bộ phận): khối phiếu cần nhận + cảnh báo cách ly ở trên cùng */
   const hnm = G.manHomNayMoi;

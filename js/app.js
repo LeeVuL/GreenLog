@@ -65,7 +65,7 @@
     }
     window.onhashchange = dieuHuong; dieuHuong();
   }
-  G.taiDanhMuc = async () => { S.dm = await API.goi('khoiDong'); S.u = S.dm.user; };
+  G.taiDanhMuc = async () => { S.dm = await API.goi('khoiDong', { moi: true }); S.u = S.dm.user; };
   function dieuHuong() {
     const t = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
     const thay = G.man[t[0]] && G.man[t[0]].thay && G.man[t[0]].fn;
