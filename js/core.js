@@ -119,25 +119,16 @@
     let bam = ''; for (let i = 0; i < 64; i += 4) bam += ((v[i] > tb) * 8 + (v[i + 1] > tb) * 4 + (v[i + 2] > tb) * 2 + (v[i + 3] > tb)).toString(16);
     return { mo: net < 60, net: Math.round(net), bam };
   }
-  /* ảnh dùng để chẩn đoán / làm bằng chứng: dịch hại, cây bất thường, hư hỏng máy – dụng cụ, trả dụng cụ */
-  const NET_MAN = /^#\/(dichhai|batthuong|nb\/noithat|nb\/may|kho|thuoc|tuithuoc|caydacbiet)/;
-  const NET_HOP = /dịch hại|sâu|bệnh|bất thường|hỏng|hư hại|sự cố|mất|trả dụng cụ|nhận lại|bảo trì|sửa máy|pest|damage|broken|return/i;
-  G.anhCanNet = () => { try {
-    if (NET_MAN.test(location.hash || '')) return true;
-    const h = [...document.querySelectorAll('.lop-phu .hop, dialog[open]')].pop();
-    const t = h && (h.querySelector('h2, h3, .tieu, .td') || {}).textContent; return !!(t && NET_HOP.test(t));
-  } catch (e) { return false; } };
   function nenAnh(file) {
     return new Promise((ok, loi) => {
       const r = new FileReader();
       r.onload = () => {
         const img = new Image();
         img.onload = () => {
-          const net = !API.thu() && G.anhCanNet(); // 01/12: ảnh cần soi chi tiết nét hơn (~300 KB), ảnh thường ngày giữ ~200 KB
-          const max = API.thu() ? 900 : net ? 1600 : 1280; const k = Math.min(1, max / Math.max(img.width, img.height));
+          const max = API.thu() ? 900 : 1280; const k = Math.min(1, max / Math.max(img.width, img.height));
           const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
           c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-          const url = c.toDataURL('image/jpeg', API.thu() ? 0.6 : net ? 0.78 : 0.72);
+          const url = c.toDataURL('image/jpeg', API.thu() ? 0.6 : 0.72);
           try { G.anhInfo[url] = kiemAnh(img); } catch (e) { /* bỏ qua */ }
           ok(url);
         };
@@ -156,7 +147,7 @@
       <div class="luoi-anh"></div><p class="mo goi-y" style="margin:6px 0 0">${opt.batBuoc ? 'Bắt buộc ít nhất 1 ảnh. ' : ''}Tối đa ${toiDa} ảnh. Ảnh Zalo: giữ ảnh → Sao chép → bấm Dán ảnh.</p>`;
     const luoi = goc.querySelector('.luoi-anh');
     const ve = () => {
-      luoi.innerHTML = ds.map((d, i) => `<div class="anh-nho"><img loading="lazy" decoding="async" src="${d}" alt=""><button type="button" data-x="${i}">✕</button></div>`).join('');
+      luoi.innerHTML = ds.map((d, i) => `<div class="anh-nho"><img src="${d}" alt=""><button type="button" data-x="${i}">✕</button></div>`).join('');
       luoi.querySelectorAll('[data-x]').forEach((b) => { b.onclick = () => { ds.splice(+b.dataset.x, 1); ve(); }; });
     };
     const them = async (files) => {
@@ -181,7 +172,7 @@
     return { bam: () => ds.map((d) => (G.anhInfo[d] || {}).bam || '').join(' | '), ds: () => ds.slice(), kiemTra: () => { if (opt.batBuoc && !ds.length) throw new Error('Cần ít nhất 1 ảnh'); return ds.slice(); } };
   };
   G.xemAnh = (v) => API.dsAnh(v).map((a) => `<img class="anh-xem" src="${esc(API.anhUrl(a))}" alt="" loading="lazy" onclick="GL.phongAnh(this.src)">`).join('');
-  G.phongAnh = (src) => { const l = G.h(`<div class="lop-phu den" style="align-items:center"><img loading="lazy" decoding="async" src="${esc(src)}" style="max-width:96vw;max-height:90vh;border-radius:8px"></div>`); l.onclick = () => l.remove(); document.body.appendChild(l); };
+  G.phongAnh = (src) => { const l = G.h(`<div class="lop-phu den" style="align-items:center"><img src="${esc(src)}" style="max-width:96vw;max-height:90vh;border-radius:8px"></div>`); l.onclick = () => l.remove(); document.body.appendChild(l); };
 
   /* nút micro: nói thành chữ (tiếng Việt) */
   G.mic = function (nut, o) {

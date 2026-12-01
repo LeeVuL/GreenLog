@@ -151,7 +151,7 @@
         ${MENU().map((m) => `<a class="m ${tuyen === m.k ? 'dang' : ''}" href="#/${m.k}">${G.ic(m.ic, 26)}<span>${esc(m.ten)}</span>${m.k === 'phieu' ? '<span class="so-do an" id="soPhieu"></span>' : ''}</a>`).join('')}
         <div class="ky">Kỳ ${esc(k.ten)} · ${G.ngayVN(k.tu).slice(0, 5)} → ${G.ngayVN(k.den).slice(0, 5)}<b>Ngày ${Math.max(1, ngayThu)}/${tong}</b><div class="thanh" style="margin-top:8px;background:rgba(255,255,255,.15)"><i style="width:${Math.min(100, Math.round(ngayThu / tong * 100))}%;background:var(--chanh)"></i></div></div></aside>
       ${API.thu() ? '<div class="bang-thu">Chế độ chạy thử · dữ liệu mẫu, chỉ lưu trên máy này</div>' : ''}
-      <header class="dau">${lui ? '<button class="nut-tron" id="nutLui">‹</button>' : '<img loading="lazy" decoding="async" src="icons/icon-192.png" alt="">'}
+      <header class="dau">${lui ? '<button class="nut-tron" id="nutLui">‹</button>' : '<img src="icons/icon-192.png" alt="">'}
         <div class="tieude"><b>${esc(tieuDe)}</b><small>${esc(phu || '')}</small></div>
         ${G.laAnhVu() ? '<button class="nut-tron tao phu" id="nutGM">⬇ Báo cáo GM</button>' : ''}
         <button class="nut-tron tao" id="nutTao">＋ Tạo</button>

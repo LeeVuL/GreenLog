@@ -21,7 +21,7 @@
     const tuyen = location.hash.replace(/^#\/?/, '').split('/')[0];
     $app.innerHTML = `
       ${API.thu() ? '<div class="bang-thu">Chế độ chạy thử · dữ liệu mẫu, chỉ lưu trên máy này</div>' : ''}
-      <header class="dau">${lui ? `<button class="nut-tron" id="nutLui">‹</button>` : '<img loading="lazy" decoding="async" src="icons/icon-192.png" alt="">'}
+      <header class="dau">${lui ? `<button class="nut-tron" id="nutLui">‹</button>` : '<img src="icons/icon-192.png" alt="">'}
         <div class="tieude"><b>${esc(tieuDe)}</b><small>${esc(phu || '')}</small></div>
         <button class="nut-tron" id="nutTk">${esc(S.u.ten.split(' ').pop())}</button></header>
       <main id="noiDung"><div class="dang-tai">Đang tải…</div></main>
@@ -35,9 +35,8 @@
 
   /* ---------- đăng nhập ---------- */
   function manVao() {
-    setTimeout(() => { try { const l = JSON.parse(localStorage.getItem('gl_ly_do_thoat') || 'null'); if (l && $app && !$app.querySelector('#lyDoThoat')) { const d = document.createElement('div'); d.id = 'lyDoThoat'; d.style.cssText = 'font-size:12px;color:#8a8f88;text-align:center;margin:14px 20px'; d.textContent = 'Lần thoát gần nhất (' + l.luc + '): ' + l.loi; $app.appendChild(d); } } catch (e) { /* bỏ qua */ } }, 300);
     window.onhashchange = null;
-    $app.innerHTML = `<div class="vao"><img loading="lazy" decoding="async" class="logo" src="icons/GreenLog_Logo_Ngang.svg" alt="GreenLog">
+    $app.innerHTML = `<div class="vao"><img class="logo" src="icons/GreenLog_Logo_Ngang.svg" alt="GreenLog">
       <div class="hop-vao">
         ${API.coThat() ? `<p class="mo">Đăng nhập bằng Gmail đã đăng ký với Trưởng bộ phận</p><div id="nutGoogle" style="display:flex;justify-content:center;margin-bottom:18px"></div><hr style="border:0;border-top:1px solid var(--vien2);margin:18px 0">` : ''}
         <p class="mo"><b>Chạy thử</b> với dữ liệu mẫu, chọn vai để xem mỗi người thấy gì:</p>
@@ -59,9 +58,8 @@
     if (!API.daDangNhap()) return manVao();
     $app.innerHTML = '<div class="dang-tai">Đang tải dữ liệu…</div>';
     try { S.dm = await API.goi('khoiDong'); S.u = S.dm.user; }
-    catch (e) { // 01/12: chỉ đăng xuất khi máy chủ báo hết phiên / không có tài khoản; lỗi mạng thì cho thử lại, không văng ra
-      try { localStorage.setItem('gl_ly_do_thoat', JSON.stringify({ luc: new Date().toLocaleString('vi-VN'), loi: String(e.message || e).slice(0, 200) })); } catch (e2) { /* bỏ qua */ }
-      if (/phiên|đăng nhập|chưa được cấp|không tìm thấy người dùng|không có tài khoản/i.test(e.message || '')) { bao(e.message, true); API.dangXuat(); return manVao(); }
+    catch (e) { // chỉ đăng xuất khi máy chủ báo hết phiên; lỗi mạng thì cho thử lại, không đẩy ra màn đăng nhập
+      if (/phiên|đăng nhập|chưa được cấp|không tìm thấy người dùng/i.test(e.message || '')) { bao(e.message, true); API.dangXuat(); return manVao(); }
       $app.innerHTML = '<div class="dang-tai" style="padding:40px 20px;text-align:center">⚠️ Chưa tải được dữ liệu: ' + G.esc(e.message || '') + '<br><br><button class="nut" id="thuLai">Thử lại</button></div>';
       const n = document.getElementById('thuLai'); if (n) n.onclick = () => batDau(); return;
     }
