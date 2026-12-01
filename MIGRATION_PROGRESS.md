@@ -61,3 +61,8 @@ Chưa kiểm trên máy chủ thật với 6 điện thoại thật (cần anh v
 2. Việc tiếp: (a) anh Vũ thử link `/beta/` trên iPhone + Android; (b) thêm đọc IndexedDB vào bản dự phòng; (c) phát hành chính thức khi anh xác nhận.
 3. Giai đoạn 2 (Supabase, dự án `greenlog`, Singapore, `https://dnbnxawaoivzqmzscmuu.supabase.co`): dựng bảng theo từng trang Sheet,
    RPC `doc_nhieu/ghi/sua/xoa` + khóa duy nhất `cid`, đăng nhập Google, phân quyền như máy chủ hiện tại; tái dùng nguyên lớp hàng đợi này (chỉ đổi `guiMot`).
+
+## 02/12/2026 01:40 — Phát hành chính thức 0.5.0 (TBP duyệt "ok" lúc 01:28)
+- Kiểm thử trên máy chủ thật (tài khoản TBP, bảng GhiChu, ghi chú thử đã đánh dấu Đã xóa): lưu 4–10 ms; lên máy chủ sau ~5 s; đúng 1 dòng, không trùng; giả lập mất mạng → giữ trong IndexedDB, có mạng lại gửi đủ sau 4 s; mở lại màn hình 0,02–0,25 s.
+- main 80924a2: js/api.js, app.js, v0410.js từ beta; PHIEN_BAN 0.5.0; sw greenlog-v0.5.0. Đã xác nhận app chính thức chạy 0.5.0, vẫn đăng nhập.
+- Quay lui: nhánh `quay-lui-an-toan` (0.4.40b) = 0.4.40 + chuyển phiếu chờ trong IndexedDB (đúng người) sang hàng đợi cũ; đã thử hàm chuyển trên trình duyệt thật, máy chủ chống trùng theo cid. Cách quay lui: chép js/api.js, js/v03-nen.js, js/config.js, sw.js của nhánh đó vào main rồi đẩy lên.
