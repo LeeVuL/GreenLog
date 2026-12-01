@@ -65,6 +65,23 @@
   /* Mất sóng vẫn lưu: lệnh ghi được xếp hàng trên máy (mỗi lệnh một mã), tự gửi lại khi có mạng; máy chủ bỏ qua mã đã nhận */
   const GHI = ['ghi', 'ghiNhieu', 'thayNhom', 'sua', 'dinhKy.luu', 'phieu.tao', 'phieu.chuyen', 'diemDanh.gui', 'diemDanh.tuDiem', 'diemDanh.huyTuDiem', 'vanChuyen.gui'];
   const hang = () => LS.get('hang', []);
+  // Quay lui an toàn: phiếu đang chờ do bản 0.5 xếp trong IndexedDB được chuyển sang hàng đợi cũ (chỉ của đúng người đang đăng nhập)
+  async function rutHangIDB() {
+    const u = window.GL && GL.S && GL.S.u; if (!window.indexedDB || !u) return;
+    const toi = u.gmail || u.email || u.ten; if (!toi) return;
+    try {
+      const d = await new Promise((ok, loi) => { const r = indexedDB.open('greenlog'); r.onsuccess = () => ok(r.result); r.onerror = () => loi(r.error); });
+      if (!d.objectStoreNames.contains('hang')) { d.close(); return; }
+      const ds = await new Promise((ok, loi) => { const r = d.transaction('hang').objectStore('hang').getAll(); r.onsuccess = () => ok(r.result || []); r.onerror = () => loi(r.error); });
+      const cua = ds.filter((x) => x && x.uid === toi).sort((a, b) => (a.t || 0) - (b.t || 0));
+      if (cua.length) {
+        const co = hang(); const daCo = new Set(co.map((x) => x.cid));
+        LS.set('hang', co.concat(cua.filter((x) => !daCo.has(x.cid)).map((x) => ({ cid: x.cid, action: x.action, body: x.body, luc: x.luc }))));
+        await new Promise((ok) => { const t = d.transaction('hang', 'readwrite'); const st = t.objectStore('hang'); cua.forEach((x) => st.delete(x.cid)); t.oncomplete = ok; t.onerror = t.onabort = ok; });
+      }
+      d.close();
+    } catch (e) { /* không đọc được thì để nguyên, lần sau thử lại */ }
+  }
   async function guiMot(action, body, cid) {
     const res = await fetch(CFG.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(Object.assign({ action, token: LS.get('token'), cid }, body || {})) });
@@ -445,6 +462,7 @@
     async guiHang() {
       if (API.thu() || API.guiHang.dang) return; API.guiHang.dang = true;
       try {
+        await rutHangIDB();
         let ds = hang();
         while (ds.length) {
           const x = ds[0]; let j;

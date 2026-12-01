@@ -113,7 +113,7 @@
 
   /* ---------- mất sóng ---------- */
   window.addEventListener('online', () => API.guiHang());
-  setInterval(() => { if (API.soHang() && navigator.onLine) API.guiHang(); }, 30000);
+  setInterval(() => { if (navigator.onLine && (API.soHang() || window.indexedDB)) API.guiHang(); }, 30000); setTimeout(() => { if (navigator.onLine) API.guiHang(); }, 5000);
   window.addEventListener('gl-hang', () => G.bao('Mất sóng: đã lưu trên máy, tự gửi khi có mạng'));
   G._ganKhung = () => { const khungGoc = G.khung;
   G.khung = function (tieuDe, phu, lui) {
