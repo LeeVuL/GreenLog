@@ -48,8 +48,11 @@ function layChatId() {
     });
   };
   const z = prop_('ZALO_BOT_TOKEN', true); const t = prop_('TELEGRAM_BOT_TOKEN', true);
-  if (z) xuLy('Zalo', 'Zalo chat_id', 'https://bot-api.zaloplatforms.com/bot' + z + '/getUpdates');
-  if (t) xuLy('Telegram', 'Telegram chat_id', 'https://api.telegram.org/bot' + t + '/getUpdates');
+  const het = Date.now() + 270000; // 01/12: chờ tối đa ~4,5 phút để kịp nhắn Gmail cho bot
+  do {
+    if (z) xuLy('Zalo', 'Zalo chat_id', 'https://bot-api.zaloplatforms.com/bot' + z + '/getUpdates');
+    if (t) xuLy('Telegram', 'Telegram chat_id', 'https://api.telegram.org/bot' + t + '/getUpdates');
+  } while (!ghiNhan.length && Date.now() < het);
   Logger.log('Đã ghi chat_id: ' + (ghiNhan.join(', ') || 'chưa ai'));
 }
 function thuGuiTin() { guiNhom_('Trưởng bộ phận', '✅ GreenLog gửi thử lúc ' + bayGio_(), true); }
