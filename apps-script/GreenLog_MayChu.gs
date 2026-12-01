@@ -1806,3 +1806,12 @@ function chanDoanZalo() {
   Logger.log('getUpdates POST: ' + g('getUpdates', true));
 }
 
+/* 01/12: kiểm tra bot Telegram (không in mã bot) */
+function chanDoanTelegram() {
+  const t = prop_('TELEGRAM_BOT_TOKEN', true); if (!t) { Logger.log('Chưa có TELEGRAM_BOT_TOKEN trong Thuộc tính tập lệnh'); return; }
+  const g = function (m) { const r = UrlFetchApp.fetch('https://api.telegram.org/bot' + t + '/' + m, { muteHttpExceptions: true }); return r.getResponseCode() + ' ' + r.getContentText().slice(0, 600); };
+  Logger.log('getMe: ' + g('getMe'));
+  Logger.log('getWebhookInfo: ' + g('getWebhookInfo'));
+  Logger.log('getUpdates: ' + g('getUpdates'));
+}
+
