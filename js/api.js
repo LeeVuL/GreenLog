@@ -82,7 +82,7 @@
       return action === 'ghiNhieu' ? (body.dong || []) : Object.assign({ xepHang: true }, body.dong || {});
     }
     if (!j.ok) {
-      if (j.loi === 'HET_PHIEN') { LS.del('token'); if (!LS.get('khach_ma')) location.reload(); else return goiThat(action, body); }
+      if (j.loi === 'HET_PHIEN') { try { localStorage.setItem('gl_ly_do_thoat', JSON.stringify({ luc: new Date().toLocaleString('vi-VN'), loi: 'Máy chủ báo hết phiên đăng nhập (' + action + ')' })); } catch (e) { /* bỏ qua */ } LS.del('token'); if (!LS.get('khach_ma')) location.reload(); else return goiThat(action, body); }
       throw new Error(j.loi || 'Lỗi không rõ');
     }
     if (j.hoan && !(body && body.imLang)) window.dispatchEvent(new CustomEvent('gl-hoan', { detail: j.hoan }));
@@ -101,10 +101,11 @@
     try { localStorage.setItem('gl_' + k, v); } catch (e) { xoaNho(); try { localStorage.setItem('gl_' + k, v); } catch (e2) { /* bỏ qua */ } } };
   const xoaNho = () => { try { Object.keys(localStorage).filter((x) => x.startsWith('gl_c_')).forEach((x) => localStorage.removeItem(x)); } catch (e) { /* bỏ qua */ } };
   const dangHoi = {}; let veLaiT = null;
-  const veLai = () => { clearTimeout(veLaiT); veLaiT = setTimeout(() => {
+  let veLaiLuc = 0; // 01/12: vẽ lại tối đa 1 lần mỗi 20 giây (tránh màn hình nhảy liên tục và hỏi máy chủ dồn dập)
+  const veLai = () => { clearTimeout(veLaiT); veLaiT = setTimeout(() => { veLaiLuc = Date.now();
     const ban = document.querySelector('.lop-phu, dialog[open], .hop-nen, .hop.mo') || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
     if (ban) return; // đang nhập hoặc mở hộp thoại: để lần mở màn sau tự có số mới
-    try { if (window.GL && GL.taiLai && GL.S && GL.S.u) GL.taiLai(); } catch (e) { /* bỏ qua */ } }, 500); };
+    try { if (window.GL && GL.taiLai && GL.S && GL.S.u) GL.taiLai(); } catch (e) { /* bỏ qua */ } }, Math.max(500, 20000 - (Date.now() - veLaiLuc))); };
   /* gom docNhieu */
   let gom = null;
   function docGom(body) {
@@ -131,7 +132,7 @@
         const d = j.data; luuNho(k, d, j.bam); if (nhoCu && JSON.stringify(nhoCu.d) !== JSON.stringify(d)) veLai(); return d; }).finally(() => { setTimeout(() => { delete dangHoi[k]; }, 3000); });
       return dangHoi[k]; };
     const phu = (d) => (action === 'docNhieu' ? phuLen(JSON.parse(JSON.stringify(d)), (body && body.ds) || []) : JSON.parse(JSON.stringify(d)));
-    if (cu && !vuaGhi) { moi().catch(() => null); return phu(cu.d); }
+    if (cu && !vuaGhi) { if (Date.now() - (cu.t || 0) > 30000) moi().catch(() => null); return phu(cu.d); } // 01/12: bản nhớ mới trong 30 giây thì khỏi hỏi lại
     try { return phu(await moi()); } catch (e) { if (cu && /mạng|phản hồi/i.test(e.message || '')) return phu(cu.d); throw e; }
   }
   /* ---------- 30/11 · Lưu tức thì: bấm Lưu là xong ngay, máy tự gửi lên máy chủ ở phía sau ----------
