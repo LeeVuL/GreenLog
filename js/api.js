@@ -68,7 +68,7 @@
       body: JSON.stringify(Object.assign({ action, token: LS.get('token'), cid }, body || {})) });
     return res.json();
   }
-  async function goiThat(action, body) {
+  async function goiThat(action, body, day) {
     if (!LS.get('token') && LS.get('khach_ma')) { const r = await (await fetch(CFG.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'khach.vao', ma: LS.get('khach_ma') }) })).json();
       if (!r.ok) { LS.del('khach_ma'); throw new Error(r.loi || 'Link khách không dùng được'); } LS.set('token', r.data.token); }
     const cid = GHI.includes(action) ? 'C' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) : '';
@@ -86,7 +86,7 @@
       throw new Error(j.loi || 'Lỗi không rõ');
     }
     if (j.hoan && !(body && body.imLang)) window.dispatchEvent(new CustomEvent('gl-hoan', { detail: j.hoan }));
-    return j.data;
+    return day ? j : j.data;
   }
 
   /* ---------- 30/11 · Mở nhanh: nhớ dữ liệu đọc lần trước trên máy (hiện ngay, cập nhật ngầm) + gom nhiều lần đọc thành 1 lần hỏi máy chủ ----------
@@ -97,12 +97,12 @@
   const DOC = ['khoiDong', 'docNhieu'];
   const khoaNho = (action, body) => 'c_' + action + '_' + JSON.stringify(body || {});
   const layNho = (k) => { try { const v = localStorage.getItem('gl_' + k); return v ? JSON.parse(v) : null; } catch (e) { return null; } };
-  const luuNho = (k, d) => { let v; try { v = JSON.stringify({ t: Date.now(), d }); } catch (e) { return; } if (v.length > 1500000) return;
+  const luuNho = (k, d, b) => { let v; try { v = JSON.stringify({ t: Date.now(), d, b: b || '' }); } catch (e) { return; } if (v.length > 1500000) return;
     try { localStorage.setItem('gl_' + k, v); } catch (e) { xoaNho(); try { localStorage.setItem('gl_' + k, v); } catch (e2) { /* bỏ qua */ } } };
   const xoaNho = () => { try { Object.keys(localStorage).filter((x) => x.startsWith('gl_c_')).forEach((x) => localStorage.removeItem(x)); } catch (e) { /* bỏ qua */ } };
   const dangHoi = {}; let veLaiT = null;
   const veLai = () => { clearTimeout(veLaiT); veLaiT = setTimeout(() => {
-    const ban = document.querySelector('dialog[open], .hop-nen, .hop.mo') || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
+    const ban = document.querySelector('.lop-phu, dialog[open], .hop-nen, .hop.mo') || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
     if (ban) return; // đang nhập hoặc mở hộp thoại: để lần mở màn sau tự có số mới
     try { if (window.GL && GL.taiLai && GL.S && GL.S.u) GL.taiLai(); } catch (e) { /* bỏ qua */ } }, 500); };
   /* gom docNhieu */
@@ -110,22 +110,25 @@
   function docGom(body) {
     return new Promise((ok, loi) => {
       if (!gom) { gom = { ds: [], cho: [] }; setTimeout(async () => { const g = gom; gom = null;
-        if (g.cho.length === 1) { try { g.cho[0].ok(await goiThat('docNhieu', { ds: g.cho[0].ds })); } catch (e) { g.cho[0].loi(e); } return; }
+        if (g.cho.length === 1) { try { g.cho[0].ok(await goiThat('docNhieu', { ds: g.cho[0].ds, bam: g.cho[0].bam }, true)); } catch (e) { g.cho[0].loi(e); } return; }
         const ds = []; g.cho.forEach((c, i) => c.ds.forEach((x, j) => ds.push(Object.assign({}, x, { ten: 'g' + i + '_' + j }))));
         try { const kq = await goiThat('docNhieu', { ds });
-          g.cho.forEach((c, i) => { const o = {}; c.ds.forEach((x, j) => { o[x.ten || x.bang] = kq['g' + i + '_' + j] || []; }); c.ok(o); }); }
-        catch (e) { g.cho.forEach(async (c) => { try { c.ok(await goiThat('docNhieu', { ds: c.ds })); } catch (e2) { c.loi(e2); } }); } // một bảng không có quyền thì hỏi riêng từng lượt
+          g.cho.forEach((c, i) => { const o = {}; c.ds.forEach((x, j) => { o[x.ten || x.bang] = kq['g' + i + '_' + j] || []; }); c.ok({ ok: true, data: o }); }); }
+        catch (e) { g.cho.forEach(async (c) => { try { c.ok(await goiThat('docNhieu', { ds: c.ds, bam: c.bam }, true)); } catch (e2) { c.loi(e2); } }); } // một bảng không có quyền thì hỏi riêng từng lượt
       }, 25); }
-      gom.cho.push({ ds: (body && body.ds) || [], ok, loi });
+      gom.cho.push({ ds: (body && body.ds) || [], bam: body && body.bam, ok, loi });
     });
   }
-  const hoiMoi = (action, body) => (action === 'docNhieu' ? docGom(body) : goiThat(action, body));
+  /* 01/12: gửi kèm "dấu" của bản đã nhớ; máy chủ thấy không đổi thì chỉ trả "không đổi" (nhẹ, nhanh khi mạng yếu) */
+  const hoiMoi = (action, body) => (action === 'docNhieu' ? docGom(body) : goiThat(action, body, true));
   async function docNhanh(action, body) {
     const k = khoaNho(action, body); const cu = layNho(k);
     const vuaGhi = Date.now() - (LS.get('vua_ghi', 0) || 0) < 60000;
     const moi = () => { if (dangHoi[k]) return dangHoi[k];
-      dangHoi[k] = hoiMoi(action, body).then((d) => { const nhoCu = layNho(k); luuNho(k, d);
-        if (nhoCu && JSON.stringify(nhoCu.d) !== JSON.stringify(d)) veLai(); return d; }).finally(() => { setTimeout(() => { delete dangHoi[k]; }, 3000); });
+      const nhoCu = layNho(k);
+      dangHoi[k] = hoiMoi(action, Object.assign({}, body, { bam: (nhoCu && nhoCu.b) || '' })).then((j) => {
+        if (j.khongDoi && nhoCu) { luuNho(k, nhoCu.d, nhoCu.b); return nhoCu.d; }
+        const d = j.data; luuNho(k, d, j.bam); if (nhoCu && JSON.stringify(nhoCu.d) !== JSON.stringify(d)) veLai(); return d; }).finally(() => { setTimeout(() => { delete dangHoi[k]; }, 3000); });
       return dangHoi[k]; };
     const phu = (d) => (action === 'docNhieu' ? phuLen(JSON.parse(JSON.stringify(d)), (body && body.ds) || []) : JSON.parse(JSON.stringify(d)));
     if (cu && !vuaGhi) { moi().catch(() => null); return phu(cu.d); }
@@ -135,54 +138,113 @@
      - ghi / ghiNhieu / sua: kiểm tra quyền + ảnh trên máy, tự cấp mã (vd DH261130-K7Q2), xếp hàng gửi, trả kết quả ngay.
      - Các màn đọc dữ liệu thấy ngay dòng vừa lưu (phủ lên dữ liệu đã nhớ) cho tới khi máy chủ trả số mới.
      - Máy chủ từ chối (hiếm) → báo rõ "Chưa lưu được …" và bỏ dòng tạm. Điều gì không chắc thì đi đường cũ (chờ máy chủ). */
-  const NHANH = ['ghi', 'ghiNhieu', 'sua'];
+  const NHANH = ['ghi', 'ghiNhieu', 'sua', 'phieu.tao', 'phieu.chuyen', 'diemDanh.gui'];
   const GAN_DAY = []; // đã gửi xong trong 2 phút gần đây: còn phủ cho tới khi dữ liệu mới về
   const laAnh = (v) => (Array.isArray(v) ? v.some(laAnh) : typeof v === 'string' && v.indexOf('data:image') === 0);
   const ngau = () => { const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let t = ''; for (let i = 0; i < 4; i++) t += c[Math.floor(Math.random() * c.length)]; return t; };
+  const maNgay = (tien) => { const d = new Date(); return tien + String(d.getFullYear()).slice(2) + z(d.getMonth() + 1) + z(d.getDate()) + '-' + ngau(); };
+  const phang = (r) => { const o = {}; Object.keys(r).forEach((k) => { const v = r[k]; o[k] = v == null ? '' : Array.isArray(v) ? v.join(' | ') : String(v); }); return o; };
   function dienNhanh(u, bang, dong) { // điền giống máy chủ, giữ nguyên ảnh dạng mảng để máy chủ tự lưu
     const g = Object.assign({}, dong); const gio = bayGio();
     COT_GIO.forEach((c) => { if (c in g && !g[c]) g[c] = gio; });
     if (!COT_GIO.some((c) => c in g) && !('Giờ' in g)) g['Giờ ghi'] = gio;
     if ('Ngày' in g && !g['Ngày']) g['Ngày'] = ngay();
-    const m = MA_SO[bang]; if (m && !g[m[0]]) { const d = new Date(); g[m[0]] = m[1] + String(d.getFullYear()).slice(2) + z(d.getMonth() + 1) + z(d.getDate()) + '-' + ngau(); }
+    const m = MA_SO[bang]; if (m && !g[m[0]]) g[m[0]] = maNgay(m[1]);
     const r = Object.assign({}, g); COT_NGUOI.forEach((c) => { if (c in r && !r[c]) r[c] = u.ten; });
-    Object.keys(r).forEach((k) => { if (r[k] == null) r[k] = ''; else if (Array.isArray(r[k])) r[k] = r[k].join(' | '); else r[k] = String(r[k]); });
-    return { gui: g, hien: r };
+    return { gui: g, hien: phang(r) };
   }
+  /* tìm một dòng trong dữ liệu đã nhớ (để kiểm tra trước khi lưu tức thì) */
+  function timDong(bang, dk) {
+    const out = [];
+    try { Object.keys(localStorage).filter((k) => k.startsWith('gl_c_docNhieu_')).forEach((k) => {
+      let ds; try { ds = JSON.parse(k.slice(14)).ds || []; } catch (e) { return; }
+      const v = layNho(k.slice(3)); if (!v) return;
+      ds.forEach((x) => { if (x.bang === bang) (v.d[x.ten || x.bang] || []).forEach((r) => { if (dk(r)) out.push(r); }); });
+    }); } catch (e) { /* bỏ qua */ }
+    return out;
+  }
+  const TT = 'Trạng thái (Có mặt/Vắng/Về sớm)';
+  /* Mỗi lệnh lưu tức thì kèm "phủ": cách màn hình hiện thay đổi trước khi máy chủ trả số mới
+     { bang, them: [dòng], thay: [cột khóa], bo: [cột bỏ qua khi so] } hoặc { bang, khoa, doi } */
+  const LAM = {
+    ghi(u, b) { if (!b.bang || !b.dong) return null; quyenBang(u, b.bang, 2); canAnh(b.bang, [b.dong]);
+      const d = dienNhanh(u, b.bang, b.dong); return { gui: Object.assign({}, b, { dong: d.gui }), kq: d.hien, phu: [{ bang: b.bang, them: [d.hien] }] }; },
+    ghiNhieu(u, b) { if (!b.bang || !Array.isArray(b.dong)) return null; quyenBang(u, b.bang, 2); canAnh(b.bang, b.dong);
+      const ds = b.dong.map((x) => dienNhanh(u, b.bang, x)); const hien = ds.map((d) => d.hien);
+      return { gui: Object.assign({}, b, { dong: ds.map((d) => d.gui) }), kq: hien, phu: [{ bang: b.bang, them: hien, thay: b.thay }] }; },
+    sua(u, b) { if (!b.bang || !b.khoa || !b.doi) return null; quyenBang(u, b.bang, laDuyet(b.doi) ? 3 : 2, 'sua');
+      return { gui: b, kq: { n: 1 }, phu: [{ bang: b.bang, khoa: b.khoa, doi: phang(b.doi) }] }; },
+    'phieu.tao'(u, r) { can(u, 'phieu', 2);
+      const han = new Date(Date.now() + (HAN_GIO[r.muc] || 72) * 36e5); const ma = r.ma || maNgay('P'); const gio = bayGio();
+      const p = { 'Mã phiếu': ma, 'Loại': r.loaiPhieu || 'Lỗi', 'Nguồn': r.nguon || 'Nhân viên tự phát hiện', 'Nhóm lỗi': r.nhom || '', 'Loại lỗi': r.loai, 'Mức độ': r.muc, 'Mã vị trí': r.vt || '', 'Vị trí khác': r.vtKhac || '',
+        'Mô tả': r.moTa || '', 'Giao cho': r.giao || '', 'Người tạo': u.ten, 'Giờ tạo': gio, 'Hạn': ngay(han) + ' ' + z(han.getHours()) + ':' + z(han.getMinutes()), 'Ảnh trước': r.anh || [], 'Trạng thái': 'Mới', 'Số lần trả lại': '0',
+        'Mã tuần tra': r.maTT || '', 'Mã sự kiện': r.maSK || '', 'Mã dự án': r.maDA || '', 'Mã lặp lại': r.maLL || '', 'Chi tiết trồng': r.trong ? JSON.stringify(r.trong) : '' };
+      return { gui: Object.assign({}, r, { ma }), kq: { ma }, phu: [{ bang: 'Phieu', them: [phang(p)], bo: ['Giờ tạo', 'Hạn'] }, { bang: 'PhieuLichSu', them: [{ 'Mã phiếu': ma, 'Thời điểm': gio, 'Hành động': 'Tạo', 'Người': u.ten }], thay: ['Mã phiếu', 'Hành động'], bo: ['Thời điểm'] }] }; },
+    'phieu.chuyen'(u, r) { can(u, 'phieu', r.hd === 'duyet' || r.hd === 'traLai' ? 3 : 2);
+      const p = timDong('Phieu', (x) => x['Mã phiếu'] === r.ma)[0]; if (!p) return null; // chưa có trên máy → hỏi máy chủ
+      const gio = bayGio(); let doi;
+      if (r.hd === 'nhan') doi = { 'Người nhận': u.ten, 'Giờ nhận': gio, 'Trạng thái': 'Đang xử lý' };
+      else if (r.hd === 'xong') { if (!(r.anh || []).length) throw new Error('Cần ảnh sau khi xử lý'); if (p['Chi tiết trồng'] && !(r.anhTrong || []).length) throw new Error('Phiếu trồng cây cần ảnh trong khi trồng');
+        doi = { 'Ảnh sau': r.anh, 'Ảnh trong': r.anhTrong || [], 'Giờ xong': gio, 'Trạng thái': (p['Loại'] === 'Chăm sóc cây trong villa' || p['Loại lỗi'] === 'Chăm sóc cây bên trong villa') ? 'Đã duyệt' : 'Báo xong' }; }
+      else if (r.hd === 'duyet') { if (p['Chi tiết trồng']) return null; doi = { 'Giờ duyệt': gio, 'Trạng thái': 'Đã duyệt' }; } // trồng cây: máy chủ còn ghi sổ trồng → đi đường cũ
+      else if (r.hd === 'traLai') doi = { 'Trạng thái': 'Bị trả lại', 'Số lần trả lại': String(Number(p['Số lần trả lại'] || 0) + 1) };
+      else return null;
+      return { gui: r, kq: { ok: true }, phu: [{ bang: 'Phieu', khoa: { 'Mã phiếu': r.ma }, doi: phang(doi) },
+        { bang: 'PhieuLichSu', them: [{ 'Mã phiếu': r.ma, 'Thời điểm': gio, 'Hành động': r.hd, 'Người': u.ten, 'Ghi chú': r.ghiChu || '' }], thay: ['Mã phiếu', 'Hành động', 'Người'], bo: ['Thời điểm'] }] }; },
+    'diemDanh.gui'(u, r) {
+      if (u.nhom === 'Quản lý nhà thầu') throw new Error('Anh Pháp chỉ tự điểm danh cho mình');
+      can(u, 'diemdanh', 2); if (!Array.isArray(r.ds) || !r.ngay || !r.buoi) return null;
+      const anh = (u.quyen.diemdanh || 0) >= 3; const doi = r.doi || u.doi || 'Chưa phân đội';
+      const cnMap = {}; ((GL.S.dm && GL.S.dm.congnhan) || []).forEach((x) => { cnMap[x.ma] = x; }); if (!Object.keys(cnMap).length) return null;
+      const cu = timDong('DiemDanh', (x) => x['Ngày'] === r.ngay && x['Buổi'] === r.buoi);
+      if (!anh) { // cùng các điều kiện như máy chủ; thiếu dữ liệu để chắc thì đi đường cũ
+        const du = timDong('DuyetCong', (x) => x['Ngày'] === r.ngay && x['Buổi'] === r.buoi && x['Đội'] === doi);
+        if (r.ngay !== ngay()) throw new Error('Chỉ điểm danh cho hôm nay.');
+        if (doi !== 'Quản lý nhà thầu' && !(r.anh || []).length) throw new Error('Cần 1 ảnh tập thể đầu ca buổi ' + String(r.buoi).toLowerCase() + '.');
+        if (du.some((x) => x['Khóa'] === 'Có') || cu.some((c) => r.ds.some((x) => c['Mã CN'] === x.ma && (c['Trạng thái duyệt'] === 'Đã duyệt' || c['Người ghi'] !== u.ten)))) return null;
+        const thay = u.doi && String(doi).toLowerCase() !== String(u.doi).toLowerCase(); if (thay && du.some((x) => x['Người gửi'] !== u.ten)) return null;
+      }
+      const gio = bayGio();
+      const dd = r.ds.map((x) => { const c = cu.find((y) => y['Mã CN'] === x.ma); const cn = cnMap[x.ma] || {};
+        const o = { 'Ngày': r.ngay, 'Buổi': r.buoi, 'Mã CN': x.ma, 'Họ tên': cn.ten || x.ma, 'Đội': anh ? (c ? c['Đội'] : cn.doi || 'Chưa phân đội') : doi, 'Giờ về': x.gioVe || '', 'Lý do': x.lyDo || '',
+          'Công': x.tt === 'Có mặt' ? '0.5' : '0', 'Ảnh tập thể': '', 'Người ghi': anh && c ? c['Người ghi'] : u.ten, 'Giờ ghi': gio, 'Trạng thái duyệt': anh ? 'Đã duyệt' : 'Chờ duyệt' }; o[TT] = x.tt; return o; });
+      const phu = [{ bang: 'DiemDanh', them: dd, thay: ['Ngày', 'Buổi', 'Mã CN'], bo: ['Giờ ghi', 'Họ tên', 'Đội', 'Công'] }];
+      if (!anh) phu.push({ bang: 'DuyetCong', them: [{ 'Ngày': r.ngay, 'Buổi': r.buoi, 'Đội': doi, 'Người gửi': u.ten, 'Giờ gửi': gio, 'Khóa': 'Không', 'Ảnh tập thể': (r.anh || []).join(' | '), 'Ghi chú': '' }], thay: ['Ngày', 'Buổi', 'Đội'], bo: ['Giờ gửi', 'Ghi chú'] });
+      return { gui: r, kq: { ok: true }, phu };
+    },
+  };
+  API_NHO._lam = (a, b) => LAM[a](GL.S.u, b);
   function ghiNhanh(action, body) {
-    const u = window.GL && GL.S && GL.S.u; if (!u || !u.quyen || !body.bang || API.laKhach()) return null;
-    try {
-      if (action === 'sua') { if (!body.khoa || !body.doi) return null; quyenBang(u, body.bang, laDuyet(body.doi) ? 3 : 2, 'sua'); }
-      else { quyenBang(u, body.bang, 2); canAnh(body.bang, action === 'ghi' ? [body.dong || {}] : (body.dong || [])); }
-    } catch (e) { return null; } // máy không chắc → hỏi thẳng máy chủ (máy chủ quyết)
-    let gui; let kq; let hien;
-    if (action === 'ghi') { if (!body.dong) return null; const d = dienNhanh(u, body.bang, body.dong); gui = Object.assign({}, body, { dong: d.gui }); kq = d.hien; hien = [d.hien]; }
-    else if (action === 'ghiNhieu') { if (!Array.isArray(body.dong)) return null; const ds = body.dong.map((x) => dienNhanh(u, body.bang, x)); gui = Object.assign({}, body, { dong: ds.map((d) => d.gui) }); kq = ds.map((d) => d.hien); hien = kq; }
-    else { gui = body; kq = { n: 1 }; }
+    const u = window.GL && GL.S && GL.S.u; if (!u || !u.quyen || API.laKhach() || !LAM[action]) return null;
+    let x;
+    try { x = LAM[action](u, body); } catch (e) {
+      if (/ảnh|hôm nay|Anh Pháp|Cần/.test(e.message || '')) throw e; // điều kiện chắc chắn giống máy chủ: báo ngay
+      return null; // máy không chắc (vd quyền đặc biệt) → hỏi thẳng máy chủ
+    }
+    if (!x) return null;
     const cid = 'C' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-    const muc = { cid, action, body: gui, hien, luc: bayGio(), t: Date.now(), nhanh: 1 };
+    const muc = { cid, action, body: x.gui, phu: x.phu, luc: bayGio(), t: Date.now(), nhanh: 1 };
     try { LS.set('hang', hang().concat([muc])); } catch (e) { xoaNho(); try { LS.set('hang', hang().concat([muc])); } catch (e2) { return null; } }
     setTimeout(() => API.guiHang(), 0);
-    return Promise.resolve(JSON.parse(JSON.stringify(kq)));
+    return Promise.resolve(JSON.parse(JSON.stringify(x.kq)));
   }
   function baoLoiNhanh(x, loi) {
     try { if (window.GL && GL.bao) GL.bao('⚠️ Một mục vừa lưu chưa vào được máy chủ: ' + (loi || 'máy chủ từ chối') + '. Anh/chị mở lại và lưu lần nữa.', true); } catch (e) { /* bỏ qua */ }
   }
-  const trungDong = (a, b, mau) => Object.keys(mau).every((k) => laAnh(mau[k]) || /^(Người|Giờ)/.test(k) && !mau[k] || String(a[k] == null ? '' : a[k]) === String(b[k] == null ? '' : b[k]));
+  const giong = (a, h, bo) => Object.keys(h).every((k) => (bo || []).includes(k) || /^(Người|Giờ)/.test(k) && !h[k] || laAnh(h[k]) || String(a[k] == null ? '' : a[k]) === String(h[k]));
   function phuLen(d, ds) {
     const bay = Date.now(); while (GAN_DAY.length && bay - GAN_DAY[0].daGui > 120000) GAN_DAY.shift();
-    const ops = GAN_DAY.concat(hang().filter((x) => x.nhanh)); if (!ops.length) return d;
+    const ops = GAN_DAY.concat(hang().filter((x) => x.nhanh && x.phu)); if (!ops.length) return d;
     ds.forEach((x) => {
       const k = x.ten || x.bang; let rows = d[k]; if (!Array.isArray(rows)) return;
-      ops.forEach((o) => {
-        const b = o.body || {}; if (b.bang !== x.bang) return; const cho = !o.daGui;
-        if (o.action === 'sua') { rows.forEach((r) => { if (khop(r, b.khoa)) Object.keys(b.doi).forEach((c) => { if (cho || !laAnh(b.doi[c])) r[c] = Array.isArray(b.doi[c]) ? b.doi[c].join(' | ') : (b.doi[c] == null ? '' : String(b.doi[c])); }); }); return; }
-        const m = MA_SO[b.bang]; const moi = o.hien || [];
-        const coRoi = (h, i) => rows.some((r) => (m && h[m[0]] ? r[m[0]] === h[m[0]] : trungDong(r, h, (Array.isArray(b.dong) ? b.dong[i] : b.dong) || h)));
-        if (moi.length && moi.every(coRoi)) return; // máy chủ đã có
-        if (o.action === 'ghiNhieu' && b.thay) rows = rows.filter((r) => !moi.some((h) => b.thay.every((c) => r[c] === h[c])));
-        moi.forEach((h, i) => { if (!coRoi(h, i) && khop(h, x.loc)) rows.push(Object.assign({}, h)); });
-      });
+      ops.forEach((o) => (o.phu || []).forEach((p) => {
+        if (p.bang !== x.bang) return; const cho = !o.daGui;
+        if (p.khoa) { rows.forEach((r) => { if (khop(r, p.khoa)) Object.keys(p.doi).forEach((c) => { if (cho || !laAnh(p.doi[c])) r[c] = p.doi[c]; }); }); return; }
+        const m = MA_SO[p.bang]; const coRoi = (h) => rows.some((r) => (m && h[m[0]] ? r[m[0]] === h[m[0]] : giong(r, h, p.bo)));
+        if (p.them.every(coRoi)) return; // máy chủ đã có
+        if (p.thay) rows = rows.filter((r) => !p.them.some((h) => p.thay.every((c) => r[c] === h[c])));
+        p.them.forEach((h) => { if (!coRoi(h) && khop(h, x.loc)) rows.push(Object.assign({}, h)); });
+      }));
       d[k] = rows;
     });
     return d;

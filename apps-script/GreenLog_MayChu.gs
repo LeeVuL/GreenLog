@@ -1,4 +1,4 @@
-/* GreenLog – MÁY CHỦ (bản gộp một tệp, phiên bản 0.4.34)
+/* GreenLog – MÁY CHỦ (bản gộp một tệp, phiên bản 0.4.36)
    Dán TOÀN BỘ tệp này vào Apps Script (một tệp duy nhất). Không cần các tệp lẻ khác.
    Lần đầu: điền CLIENT_ID (và EMAIL_HOP_THU nếu đã tạo Gmail riêng cho GreenLog) trong hàm caiDat, rồi chạy hàm khoiTaoTatCa.
    Máy chủ này KHÔNG đọc Gmail của ai. */
@@ -524,6 +524,11 @@ function doPost(e) {
     riengKiem_(u, req);
     const out = { ok: true, data: riengLoc_(u, req.action, khachLoc_(u, req.action, fn(u, req))) };
     if (HOAN_ && req.action !== 'hoanTac') out.hoan = nhoHoan_(u, HOAN_);
+    if (req.action === 'khoiDong' || req.action === 'docNhieu') { // 01/12: dữ liệu không đổi so với bản trên máy thì chỉ báo "không đổi"
+      const bam = Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(out.data), Utilities.Charset.UTF_8));
+      if (req.bam && req.bam === bam) return json_({ ok: true, khongDoi: true, bam: bam });
+      out.bam = bam;
+    }
     if (req.cid) { try { c.put('CID_' + req.cid, JSON.stringify(out), 21600); } catch (er) { c.put('CID_' + req.cid, JSON.stringify({ ok: true, data: { daNhan: true } }), 21600); } }
     return json_(out);
   } catch (err) {
@@ -924,10 +929,10 @@ function ghiTrong_(u, p, vh) {
 }
 
 /* ================= Phiếu ================= */
-function phieuTao_(u, r) {
+function phieuTao_(u, r) { // 01/12: nhận mã do máy cấp sẵn khi lưu tức thì (dạng P261201-K7Q2)
   can_(u, 'phieu', 2);
   const han = new Date(Date.now() + (HAN_GIO[r.muc] || 72) * 36e5);
-  const p = ghiAPI_(u, { bang: 'Phieu', dong: { 'Mã phiếu': '', 'Loại': r.loaiPhieu || 'Lỗi', 'Nguồn': r.nguon || 'Nhân viên tự phát hiện', 'Nhóm lỗi': r.nhom || '', 'Loại lỗi': r.loai,
+  const p = ghiAPI_(u, { bang: 'Phieu', dong: { 'Mã phiếu': /^P\d{6}-[A-Z0-9]{3,5}$/.test(String(r.ma || '')) ? r.ma : '', 'Loại': r.loaiPhieu || 'Lỗi', 'Nguồn': r.nguon || 'Nhân viên tự phát hiện', 'Nhóm lỗi': r.nhom || '', 'Loại lỗi': r.loai,
     'Mức độ': r.muc, 'Mã vị trí': r.vt || '', 'Vị trí khác': r.vtKhac || '', 'Mô tả': r.moTa || '', 'Giao cho': r.giao || '', 'Người tạo': '', 'Giờ tạo': '',
     'Hạn': Utilities.formatDate(han, TZ, 'yyyy-MM-dd HH:mm'), 'Ảnh trước': r.anh || [], 'Trạng thái': 'Mới', 'Số lần trả lại': 0,
     'Mã tuần tra': r.maTT || '', 'Mã sự kiện': r.maSK || '', 'Mã dự án': r.maDA || '', 'Mã lặp lại': r.maLL || '', 'Chi tiết trồng': r.trong ? JSON.stringify(r.trong) : '' } }, true);

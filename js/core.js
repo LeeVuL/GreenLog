@@ -119,16 +119,25 @@
     let bam = ''; for (let i = 0; i < 64; i += 4) bam += ((v[i] > tb) * 8 + (v[i + 1] > tb) * 4 + (v[i + 2] > tb) * 2 + (v[i + 3] > tb)).toString(16);
     return { mo: net < 60, net: Math.round(net), bam };
   }
+  /* ảnh dùng để chẩn đoán / làm bằng chứng: dịch hại, cây bất thường, hư hỏng máy – dụng cụ, trả dụng cụ */
+  const NET_MAN = /^#\/(dichhai|batthuong|nb\/noithat|nb\/may|kho|thuoc|tuithuoc|caydacbiet)/;
+  const NET_HOP = /dịch hại|sâu|bệnh|bất thường|hỏng|hư hại|sự cố|mất|trả dụng cụ|nhận lại|bảo trì|sửa máy|pest|damage|broken|return/i;
+  G.anhCanNet = () => { try {
+    if (NET_MAN.test(location.hash || '')) return true;
+    const h = [...document.querySelectorAll('.lop-phu .hop, dialog[open]')].pop();
+    const t = h && (h.querySelector('h2, h3, .tieu, .td') || {}).textContent; return !!(t && NET_HOP.test(t));
+  } catch (e) { return false; } };
   function nenAnh(file) {
     return new Promise((ok, loi) => {
       const r = new FileReader();
       r.onload = () => {
         const img = new Image();
         img.onload = () => {
-          const max = API.thu() ? 900 : 1280; const k = Math.min(1, max / Math.max(img.width, img.height));
+          const net = !API.thu() && G.anhCanNet(); // 01/12: ảnh cần soi chi tiết nét hơn (~300 KB), ảnh thường ngày giữ ~200 KB
+          const max = API.thu() ? 900 : net ? 1600 : 1280; const k = Math.min(1, max / Math.max(img.width, img.height));
           const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
           c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-          const url = c.toDataURL('image/jpeg', API.thu() ? 0.6 : 0.72);
+          const url = c.toDataURL('image/jpeg', API.thu() ? 0.6 : net ? 0.78 : 0.72);
           try { G.anhInfo[url] = kiemAnh(img); } catch (e) { /* bỏ qua */ }
           ok(url);
         };
