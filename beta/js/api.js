@@ -80,14 +80,23 @@
   /* 01/12 · Gộp đọc: các lần đọc cùng lúc của một màn hình được gộp lại (mỗi yêu cầu tối đa 8 bảng),
      bảng trùng chỉ đọc một lần; kết quả giữ trong bộ nhớ 20 giây (không lưu xuống máy, tắt app là mất) */
   const NHO = new Map(); const GOM = { ds: [], hen: 0 };
-  function docGom(ds) {
-    return Promise.all(ds.map((x) => docMot(x))).then((kq) => { const o = {}; ds.forEach((x, i) => { o[x.ten || x.bang] = kq[i]; }); return o; });
+  async function docGom(ds) {
+    if (typeof napCho === 'function') await napCho();
+    const kq = await Promise.all(ds.map((x) => docMot(x)));
+    const o = {}; ds.forEach((x, i) => { o[x.ten || x.bang] = kq[i]; if (!x.loc && Array.isArray(kq[i])) BAN_DOC[x.bang] = kq[i]; else if (Array.isArray(kq[i])) BAN_DOC[x.bang] = (BAN_DOC[x.bang] || []).concat(kq[i]).slice(-3000); });
+    return phuLen(o, ds);
   }
-  function docMot(x) {
-    const k = JSON.stringify([x.bang, x.loc || null, x.gioiHan || null, x.cot || null]);
+  const hoiMay = (x) => new Promise((ok, loi) => { GOM.ds.push({ x, ok, loi }); if (!GOM.hen) GOM.hen = setTimeout(guiGom, 30); });
+  function docMot(x) { // 02/12: có bản đã lưu trên máy (IndexedDB) thì hiện ngay rồi cập nhật ngầm
+    const k = JSON.stringify([x.bang, x.loc || null, x.gioiHan || null, x.cot || null]); const kk = toi() + '|' + k;
     const c = NHO.get(k); if (c && Date.now() - c.t < 20000) return c.p.then((r) => JSON.parse(JSON.stringify(r)));
-    const p = new Promise((ok, loi) => { GOM.ds.push({ x, ok, loi }); if (!GOM.hen) GOM.hen = setTimeout(guiGom, 30); });
-    NHO.set(k, { t: Date.now(), p }); p.catch(() => NHO.delete(k));
+    const moi = () => { const p = hoiMay(x); NHO.set(k, { t: Date.now(), p }); p.then((d) => { if (coIDB) IDB.dat('nho', { k: kk, t: Date.now(), d }).catch(() => {}); }, () => NHO.delete(k)); return p; };
+    const p = (coIDB && !API.thu() ? IDB.lay('nho', kk).catch(() => null) : Promise.resolve(null)).then((cu) => {
+      if (!cu) return moi();
+      if (Date.now() - cu.t > 30000) moi().then((d) => { if (JSON.stringify(d) !== JSON.stringify(cu.d)) veLai(); }, () => {}); // làm mới ngầm
+      else NHO.set(k, { t: cu.t, p: Promise.resolve(cu.d) });
+      return cu.d;
+    });
     return p.then((r) => JSON.parse(JSON.stringify(r)));
   }
   function guiGom() {
@@ -95,21 +104,23 @@
     // mỗi nhóm tối đa 8 bảng, không trùng tên bảng (máy chủ lọc quyền riêng tư theo tên bảng nên giữ nguyên tên)
     const cacNhom = [];
     ds.forEach((y) => { let g = cacNhom.find((n) => n.length < 8 && !n.some((z) => z.x.bang === y.x.bang)); if (!g) { g = []; cacNhom.push(g); } g.push(y); });
-    const gui = (nhom) => goiThat('docNhieu', { ds: nhom.map((y) => { const o = Object.assign({}, y.x); delete o.ten; return o; }) })
+    const gui = (nhom, lan) => goiThat('docNhieu', { ds: nhom.map((y) => { const o = Object.assign({}, y.x); delete o.ten; return o; }) })
       .then((kq) => nhom.forEach((y) => y.ok((kq && kq[y.x.bang]) || [])))
-      .catch((e) => { if (nhom.length > 1 && !/mạng|bận|phản hồi/i.test(e.message || '')) nhom.forEach((y) => gui([y])); else nhom.forEach((y) => y.loi(e)); }); // một bảng không có quyền → đọc riêng từng bảng
+      .catch((e) => { const mang = /mạng|bận|phản hồi/i.test(e.message || '');
+        if (mang && (lan || 0) < 3) setTimeout(() => gui(nhom, (lan || 0) + 1), 1500 * Math.pow(2, lan || 0)); // rớt mạng: tự thử lại 1,5s → 3s → 6s
+        else if (nhom.length > 1 && !mang) nhom.forEach((y) => gui([y], 0)); else nhom.forEach((y) => y.loi(e)); }); // một bảng không có quyền → đọc riêng từng bảng
     cacNhom.forEach(gui);
   }
   async function goiThat(action, body) {
     if (!LS.get('token') && LS.get('khach_ma')) { const r = await (await fetch(CFG.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'khach.vao', ma: LS.get('khach_ma') }) })).json();
       if (!r.ok) { LS.del('khach_ma'); throw new Error(r.loi || 'Link khách không dùng được'); } LS.set('token', r.data.token); }
     const cid = GHI.includes(action) ? 'C' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) : '';
-    if (cid && hang().length) { await API.guiHang(); }
+    if (cid && !coIDB && hang().length) { await API.guiHang(); }
     let j;
     try { j = await guiMot(action, body, cid); }
     catch (e) {
       if (!cid) throw new Error(navigator.onLine === false ? 'Điện thoại đang mất mạng. Thử lại khi có sóng.' : 'Máy chủ đang bận, chưa phản hồi. Thử lại sau ít phút.');
-      LS.set('hang', hang().concat([{ cid, action, body, luc: bayGio() }])); API.baoHang();
+      if (coIDB) { await xepHang(action, body); } else { LS.set('hang', hang().concat([{ cid, action, body, luc: bayGio() }])); } API.baoHang();
       window.dispatchEvent(new CustomEvent('gl-hang'));
       return action === 'ghiNhieu' ? (body.dong || []) : Object.assign({ xepHang: true }, body.dong || {});
     }
@@ -442,6 +453,179 @@
   }
 
   /* ---------- Mặt ngoài ---------- */
+
+  /* ===================== 02/12 · ĐỒNG BỘ OFFLINE-FIRST =====================
+     Bấm Lưu → ghi bền xuống máy (IndexedDB, chờ ghi xong mới báo) → giao diện phản hồi ngay →
+     tự gửi lên máy chủ theo thứ tự, mỗi lệnh có mã riêng (máy chủ bỏ qua mã đã nhận, chống trùng),
+     lỗi mạng thì thử lại với thời gian chờ tăng dần (2s, 4s, 8s… tối đa 5 phút),
+     máy chủ từ chối thì giữ lại, báo rõ cho người dùng, không tự xóa.
+     Hàng đợi gắn với tài khoản: tài khoản khác đăng nhập trên cùng máy không gửi hộ, không thấy. */
+  const IDB = (() => { let p;
+    const mo = () => p || (p = new Promise((ok, loi) => { const r = indexedDB.open('greenlog', 1);
+      r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('hang')) d.createObjectStore('hang', { keyPath: 'cid' }); if (!d.objectStoreNames.contains('nho')) d.createObjectStore('nho', { keyPath: 'k' }); };
+      r.onsuccess = () => ok(r.result); r.onerror = () => { p = null; loi(r.error); }; }));
+    const chay = async (st, mode, fn, ben) => { const d = await mo(); return new Promise((ok, loi) => { let t; try { t = d.transaction(st, mode, ben ? { durability: 'strict' } : undefined); } catch (e) { t = d.transaction(st, mode); }
+      let kq; const r = fn(t.objectStore(st)); if (r) r.onsuccess = () => { kq = r.result; }; t.oncomplete = () => ok(kq); t.onerror = t.onabort = () => loi(t.error || new Error('Không lưu được trên máy')); }); };
+    return { dat: (st, v, ben) => chay(st, 'readwrite', (s) => s.put(v), ben), lay: (st, k) => chay(st, 'readonly', (s) => s.get(k)), het: (st) => chay(st, 'readonly', (s) => s.getAll()), xoa: (st, k) => chay(st, 'readwrite', (s) => s.delete(k), true), xoaHet: (st) => chay(st, 'readwrite', (s) => s.clear()) };
+  })();
+  const coIDB = typeof indexedDB !== 'undefined';
+  const toi = () => (window.GL && GL.S && GL.S.u && (GL.S.u.gmail || GL.S.u.email || GL.S.u.ten)) || '';
+  let CHO = []; let CHO_SAN = null; // gương trong bộ nhớ của hàng đợi trên máy
+  const napCho = () => CHO_SAN || (CHO_SAN = (coIDB ? IDB.het('hang').catch(() => []) : Promise.resolve([])).then((ds) => { CHO = ds || []; return CHO; }));
+  const BAN_DOC = {}; // bảng → dòng đọc gần nhất (để kiểm tra trước khi lưu tức thì)
+  const GAN_DAY = []; // lệnh đã gửi xong trong 2 phút gần đây: còn phủ lên dữ liệu cũ tới khi số mới về
+  const laAnh = (v) => (Array.isArray(v) ? v.some(laAnh) : typeof v === 'string' && v.indexOf('data:image') === 0);
+  const ngau = () => { const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let t = ''; for (let i = 0; i < 4; i++) t += c[Math.floor(Math.random() * c.length)]; return t; };
+  const maNgay = (tien) => { const d = new Date(); return tien + String(d.getFullYear()).slice(2) + z(d.getMonth() + 1) + z(d.getDate()) + '-' + ngau(); };
+  const phang = (r) => { const o = {}; Object.keys(r).forEach((k) => { const v = r[k]; o[k] = v == null ? '' : Array.isArray(v) ? v.join(' | ') : String(v); }); return o; };
+  function dienNhanh(u, bang, dong) { // điền giống máy chủ, giữ nguyên ảnh dạng mảng để máy chủ tự lưu
+    const g = Object.assign({}, dong); const gio = bayGio();
+    COT_GIO.forEach((c) => { if (c in g && !g[c]) g[c] = gio; });
+    if (!COT_GIO.some((c) => c in g) && !('Giờ' in g)) g['Giờ ghi'] = gio;
+    if ('Ngày' in g && !g['Ngày']) g['Ngày'] = ngay();
+    const m = MA_SO[bang]; if (m && !g[m[0]]) g[m[0]] = maNgay(m[1]);
+    const r = Object.assign({}, g); COT_NGUOI.forEach((c) => { if (c in r && !r[c]) r[c] = u.ten; });
+    return { gui: g, hien: phang(r) };
+  }
+  /* tìm một dòng trong dữ liệu đã nhớ (để kiểm tra trước khi lưu tức thì) */
+  function timDong(bang, dk) { const out = []; (BAN_DOC[bang] || []).forEach((r) => { if (dk(r)) out.push(r); }); return out; } // dòng đã đọc gần nhất của bảng
+  const TT = 'Trạng thái (Có mặt/Vắng/Về sớm)';
+  /* Mỗi lệnh lưu tức thì kèm "phủ": cách màn hình hiện thay đổi trước khi máy chủ trả số mới
+     { bang, them: [dòng], thay: [cột khóa], bo: [cột bỏ qua khi so] } hoặc { bang, khoa, doi } */
+  const LAM = {
+    ghi(u, b) { if (!b.bang || !b.dong) return null; quyenBang(u, b.bang, 2); canAnh(b.bang, [b.dong]);
+      const d = dienNhanh(u, b.bang, b.dong); return { gui: Object.assign({}, b, { dong: d.gui }), kq: d.hien, phu: [{ bang: b.bang, them: [d.hien] }] }; },
+    ghiNhieu(u, b) { if (!b.bang || !Array.isArray(b.dong)) return null; quyenBang(u, b.bang, 2); canAnh(b.bang, b.dong);
+      const ds = b.dong.map((x) => dienNhanh(u, b.bang, x)); const hien = ds.map((d) => d.hien);
+      return { gui: Object.assign({}, b, { dong: ds.map((d) => d.gui) }), kq: hien, phu: [{ bang: b.bang, them: hien, thay: b.thay }] }; },
+    sua(u, b) { if (!b.bang || !b.khoa || !b.doi) return null; quyenBang(u, b.bang, laDuyet(b.doi) ? 3 : 2, 'sua');
+      return { gui: b, kq: { n: 1 }, phu: [{ bang: b.bang, khoa: b.khoa, doi: phang(b.doi) }] }; },
+    'phieu.tao'(u, r) { can(u, 'phieu', 2);
+      const han = new Date(Date.now() + (HAN_GIO[r.muc] || 72) * 36e5); const ma = r.ma || maNgay('P'); const gio = bayGio();
+      const p = { 'Mã phiếu': ma, 'Loại': r.loaiPhieu || 'Lỗi', 'Nguồn': r.nguon || 'Nhân viên tự phát hiện', 'Nhóm lỗi': r.nhom || '', 'Loại lỗi': r.loai, 'Mức độ': r.muc, 'Mã vị trí': r.vt || '', 'Vị trí khác': r.vtKhac || '',
+        'Mô tả': r.moTa || '', 'Giao cho': r.giao || '', 'Người tạo': u.ten, 'Giờ tạo': gio, 'Hạn': ngay(han) + ' ' + z(han.getHours()) + ':' + z(han.getMinutes()), 'Ảnh trước': r.anh || [], 'Trạng thái': 'Mới', 'Số lần trả lại': '0',
+        'Mã tuần tra': r.maTT || '', 'Mã sự kiện': r.maSK || '', 'Mã dự án': r.maDA || '', 'Mã lặp lại': r.maLL || '', 'Chi tiết trồng': r.trong ? JSON.stringify(r.trong) : '' };
+      return { gui: Object.assign({}, r, { ma }), kq: { ma }, phu: [{ bang: 'Phieu', them: [phang(p)], bo: ['Giờ tạo', 'Hạn'] }, { bang: 'PhieuLichSu', them: [{ 'Mã phiếu': ma, 'Thời điểm': gio, 'Hành động': 'Tạo', 'Người': u.ten }], thay: ['Mã phiếu', 'Hành động'], bo: ['Thời điểm'] }] }; },
+    'phieu.chuyen'(u, r) { can(u, 'phieu', r.hd === 'duyet' || r.hd === 'traLai' ? 3 : 2);
+      const p = timDong('Phieu', (x) => x['Mã phiếu'] === r.ma)[0]; if (!p) return null; // chưa có trên máy → hỏi máy chủ
+      const gio = bayGio(); let doi;
+      if (r.hd === 'nhan') doi = { 'Người nhận': u.ten, 'Giờ nhận': gio, 'Trạng thái': 'Đang xử lý' };
+      else if (r.hd === 'xong') { if (!(r.anh || []).length) throw new Error('Cần ảnh sau khi xử lý'); if (p['Chi tiết trồng'] && !(r.anhTrong || []).length) throw new Error('Phiếu trồng cây cần ảnh trong khi trồng');
+        doi = { 'Ảnh sau': r.anh, 'Ảnh trong': r.anhTrong || [], 'Giờ xong': gio, 'Trạng thái': (p['Loại'] === 'Chăm sóc cây trong villa' || p['Loại lỗi'] === 'Chăm sóc cây bên trong villa') ? 'Đã duyệt' : 'Báo xong' }; }
+      else if (r.hd === 'duyet') { if (p['Chi tiết trồng']) return null; doi = { 'Giờ duyệt': gio, 'Trạng thái': 'Đã duyệt' }; } // trồng cây: máy chủ còn ghi sổ trồng → đi đường cũ
+      else if (r.hd === 'traLai') doi = { 'Trạng thái': 'Bị trả lại', 'Số lần trả lại': String(Number(p['Số lần trả lại'] || 0) + 1) };
+      else return null;
+      return { gui: r, kq: { ok: true }, phu: [{ bang: 'Phieu', khoa: { 'Mã phiếu': r.ma }, doi: phang(doi) },
+        { bang: 'PhieuLichSu', them: [{ 'Mã phiếu': r.ma, 'Thời điểm': gio, 'Hành động': r.hd, 'Người': u.ten, 'Ghi chú': r.ghiChu || '' }], thay: ['Mã phiếu', 'Hành động', 'Người'], bo: ['Thời điểm'] }] }; },
+    'diemDanh.gui'(u, r) {
+      if (u.nhom === 'Quản lý nhà thầu') throw new Error('Anh Pháp chỉ tự điểm danh cho mình');
+      can(u, 'diemdanh', 2); if (!Array.isArray(r.ds) || !r.ngay || !r.buoi) return null;
+      const anh = (u.quyen.diemdanh || 0) >= 3; const doi = r.doi || u.doi || 'Chưa phân đội';
+      const cnMap = {}; ((window.GL && GL.S.dm && GL.S.dm.congnhan) || []).forEach((x) => { cnMap[x.ma] = x; }); if (!Object.keys(cnMap).length) return null;
+      const cu = timDong('DiemDanh', (x) => x['Ngày'] === r.ngay && x['Buổi'] === r.buoi);
+      if (!anh) { // cùng các điều kiện như máy chủ; thiếu dữ liệu để chắc thì đi đường cũ
+        const du = timDong('DuyetCong', (x) => x['Ngày'] === r.ngay && x['Buổi'] === r.buoi && x['Đội'] === doi);
+        if (r.ngay !== ngay()) throw new Error('Chỉ điểm danh cho hôm nay.');
+        if (doi !== 'Quản lý nhà thầu' && !(r.anh || []).length) throw new Error('Cần 1 ảnh tập thể đầu ca buổi ' + String(r.buoi).toLowerCase() + '.');
+        if (du.some((x) => x['Khóa'] === 'Có') || cu.some((c) => r.ds.some((x) => c['Mã CN'] === x.ma && (c['Trạng thái duyệt'] === 'Đã duyệt' || c['Người ghi'] !== u.ten)))) return null;
+        const thay = u.doi && String(doi).toLowerCase() !== String(u.doi).toLowerCase(); if (thay && du.some((x) => x['Người gửi'] !== u.ten)) return null;
+      }
+      const gio = bayGio();
+      const dd = r.ds.map((x) => { const c = cu.find((y) => y['Mã CN'] === x.ma); const cn = cnMap[x.ma] || {};
+        const o = { 'Ngày': r.ngay, 'Buổi': r.buoi, 'Mã CN': x.ma, 'Họ tên': cn.ten || x.ma, 'Đội': anh ? (c ? c['Đội'] : cn.doi || 'Chưa phân đội') : doi, 'Giờ về': x.gioVe || '', 'Lý do': x.lyDo || '',
+          'Công': x.tt === 'Có mặt' ? '0.5' : '0', 'Ảnh tập thể': '', 'Người ghi': anh && c ? c['Người ghi'] : u.ten, 'Giờ ghi': gio, 'Trạng thái duyệt': anh ? 'Đã duyệt' : 'Chờ duyệt' }; o[TT] = x.tt; return o; });
+      const phu = [{ bang: 'DiemDanh', them: dd, thay: ['Ngày', 'Buổi', 'Mã CN'], bo: ['Giờ ghi', 'Họ tên', 'Đội', 'Công'] }];
+      if (!anh) phu.push({ bang: 'DuyetCong', them: [{ 'Ngày': r.ngay, 'Buổi': r.buoi, 'Đội': doi, 'Người gửi': u.ten, 'Giờ gửi': gio, 'Khóa': 'Không', 'Ảnh tập thể': (r.anh || []).join(' | '), 'Ghi chú': '' }], thay: ['Ngày', 'Buổi', 'Đội'], bo: ['Giờ gửi', 'Ghi chú'] });
+      return { gui: r, kq: { ok: true }, phu };
+    },
+  };
+
+  const giong = (a2, h, bo) => Object.keys(h).every((k) => (bo || []).includes(k) || (/^(Người|Giờ)/.test(k) && !h[k]) || laAnh(h[k]) || String(a2[k] == null ? '' : a2[k]) === String(h[k]));
+  function phuLen(d, ds) { // dòng đã lưu trên máy (chưa gửi / vừa gửi) hiện ngay trên mọi màn hình đọc dữ liệu
+    const bay = Date.now(); while (GAN_DAY.length && bay - GAN_DAY[0].daGui > 120000) GAN_DAY.shift();
+    const u = toi(); const ops = GAN_DAY.concat(CHO.filter((x) => x.uid === u && x.tt === 'cho' && x.phu)); if (!ops.length) return d;
+    ds.forEach((x) => {
+      const k = x.ten || x.bang; let rows = d[k]; if (!Array.isArray(rows)) return;
+      ops.forEach((o) => (o.phu || []).forEach((p) => {
+        if (p.bang !== x.bang) return; const cho = !o.daGui;
+        if (p.khoa) { rows.forEach((r) => { if (khop(r, p.khoa)) Object.keys(p.doi).forEach((c) => { if (cho || !laAnh(p.doi[c])) r[c] = p.doi[c]; }); }); return; }
+        const m = MA_SO[p.bang]; const coRoi = (h) => rows.some((r) => (m && h[m[0]] ? r[m[0]] === h[m[0]] : giong(r, h, p.bo)));
+        if (p.them.every(coRoi)) return;
+        if (p.thay) rows = rows.filter((r) => !p.them.some((h) => p.thay.every((c) => r[c] === h[c])));
+        p.them.forEach((h) => { if (!coRoi(h) && khop(h, x.loc)) rows.push(Object.assign({}, h)); });
+      }));
+      d[k] = rows;
+    });
+    return d;
+  }
+  const NHANH_DB = ['ghi', 'ghiNhieu', 'sua', 'phieu.tao', 'phieu.chuyen', 'diemDanh.gui'];
+  async function xepHang(action, body, phu) {
+    await napCho();
+    const muc = { cid: 'C' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), uid: toi(), action, body, phu: phu || null, t: Date.now(), lan: 0, sau: 0, tt: 'cho', luc: bayGio() };
+    await IDB.dat('hang', muc, true); // chỉ báo xong khi đã ghi bền xuống máy
+    CHO.push(muc); capNhatBang(); setTimeout(dongBo, 0); return muc;
+  }
+  async function ghiMay(action, body) { // trả null nếu lệnh này không chắc chắn làm trên máy được → đi đường cũ (hỏi thẳng máy chủ)
+    const u = window.GL && GL.S && GL.S.u; if (!coIDB || !u || !u.quyen || API.laKhach() || !LAM[action]) return null;
+    let x;
+    try { x = LAM[action](u, body); } catch (e) { if (/ảnh|hôm nay|Anh Pháp|Cần/.test(e.message || '')) throw e; return null; }
+    if (!x) return null;
+    await xepHang(action, x.gui, x.phu);
+    return JSON.parse(JSON.stringify(x.kq));
+  }
+  let dangDB = false; let veLaiT = 0; let veLaiLuc = 0;
+  async function dongBo() {
+    if (dangDB || API.thu() || !LS.get('token') || !coIDB) return; dangDB = true; let daGui = 0;
+    try {
+      await napCho();
+      for (;;) {
+        const u = toi(); if (!u) break;
+        const x = CHO.filter((y) => y.uid === u && y.tt === 'cho').sort((a, b) => a.t - b.t)[0];
+        if (!x || x.sau > Date.now()) break; // giữ đúng thứ tự: lệnh đầu chưa tới giờ thử lại thì chờ
+        let j; try { j = await guiMot(x.action, x.body, x.cid); }
+        catch (e) { x.lan = (x.lan || 0) + 1; x.sau = Date.now() + Math.min(300000, 2000 * Math.pow(2, x.lan)); await IDB.dat('hang', x).catch(() => {}); break; }
+        if (!j.ok && j.loi === 'HET_PHIEN') break; // giữ lại, gửi sau khi đăng nhập lại
+        if (j.ok) { await IDB.xoa('hang', x.cid); CHO = CHO.filter((y) => y.cid !== x.cid); GAN_DAY.push(Object.assign({ daGui: Date.now() }, x)); daGui++;
+          if (j.hoan && !(x.body && x.body.imLang)) window.dispatchEvent(new CustomEvent('gl-hoan', { detail: j.hoan })); }
+        else { x.tt = 'loi'; x.loi = String(j.loi || 'Máy chủ từ chối'); await IDB.dat('hang', x, true).catch(() => {});
+          try { if (window.GL && GL.bao) GL.bao('⚠️ Một mục chưa lưu được lên máy chủ: ' + x.loi + '. Bấm dòng cảnh báo ở đầu màn hình để xem.', true); } catch (e) { /* bỏ qua */ } }
+      }
+    } finally { dangDB = false; capNhatBang(); if (daGui) { NHO.clear(); veLai(); } }
+  }
+  function capNhatBang() {
+    const u = toi(); const cua = CHO.filter((x) => x.uid === u); const loi = cua.filter((x) => x.tt === 'loi');
+    const lau = cua.filter((x) => x.tt === 'cho' && (navigator.onLine === false || Date.now() - x.t > 15000));
+    const khac = CHO.filter((x) => x.uid && x.uid !== u && x.tt === 'cho').length;
+    const chu = loi.length ? `⚠️ ${loi.length} mục chưa lưu được lên máy chủ · bấm để xem` : lau.length ? `⏳ ${cua.filter((x) => x.tt === 'cho').length} mục đã lưu trên máy, đang chờ gửi lên máy chủ` : khac ? `ℹ️ Máy này còn ${khac} mục của tài khoản khác chưa gửi (người đó đăng nhập lại để gửi)` : '';
+    document.querySelectorAll('.bang-hang').forEach((b) => { b.textContent = chu; b.style.display = chu ? '' : 'none'; b.style.cursor = loi.length ? 'pointer' : ''; b.onclick = loi.length ? xemLoi : null; });
+  }
+  function xemLoi() {
+    const u = toi(); const loi = CHO.filter((x) => x.uid === u && x.tt === 'loi'); if (!loi.length) return;
+    const o = document.createElement('div'); o.className = 'lop-phu';
+    o.innerHTML = `<div class="hop"><h2>Mục chưa lưu được</h2>${loi.map((x) => `<div class="the" data-c="${x.cid}"><b>${(x.body && x.body.bang) || x.action}</b> · ${x.luc}<div class="mo">${String(x.loi).replace(/</g, '&lt;')}</div>
+      <div class="nhom-nut"><button class="nut nho" data-thu="${x.cid}">Gửi lại</button><button class="nut nho" data-bo="${x.cid}">Bỏ mục này</button></div></div>`).join('')}<button class="nut rong" id="dongLoi">Đóng</button></div>`;
+    document.body.appendChild(o); const dong = () => o.remove(); o.querySelector('#dongLoi').onclick = dong;
+    o.querySelectorAll('[data-thu]').forEach((b) => { b.onclick = async () => { const x = CHO.find((y) => y.cid === b.dataset.thu); if (!x) return; x.tt = 'cho'; x.lan = 0; x.sau = 0; await IDB.dat('hang', x, true); dong(); dongBo(); }; });
+    o.querySelectorAll('[data-bo]').forEach((b) => { b.onclick = async () => { if (!confirm('Bỏ hẳn mục này? Dữ liệu của mục sẽ không được lưu.')) return; await IDB.xoa('hang', b.dataset.bo); CHO = CHO.filter((y) => y.cid !== b.dataset.bo); dong(); capNhatBang(); }; });
+  }
+  function veLai() { // vẽ lại màn hình khi có số mới: tối đa 20 giây/lần, không vẽ khi đang nhập hoặc đang mở hộp thoại
+    clearTimeout(veLaiT);
+    veLaiT = setTimeout(() => {
+      const ae = document.activeElement; if ((ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) || document.querySelector('.lop-phu')) { veLai(); return; }
+      veLaiLuc = Date.now(); try { if (window.GL && GL.taiLai && GL.S && GL.S.u) GL.taiLai(); } catch (e) { /* bỏ qua */ }
+    }, Math.max(800, 20000 - (Date.now() - veLaiLuc)));
+  }
+  if (coIDB) { // khởi động: chuyển hàng đợi cũ (localStorage) sang IndexedDB một lần, rồi gửi định kỳ
+    setTimeout(async () => { try {
+      await napCho(); const cu = LS.get('hang', []);
+      if (cu.length && toi()) { for (const x of cu) { const m = Object.assign({ uid: toi(), t: Date.now(), lan: 0, sau: 0, tt: 'cho', luc: x.luc || bayGio() }, x); delete m.nhanh; await IDB.dat('hang', m, true); CHO.push(m); } LS.del('hang'); }
+      capNhatBang(); dongBo();
+    } catch (e) { /* bỏ qua */ } }, 2500);
+    setInterval(() => { capNhatBang(); dongBo(); }, 15000);
+    window.addEventListener('online', () => dongBo());
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') dongBo(); });
+  }
+
   const API = {
     thu: () => LS.get('che_do') === 'thu',
     coThat: () => !!(CFG.API_URL && CFG.CLIENT_ID),
@@ -454,7 +638,7 @@
       if (!j.ok) throw new Error(j.loi);
       LS.set('che_do', 'that'); LS.set('token', j.data.token); LS.del('tham_quan'); LS.del('khach_ma');
     },
-    dangXuat() { LS.del('token'); LS.del('thu_user'); LS.del('che_do'); LS.del('khach_ma'); LS.del('tham_quan'); },
+    dangXuat() { NHO.clear(); Object.keys(BAN_DOC).forEach((k) => delete BAN_DOC[k]); if (coIDB) IDB.xoaHet('nho').catch(() => {}); /* hàng đợi giữ nguyên, gắn với tài khoản */ LS.del('token'); LS.del('thu_user'); LS.del('che_do'); LS.del('khach_ma'); LS.del('tham_quan'); },
     /* xóa dữ liệu chạy thử nhưng giữ lại dữ liệu mẫu anh đã duyệt (cây đặc biệt, SOP…): xóa cờ nạp mẫu để lần mở sau nạp lại */
     xoaDuLieuThu() { Object.keys(localStorage).filter((k) => k.startsWith('gl_tb_')).forEach((k) => localStorage.removeItem(k)); CO_MAU.forEach((k) => LS.del(k)); },
     /* chỉ bỏ ảnh trong dữ liệu chạy thử để giải phóng bộ nhớ, giữ nguyên mọi dòng */
@@ -469,12 +653,20 @@
         return kq;
       }
       if (action === 'docNhieu') return docGom((body && body.ds) || []);
+      if (action === 'khoiDong' && coIDB && !(body && body.moi)) { // mở app: dùng bản lần trước ngay, cập nhật ngầm
+        const kk = 'kd|' + LS.get('token'); const cu = await IDB.lay('nho', kk).catch(() => null);
+        const moi = () => goiThat('khoiDong', body).then((d) => { IDB.dat('nho', { k: kk, t: Date.now(), d }).catch(() => {}); return d; });
+        if (cu) { moi().then((d) => { if (JSON.stringify(d) !== JSON.stringify(cu.d)) { if (window.GL && GL.S) { GL.S.dm = d; GL.S.u = d.user; } veLai(); } }, () => {}); return JSON.parse(JSON.stringify(cu.d)); }
+        return moi();
+      }
       NHO.clear(); // có ghi/sửa → bỏ bản đọc tạm trong bộ nhớ để lần sau đọc số mới
+      if (NHANH_DB.includes(action)) { const r = await ghiMay(action, body || {}); if (r) return r; }
       return goiThat(action, body);
     },
-    soHang: () => hang().length,
-    baoHang() { const n = hang().length; document.querySelectorAll('.bang-hang').forEach((b) => { b.textContent = n ? `📶 Mất sóng: ${n} mục đang chờ gửi, tự gửi khi có mạng` : ''; b.style.display = n ? '' : 'none'; }); },
+    soHang: () => (coIDB ? CHO.filter((x) => x.uid === toi() && x.tt === 'cho').length : hang().length),
+    baoHang() { if (coIDB) { capNhatBang(); return; } const n = hang().length; document.querySelectorAll('.bang-hang').forEach((b) => { b.textContent = n ? `📶 Mất sóng: ${n} mục đang chờ gửi, tự gửi khi có mạng` : ''; b.style.display = n ? '' : 'none'; }); },
     async guiHang() {
+      if (coIDB) return dongBo();
       if (API.thu() || API.guiHang.dang) return; API.guiHang.dang = true;
       try {
         let ds = hang();
