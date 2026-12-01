@@ -6,7 +6,10 @@
   const CFG = window.GL_CONFIG;
   const LS = {
     get: (k, d) => { try { const v = localStorage.getItem('gl_' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
-    set: (k, v) => { try { localStorage.setItem('gl_' + k, JSON.stringify(v)); } catch (e) { throw new Error('Bộ nhớ máy đầy. Vào Thêm → Dọn ảnh chạy thử (giữ nguyên dữ liệu).'); } },
+    set: (k, v) => { const t = JSON.stringify(v); try { localStorage.setItem('gl_' + k, t); } catch (e) {
+      // 01/12: đầy bộ nhớ thì bỏ bớt dữ liệu đọc đã nhớ (lấy lại được từ máy chủ) rồi ghi lại — tránh mất phiên đăng nhập
+      try { Object.keys(localStorage).filter((x) => x.startsWith('gl_c_')).forEach((x) => localStorage.removeItem(x)); localStorage.setItem('gl_' + k, t); }
+      catch (e2) { throw new Error('Bộ nhớ máy đầy. Vào Thêm → Dọn ảnh chạy thử (giữ nguyên dữ liệu).'); } } },
     del: (k) => { try { localStorage.removeItem('gl_' + k); } catch (e) {} },
   };
   /* mục 196: link khách. ?khach=MÃ → khách xem số liệu thật (chỉ xem) · ?thamquan=1 → khách tham quan, dữ liệu mẫu mới tinh mỗi lần mở */
@@ -97,7 +100,11 @@
   const DOC = ['khoiDong', 'docNhieu'];
   const khoaNho = (action, body) => 'c_' + action + '_' + JSON.stringify(body || {});
   const layNho = (k) => { try { const v = localStorage.getItem('gl_' + k); return v ? JSON.parse(v) : null; } catch (e) { return null; } };
-  const luuNho = (k, d, b) => { let v; try { v = JSON.stringify({ t: Date.now(), d, b: b || '' }); } catch (e) { return; } if (v.length > 1500000) return;
+  const luuNho = (k, d, b) => { let v; try { v = JSON.stringify({ t: Date.now(), d, b: b || '' }); } catch (e) { return; } if (v.length > 400000) return;
+    try { // giữ tổng dữ liệu nhớ dưới ~2 triệu ký tự: bỏ bản cũ nhất trước (iPhone chỉ cho ~5 MB)
+      const ds = Object.keys(localStorage).filter((x) => x.startsWith('gl_c_') && x !== 'gl_' + k).map((x) => { const s2 = localStorage.getItem(x) || ''; return { x, n: s2.length, t: +(s2.match(/^\{"t":(\d+)/) || [0, 0])[1] }; }).sort((a2, b2) => a2.t - b2.t);
+      let tong = ds.reduce((a2, y) => a2 + y.n, 0) + v.length; while (tong > 2000000 && ds.length) { const y = ds.shift(); localStorage.removeItem(y.x); tong -= y.n; }
+    } catch (e) { /* bỏ qua */ }
     try { localStorage.setItem('gl_' + k, v); } catch (e) { xoaNho(); try { localStorage.setItem('gl_' + k, v); } catch (e2) { /* bỏ qua */ } } };
   const xoaNho = () => { try { Object.keys(localStorage).filter((x) => x.startsWith('gl_c_')).forEach((x) => localStorage.removeItem(x)); } catch (e) { /* bỏ qua */ } };
   const dangHoi = {}; let veLaiT = null;
