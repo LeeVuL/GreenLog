@@ -307,28 +307,35 @@
     let kieu = 'luon';
     const ve = (o) => {
       o.querySelector('#db').textContent = db;
-      o.querySelector('#ng').innerHTML = chon.map((ma) => `<span class="chip">${esc(tenCN(ma))} <button type="button" data-bo="${esc(ma)}" style="border:0;background:none;padding:0 0 0 4px">✕</button></span>`).join('') || '<span class="mo">Chưa có người</span>';
+      o.querySelector('#ng').innerHTML = chon.map((ma) => `<span class="chip"><a href="javascript:void 0" data-nguoi="${esc(ma)}" style="color:inherit">${esc(tenCN(ma))}${vtCua(ma, c) ? ' · ' + esc(vtCua(ma, c)) : ''}</a> <button type="button" data-bo="${esc(ma)}" style="border:0;background:none;padding:0 0 0 4px">✕</button></span>`).join('') || '<span class="mo">Chưa có người</span>';
       o.querySelector('#vuot').textContent = db && chon.length > db ? `Đang ${chon.length} người, vượt định biên ${db}` : '';
       o.querySelectorAll('[data-bo]').forEach((b) => { b.onclick = () => { chon.splice(chon.indexOf(b.dataset.bo), 1); ve(o); }; });
+      o.querySelectorAll('[data-nguoi]').forEach((b) => { b.onclick = () => { if (dongHop) dongHop(); khuNguoi(b.dataset.nguoi, xong); }; });
     };
+    let dongHop = null; const chuyenHan = new Set();
     G.hop(c, `<div class="hang" style="gap:10px;align-items:center"><span class="gian"><b>Định biên</b></span><button class="nut nho" id="tru">−</button><b id="db" style="min-width:24px;text-align:center"></b><button class="nut nho" id="cong">+</button><span>người</span></div>
       <div style="margin:12px 0 4px"><b>Người phụ trách</b></div><div class="chon boc" id="ng"></div><div class="mo" id="vuot" style="color:var(--do)"></div>
       <button class="nut nho" id="them" style="margin-top:8px">＋ Thêm người</button>
       <div style="margin:14px 0 4px"><b>Áp dụng</b></div><div class="chon" id="kieu"><button type="button" data-k="luon" class="dang">Từ hôm nay</button><button type="button" data-k="tam">Chỉ hôm nay</button></div>
       <p class="mo" id="kieuMo">Đổi lâu dài: từ mai Bắt đầu ngày tự điền theo phân công mới.</p>
+      <p class="mo" style="margin:6px 0 0">Chạm tên một người để giao nhiều khu hoặc chỉ một vài vị trí (vd KTX + Đường N4 + STP).</p>
       <button class="nut chinh rong" id="luu">Lưu</button>`, (o, dong) => {
-      ve(o);
+      dongHop = dong; ve(o);
       o.querySelector('#tru').onclick = () => { db = Math.max(0, db - 1); ve(o); };
       o.querySelector('#cong').onclick = () => { db += 1; ve(o); };
       o.querySelectorAll('[data-k]').forEach((b) => { b.onclick = () => { kieu = b.dataset.k; o.querySelectorAll('[data-k]').forEach((x) => x.classList.toggle('dang', x === b)); o.querySelector('#kieuMo').textContent = kieu === 'tam' ? 'Điều người tạm thời trong hôm nay, mai tự trở về như cũ.' : 'Đổi lâu dài: từ mai Bắt đầu ngày tự điền theo phân công mới.'; }; });
       o.querySelector('#them').onclick = async () => {
         const ds = (S.dm.congnhan || []).filter((x) => x.tt !== 'Đã nghỉ' && x.doi === 'Đội khu vực' && !chon.includes(x.ma))
           .map((x) => { const o2 = hieuLuc.filter((r) => r['Mã CN'] === x.ma && r['Cụm'] !== c).map((r) => r['Cụm']); return { ma: x.ma, ten: x.ten, phu: o2.length ? 'đang ở ' + o2.join(', ') : (x.cd || '') }; });
-        const x = await G.chonDS('Thêm người vào ' + c, ds); if (!x) return; chon.push(x.ma); ve(o); };
+        const x = await G.chonDS('Thêm người vào ' + c, ds); if (!x) return;
+        const o2 = hieuLuc.filter((r) => r['Mã CN'] === x.ma && r['Cụm'] !== c).map((r) => r['Cụm']);
+        if (o2.length) { const k = await G.chonDS(x.ten + ' đang phụ trách ' + o2.join(', '), [{ ten: 'Phụ trách thêm ' + c, phu: 'giữ cả ' + o2.join(', '), k: 'kiem' }, { ten: 'Chuyển hẳn sang ' + c, phu: 'bỏ ' + o2.join(', '), k: 'chuyen' }]);
+          if (!k) return; if (k.k === 'chuyen') chuyenHan.add(x.ma); else chuyenHan.delete(x.ma); }
+        chon.push(x.ma); ve(o); };
       o.querySelector('#luu').onclick = (e) => chay(async () => {
         const vao = chon.filter((m) => !ban.includes(m)); const ra = ban.filter((m) => !chon.includes(m));
         const cuCum = (ma) => hieuLuc.filter((r) => r['Mã CN'] === ma && r['Cụm'] !== c).map((r) => r['Cụm']);
-        const chuyen = vao.filter((ma) => cuCum(ma).length);
+        const chuyen = vao.filter((ma) => chuyenHan.has(ma) && cuCum(ma).length);
         if (chuyen.length && !(await G.xacNhan(chuyen.map((ma) => `${tenCN(ma)}: chuyển từ ${cuCum(ma).join(', ')} sang ${c}`).join('\n') + '?', 'Chuyển'))) return;
         if (db !== (G.DINH_BIEN_KHU[c] || 0)) { G.DINH_BIEN_KHU[c] = db; await API.goi('ghiNhieu', { bang: 'CaiDat', thay: ['Khóa'], dong: [{ 'Khóa': KHOA_DB, 'Giá trị': JSON.stringify(G.DINH_BIEN_KHU) }] }); }
         if (vao.length || ra.length) {
@@ -343,7 +350,7 @@
             for (const k of Object.keys(doiCum)) {
               if (!ls.some((r) => r['Cụm'] === k)) anh.push({ 'Ngày': '2000-01-01', 'Cụm': k, 'Mã CN': goc.filter((r) => r['Cụm'] === k).map((r) => r['Mã CN']).join(','), 'Người ghi': '' });
               anh.push({ 'Ngày': ngay, 'Cụm': k, 'Mã CN': doiCum[k].join(','), 'Người ghi': '' });
-              await API.goi('thayNhom', { bang: 'KhuPhuTrach', khoa: { 'Cụm': k }, dong: doiCum[k].map((ma) => ({ 'Cụm': k, 'Mã CN': ma, 'Người ghi': '' })) });
+              await API.goi('thayNhom', { bang: 'KhuPhuTrach', khoa: { 'Cụm': k }, dong: doiCum[k].map((ma) => ({ 'Cụm': k, 'Mã CN': ma, 'Vị trí': vtMa(ma, k), 'Người ghi': '' })) });
             }
             await API.goi('ghiNhieu', { bang: 'LichSuKhu', dong: anh });
           }
@@ -354,6 +361,43 @@
     });
   }
   G.suaCum = suaCum;
+  /* một người phụ trách nhiều cụm, hoặc chỉ vài vị trí trong cụm (cột "Vị trí" của KhuPhuTrach: mã vị trí, cách nhau dấu phẩy; trống = cả cụm) */
+  const dongCua = (ma, c) => (S.dm.khuGoc || S.dm.khu || []).find((r) => r['Mã CN'] === ma && r['Cụm'] === c);
+  const vtMa = (ma, c) => String((dongCua(ma, c) || {})['Vị trí'] || '');
+  const tenVT = (m) => ((S.dm.vitri || []).find((v) => v.ma === m) || {}).ten || m;
+  function vtCua(ma, c) { const v = vtMa(ma, c).split(',').filter(Boolean); return v.length ? v.map(tenVT).join(', ') : ''; }
+  G.vtCua = vtCua;
+  function khuNguoi(ma, xong) {
+    const goc = S.dm.khuGoc || S.dm.khu || [];
+    const cums = [...new Set(Object.keys(G.DINH_BIEN_KHU).concat((S.dm.vitri || []).map((v) => v.cum)).filter(Boolean))];
+    const chon = {}; goc.filter((r) => r['Mã CN'] === ma && r['Cụm']).forEach((r) => { chon[r['Cụm']] = new Set(String(r['Vị trí'] || '').split(',').filter(Boolean)); });
+    const cu = JSON.stringify(Object.keys(chon).sort().map((k) => [k, [...chon[k]].sort()]));
+    const mo = new Set(Object.keys(chon).filter((k) => chon[k].size));
+    const vtCum = (c) => (S.dm.vitri || []).filter((v) => v.cum === c);
+    G.hop('Khu phụ trách · ' + tenCN(ma), '<p class="mo" style="margin-top:0">Tick cụm để giao cả cụm. Bấm "Chọn vị trí" nếu người này chỉ lo vài chỗ trong cụm (vd Đường N4, STP trong Public).</p><div class="ds" id="dsCum"></div><button class="nut chinh rong" id="luuNg" style="margin-top:10px">Lưu</button>', (o, dong) => {
+      const ve = () => { o.querySelector('#dsCum').innerHTML = cums.map((c) => { const co = !!chon[c]; const n = co ? chon[c].size : 0; const khac = goc.filter((r) => r['Cụm'] === c && r['Mã CN'] !== ma).map((r) => tenCN(r['Mã CN']).split(' ').pop());
+        return `<div class="muc" style="display:block"><label class="hang" style="cursor:pointer"><input type="checkbox" data-cum="${esc(c)}" ${co ? 'checked' : ''}><span class="gian"><b>${esc(c)}</b> <span class="mo">${co ? (n ? n + ' vị trí' : 'cả cụm') : ''}${khac.length ? ' · cùng: ' + esc(khac.join(', ')) : ''}</span></span>${co ? `<button type="button" class="nut nho" data-mo="${esc(c)}">${mo.has(c) ? 'Thu gọn' : 'Chọn vị trí'}</button>` : ''}</label>
+          ${co && mo.has(c) ? `<div style="padding:4px 0 6px 28px">${vtCum(c).map((v) => `<label class="hang" style="cursor:pointer;padding:2px 0"><input type="checkbox" data-vt="${esc(v.ma)}" data-c="${esc(c)}" ${chon[c].has(v.ma) ? 'checked' : ''}><span class="gian">${esc(v.ten)}</span></label>`).join('')}<div class="mo">Không tick vị trí nào = cả cụm</div></div>` : ''}</div>`; }).join('');
+        o.querySelectorAll('[data-cum]').forEach((i) => { i.onchange = () => { const c = i.dataset.cum; if (i.checked) chon[c] = chon[c] || new Set(); else { delete chon[c]; mo.delete(c); } ve(); }; });
+        o.querySelectorAll('[data-mo]').forEach((b) => { b.onclick = (e) => { e.preventDefault(); const c = b.dataset.mo; if (mo.has(c)) mo.delete(c); else mo.add(c); ve(); }; });
+        o.querySelectorAll('[data-vt]').forEach((i) => { i.onchange = () => { const s2 = chon[i.dataset.c]; if (i.checked) s2.add(i.dataset.vt); else s2.delete(i.dataset.vt); ve(); }; }); };
+      ve();
+      o.querySelector('#luuNg').onclick = (e) => chay(async () => {
+        const moi = JSON.stringify(Object.keys(chon).sort().map((k) => [k, [...chon[k]].sort()])); if (moi === cu) { dong(); return; }
+        const dong2 = Object.keys(chon).map((c) => ({ 'Cụm': c, 'Mã CN': ma, 'Vị trí': [...chon[c]].join(','), 'Người ghi': '' }));
+        const cumDoi = [...new Set(goc.filter((r) => r['Mã CN'] === ma).map((r) => r['Cụm']).concat(Object.keys(chon)))].filter(Boolean);
+        const ls = await G.doc('LichSuKhu').catch(() => []); const anh = [];
+        cumDoi.forEach((k) => { const ds = goc.filter((r) => r['Cụm'] === k && r['Mã CN'] !== ma).map((r) => r['Mã CN']).concat(chon[k] ? [ma] : []);
+          if (!ls.some((r) => r['Cụm'] === k)) anh.push({ 'Ngày': '2000-01-01', 'Cụm': k, 'Mã CN': goc.filter((r) => r['Cụm'] === k).map((r) => r['Mã CN']).join(','), 'Người ghi': '' });
+          anh.push({ 'Ngày': hn(), 'Cụm': k, 'Mã CN': ds.join(','), 'Người ghi': '' }); });
+        await API.goi('thayNhom', { bang: 'KhuPhuTrach', khoa: { 'Mã CN': ma }, dong: dong2 });
+        if (anh.length) await API.goi('ghiNhieu', { bang: 'LichSuKhu', dong: anh });
+        S.dm.khu = await G.doc('KhuPhuTrach'); await G.boSungDM().catch(() => {});
+        dong(); bao('Đã lưu khu phụ trách của ' + tenCN(ma)); if (xong) xong(); else G.taiLai();
+      }, e.target);
+    });
+  }
+  G.khuNguoi = khuNguoi;
   const hn0 = G.man.homnay && G.man.homnay.fn;
   if (hn0) G.man.homnay.fn = async (arg) => {
     const ngay = /^\d{4}-\d{2}-\d{2}$/.test(arg || '') && arg < hn() ? arg : '';
