@@ -72,7 +72,10 @@
   /* tìm mốc đến hạn → tạo 1 dòng "Chờ phát hành" cho mỗi máy (gộp các mốc trùng lúc); chỉ Trưởng bộ phận thấy dòng chờ */
   let ktDang = null;
   G.ktBaoTri = () => (ktDang = ktDang || (async () => {
-    const [gioM, ph] = await Promise.all([G.gioMayTong(), G.doc('BaoTriPH', undefined, 3000)]);
+    /* 02/12: đọc thẳng máy chủ (không qua bộ nhớ đệm) — tránh máy còn nhớ dữ liệu cũ tạo nhầm mốc đến hạn */
+    const docMoi = async () => { try { const r = await (await fetch(G.CFG ? G.CFG.API_URL : window.GL_CONFIG.API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'docNhieu', token: API.LS.get('token'), ds: [{ bang: 'BaoTriPH' }] }) })).json(); if (r && r.ok) return r.data.BaoTriPH || []; } catch (e) { /* mất mạng */ } return null; };
+    const ph0 = API.thu && API.thu() ? await G.doc('BaoTriPH') : await docMoi(); if (!ph0) return;
+    const [gioM, ph] = [await G.gioMayTong(), ph0];
     for (const m of MAY) {
       const r = ph.filter((x) => x['Máy'] === m.ten); const tong = gioM[m.ma] || 0;
       if (!r.some((x) => x['Trạng thái'] === 'Khởi điểm')) { await imLang(() => API.goi('ghi', { bang: 'BaoTriPH', dong: { 'Mã BT': G.ma('BT'), 'Ngày tạo': hn(), 'Máy': m.ten, 'Mã mốc': '', 'Mốc': 'Mốc khởi điểm', 'Giờ máy': tong, 'Trạng thái': 'Khởi điểm', 'Người ghi': '' } })); continue; }

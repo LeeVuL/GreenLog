@@ -605,3 +605,34 @@
       o.querySelector('#guiAnh').onclick = async () => { await chiaSe(); dong(); }; });
   };
 })();
+
+/* ============ 02/12 · Chuông: thông báo đã xem thì ẩn (còn trong mục "Đã xem"), số đỏ chỉ đếm cái chưa xem; người nghỉ không báo "chưa kết thúc ca" ============ */
+(function () {
+  const G = window.GL; const API = window.GL_API; if (!G || !G.dsChuong) return; const { esc } = G;
+  const KEY = 'chuongXem';
+  const xem = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } };
+  const luu = (m) => { try { const ks = Object.keys(m); if (ks.length > 400) ks.slice(0, ks.length - 400).forEach((k) => delete m[k]); localStorage.setItem(KEY, JSON.stringify(m)); } catch (e) { /* đầy bộ nhớ */ } };
+  const ds0 = G.dsChuong;
+  G.dsChuong = async () => { let out = await ds0();
+    try { const nghi = G.nghiNB ? await G.nghiNB(API.ngay()).catch(() => []) : []; if (nghi.length) out = out.filter((x) => !(/chưa kết thúc ca/.test(x.ten) && nghi.some((t) => x.ten.indexOf(t) >= 0))); } catch (e) { /* bỏ qua */ }
+    /* dấu của từng thông báo: đổi nội dung (vd nhân viên nhắn thêm) thì hiện lại */
+    let td = []; if (out.some((x) => /^batthuong\//.test(x.link || ''))) td = await G.doc('TraoDoi').catch(() => []);
+    out.forEach((x) => { let dau = x.ten + '|' + (x.phu || '') + '|' + (x.link || '');
+      if (/^batthuong\//.test(x.link || '')) { const ma = decodeURIComponent(x.link.slice(10)); const c = td.filter((t) => t['Mã'] === ma).pop(); dau += '|' + (c ? (c['Thời điểm'] || c['Giờ ghi'] || '') : ''); }
+      if (/chưa kết thúc ca|đã kết thúc ca|Sắp hết ca/.test(x.ten)) dau += '|' + API.ngay();
+      x.dau = dau; });
+    return out; };
+  G.demChuong = () => { G.dsChuong().then((ds) => { const m = xem(); const n = ds.filter((x) => !m[x.dau]).length; const s = document.getElementById('soChuong'); if (s) { s.textContent = n; s.classList.toggle('an', !n); } }).catch(() => {}); };
+  G.moChuong = async () => {
+    const ds = await G.dsChuong(); const m = xem(); const moi = ds.filter((x) => !m[x.dau]); const cu = ds.filter((x) => m[x.dau]);
+    const dong1 = (x, i, mo) => `<a class="muc" href="#/${x.link}" data-dau="${esc(x.dau)}" style="color:inherit;text-decoration:none${mo ? ';opacity:.55' : ''}"><div class="gian"><b>${esc(x.ten)}</b><div class="mo">${esc(x.phu || '')}</div></div>›</a>`;
+    G.hop('Thông báo', (moi.length ? `<div class="ds">${moi.map((x, i) => dong1(x, i)).join('')}</div>` : G.trong('Không có thông báo mới.'))
+      + (moi.length ? '<button class="nut nho rong" id="xemHet" style="margin-top:8px">✓ Đánh dấu đã xem hết</button>' : '')
+      + (cu.length ? `<details style="margin-top:10px"><summary class="mo">Đã xem (${cu.length}) — vẫn cần xử lý</summary><div class="ds">${cu.map((x, i) => dong1(x, i, 1)).join('')}</div></details>` : ''),
+    (o, dong) => {
+      o.querySelectorAll('a[data-dau]').forEach((a) => { a.addEventListener('click', () => { const mm = xem(); mm[a.dataset.dau] = Date.now(); luu(mm); dong(); G.demChuong(); }); });
+      const xh = o.querySelector('#xemHet'); if (xh) xh.onclick = () => { const mm = xem(); moi.forEach((x) => { mm[x.dau] = Date.now(); }); luu(mm); dong(); G.demChuong(); };
+    });
+  };
+  setTimeout(() => G.demChuong(), 1500);
+})();
