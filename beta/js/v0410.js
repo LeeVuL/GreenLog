@@ -409,7 +409,7 @@
         dong(); bao(`Đã gửi tăng ca ${chon.size} người`); G.taiLai(); }, e.target);
     });
   }
-  G.moTangCa = moTangCa;
+  G.moTangCa = moTangCa; G.suaTangCa = (d, rs) => suaTangCa(d, rs);
   async function theTangCa(m) {
     const ngay = (m.querySelector('#ngay') || {}).value || hn();
     const ds = await G.doc('TangCa', { 'Ngày': ngay }).catch(() => []); m.querySelectorAll('.the-tc').forEach((x) => x.remove());

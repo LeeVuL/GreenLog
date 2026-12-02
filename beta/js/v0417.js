@@ -337,27 +337,43 @@
 (function () {
   const API = window.GL_API; const G = window.GL; const S = G.S; const { esc, chay } = G;
   const TT = 'Trạng thái (Có mặt/Vắng/Về sớm)'; const CHON = ['Có mặt', 'Về sớm', 'Vắng'];
-  const LY = ['Về sớm sau khi điểm danh', 'Điểm danh nhầm', 'Quên điểm danh', 'Làm bù'];
+  const LY = ['Về sớm sau khi điểm danh', 'Điểm danh nhầm', 'Quên điểm danh', 'Làm bù', 'Sửa giờ tăng ca'];
   async function suaO(ma, ngay) {
     const cn = (S.dm.congnhan || []).find((x) => x.ma === ma) || { ma, ten: ma };
     const dd = (await API.goi('docNhieu', { ds: [{ bang: 'DiemDanh', loc: { 'Ngày': ngay, 'Mã CN': ma } }] })).DiemDanh || [];
     const cu = {}; ['Sáng', 'Chiều'].forEach((b) => { const r = dd.find((x) => x['Buổi'] === b); cu[b] = r ? (r[TT] || '') : ''; });
+    const tcDs = ((await API.goi('docNhieu', { ds: [{ bang: 'TangCa', loc: { 'Ngày': ngay, 'Mã CN': ma } }] })).TangCa || []);
+    const tcCu = tcDs.reduce((t, r) => t + (+r['Số giờ'] || 0), 0); const tcCho = tcDs.some((r) => r['Trạng thái duyệt'] !== 'Đã duyệt');
     const moi = Object.assign({}, cu); let ly = '';
     G.hop(`✏️ Sửa công · ${cn.ten} · ${G.ngayVN(ngay)}`, ['Sáng', 'Chiều'].map((b) => `<div style="margin:6px 0 4px"><b>${b}</b> <span class="mo">· hiện: ${cu[b] ? esc(cu[b]) + (cu[b] === 'Có mặt' ? ' (½ công)' : ' (0 công)') : 'chưa điểm danh'}</span></div>
         <div class="chon" data-buoi="${b}">${CHON.map((t) => `<button type="button" data-t="${t}" class="${cu[b] === t ? 'dang' : ''}">${t}${t === 'Có mặt' ? ' · ½' : ' · 0'}</button>`).join('')}</div>`).join('')
+      + `<div style="margin:10px 0 4px"><b>Tăng ca</b> <span class="mo">· hiện: ${tcCu ? G.so(tcCu) + ' giờ' + (tcDs.length > 1 ? ' (' + tcDs.length + ' dòng)' : '') + (tcCho ? ' · chờ duyệt' : ' · đã duyệt') : 'không có'} · 8 giờ = 1 công</span></div>
+        <div class="hang" style="gap:6px"><input type="number" id="tcGio" value="${tcCu || ''}" placeholder="0" min="0" step="0.5" style="max-width:90px"><span class="mo">giờ (để 0 = bỏ tăng ca ngày này)</span></div>`
       + `<div style="margin:10px 0 4px"><b>Lý do</b> <span class="mo">(bắt buộc, ghi vào nhật ký)</span></div><div class="chon" id="lyc">${LY.map((l) => `<button type="button" data-l="${l}">${l}</button>`).join('')}</div>
         <input type="text" id="lyk" placeholder="hoặc ghi lý do khác" style="margin-top:6px">
         <button class="nut chinh rong" id="luuCong" style="margin-top:12px">Lưu công</button>`, (o, dong) => {
       o.querySelectorAll('[data-buoi]').forEach((g) => g.querySelectorAll('[data-t]').forEach((x) => { x.onclick = () => { moi[g.dataset.buoi] = x.dataset.t; g.querySelectorAll('[data-t]').forEach((y) => y.classList.toggle('dang', y === x)); }; }));
       o.querySelectorAll('[data-l]').forEach((x) => { x.onclick = () => { ly = ly === x.dataset.l ? '' : x.dataset.l; o.querySelectorAll('[data-l]').forEach((y) => y.classList.toggle('dang', y.dataset.l === ly)); }; });
       o.querySelector('#luuCong').onclick = (e) => chay(async () => {
-        const doi = ['Sáng', 'Chiều'].filter((b) => moi[b] !== cu[b]); if (!doi.length) { dong(); return; }
+        const doi = ['Sáng', 'Chiều'].filter((b) => moi[b] !== cu[b]);
+        const tcMoi = +o.querySelector('#tcGio').value || 0; if (tcMoi < 0) throw new Error('Số giờ tăng ca chưa đúng');
+        const doiTC = tcMoi !== tcCu || (tcMoi > 0 && (tcDs.length > 1 || tcCho));
+        if (!doi.length && !doiTC) { dong(); return; }
         const lyDo = [ly, o.querySelector('#lyk').value.trim()].filter(Boolean).join(' · '); if (!lyDo) throw new Error('Chọn hoặc ghi lý do sửa công');
+        if (doi.length) {
         for (const b of doi) {
           const t = moi[b]; const cong = t === 'Có mặt' ? 0.5 : 0;
           await API.goi('ghi', { bang: 'PhieuSuaCong', dong: { 'Mã phiếu': '', 'Ngày': ngay, 'Buổi': b, 'Mã CN': ma, 'Giá trị cũ': cu[b] || '(chưa có)', 'Giá trị mới': t, 'Lý do': lyDo, 'Người đề nghị': S.u.ten, 'Giờ': API.bayGio(), 'Người duyệt': S.u.ten, 'Kết quả': 'Đã sửa' } });
           if (cu[b]) await API.goi('sua', { bang: 'DiemDanh', khoa: { 'Ngày': ngay, 'Buổi': b, 'Mã CN': ma }, doi: { [TT]: t, 'Công': cong }, lyDo });
           else await API.goi('ghi', { bang: 'DiemDanh', dong: { 'Ngày': ngay, 'Buổi': b, 'Mã CN': ma, 'Họ tên': cn.ten, 'Đội': cn.doi || '', [TT]: t, 'Công': cong, 'Lý do': lyDo, 'Người ghi': '', 'Giờ ghi': '', 'Trạng thái duyệt': 'Đã duyệt' } });
+        }
+        }
+        if (doiTC) {
+          await API.goi('ghi', { bang: 'PhieuSuaCong', dong: { 'Mã phiếu': '', 'Ngày': ngay, 'Buổi': 'Tăng ca', 'Mã CN': ma, 'Giá trị cũ': tcCu ? G.so(tcCu) + ' giờ' : '(không có)', 'Giá trị mới': tcMoi ? G.so(tcMoi) + ' giờ' : '(bỏ)', 'Lý do': lyDo, 'Người đề nghị': S.u.ten, 'Giờ': API.bayGio(), 'Người duyệt': S.u.ten, 'Kết quả': 'Đã sửa' } });
+          if (tcMoi > 0) { const g = tcDs[0] || {};
+            await API.goi('ghiNhieu', { bang: 'TangCa', thay: ['Ngày', 'Mã CN'], dong: [{ 'Ngày': ngay, 'Mã CN': ma, 'Đội': g['Đội'] || cn.doi || '', 'Số giờ': String(tcMoi), 'Lý do': g['Lý do'] || '', 'Ảnh': g['Ảnh'] || '', 'Người ghi': g['Người ghi'] || '',
+              'Trạng thái duyệt': 'Đã duyệt', 'Người duyệt': S.u.ten, 'Giờ duyệt': API.bayGio(), 'Khóa': 'Có' }] });
+          } else if (tcDs.length) await API.goi('xoa', { bang: 'TangCa', khoa: { 'Ngày': ngay, 'Mã CN': ma } });
         }
         dong(); G.bao('Đã sửa công ' + cn.ten + ' ngày ' + G.ngayVN(ngay)); G.taiLai();
       }, e.target);
@@ -379,4 +395,39 @@
       td.forEach((c, j) => { if (j < 3 || j === td.length - 1) return; const n = G.congNgay(k.tu, j - 3); if (n > API.ngay()) return;
         c.style.cursor = 'pointer'; c.title = 'Bấm để sửa công'; c.onclick = () => chay(() => suaO(ma, n)); }); });
   };
+
+  /* Danh sách tăng ca theo kỳ công: theo người, theo ngày; sửa được từng ngày */
+  const so = (x) => G.so(x);
+  G.man.tangca = { ten: 'Tăng ca', bt: '⏰', nhom: 'Báo cáo', ph: 'homnay', cap: 3, fn: async (kyTen) => {
+    const k = kyTen ? (() => { const [mm, yy] = kyTen.slice(1).split('.').map(Number); return API.ky(`${yy}-${String(mm).padStart(2, '0')}-01`); })() : S.dm.ky;
+    const m = G.khung('Danh sách tăng ca', `Kỳ ${k.ten} · ${G.ngayVN(k.tu)}–${G.ngayVN(k.den)} · 8 giờ = 1 công`, '#/baocao');
+    const kys = []; let n = S.dm.ky.tu; for (let i = 0; i < 6; i++) { kys.push(API.ky(n).ten); n = G.congNgay(API.ky(n).tu, -1); }
+    const ds = ((await API.goi('docNhieu', { ds: [{ bang: 'TangCa', loc: { 'Ngày': { tu: k.tu, den: k.den } } }] })).TangCa || []).sort((a, b) => (a['Ngày'] < b['Ngày'] ? -1 : 1));
+    const ten = (ma) => ((S.dm.congnhan || []).find((x) => x.ma === ma) || {}).ten || ma;
+    const duyet = ds.filter((r) => r['Trạng thái duyệt'] === 'Đã duyệt'); const cho = ds.filter((r) => r['Trạng thái duyệt'] !== 'Đã duyệt');
+    const gio = (rs) => rs.reduce((t, r) => t + (+r['Số giờ'] || 0), 0);
+    const dem = {}; ds.forEach((r) => { const x = r['Ngày'] + '|' + r['Mã CN']; dem[x] = (dem[x] || 0) + 1; }); const trung = Object.values(dem).reduce((t, v) => t + v - 1, 0);
+    const nguoi = {}; duyet.forEach((r) => { const x = nguoi[r['Mã CN']] = nguoi[r['Mã CN']] || { ma: r['Mã CN'], doi: r['Đội'], ngay: {}, gio: 0 }; x.ngay[r['Ngày']] = (x.ngay[r['Ngày']] || 0) + (+r['Số giờ'] || 0); x.gio += +r['Số giờ'] || 0; });
+    const nds = Object.values(nguoi).sort((a, b) => b.gio - a.gio);
+    const h = ['Mã', 'Họ tên', 'Đội', 'Số ngày', 'Tổng giờ', 'Quy ra công']; const rows = nds.map((x) => [x.ma, ten(x.ma), x.doi || '', Object.keys(x.ngay).length, so(x.gio), so(Math.round(x.gio / 8 * 1000) / 1000)]);
+    const theoNgay = {}; ds.forEach((r) => { const x = r['Ngày'] + '|' + r['Đội']; (theoNgay[x] = theoNgay[x] || []).push(r); });
+    m.innerHTML = `<div class="chon">${kys.map((x) => `<button data-k="${x}" class="${x === k.ten ? 'dang' : ''}">${x}</button>`).join('')}</div>
+      <div class="the"><div class="luoi2"><div><div class="so-lon">${so(gio(duyet))}</div><div class="mo">giờ đã duyệt · ${so(Math.round(gio(duyet) / 8 * 100) / 100)} công</div></div><div><div class="so-lon">${so(gio(cho))}</div><div class="mo">giờ chờ duyệt</div></div></div>
+        ${trung ? `<p style="color:var(--do);margin:8px 0 0"><b>${trung} dòng bị ghi trùng</b> — bấm ✏️ Sửa ở ngày có dấu ⚠️ để gộp.</p>` : ''}</div>
+      <h3 style="font-size:14px">Theo người (đã duyệt)</h3>
+      ${rows.length ? `<button class="nut nho" id="tai" style="margin-bottom:8px">⬇ Tải Excel</button><div class="the cuon-ngang"><table class="bang"><tr>${h.map((x) => `<th>${esc(x)}</th>`).join('')}</tr>${rows.map((r) => `<tr>${r.map((x) => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table></div>` : '<p class="mo">Chưa có giờ tăng ca nào được duyệt trong kỳ.</p>'}
+      <h3 style="font-size:14px">Theo ngày</h3>
+      ${Object.keys(theoNgay).length ? Object.keys(theoNgay).reverse().map((x) => { const rs = theoNgay[x]; const [ng, d] = x.split('|'); const c = rs.some((r) => r['Trạng thái duyệt'] !== 'Đã duyệt'); const tr = rs.length - new Set(rs.map((r) => r['Mã CN'])).size;
+        return `<div class="the"><div class="hang"><b class="gian">${G.ngayVN(ng)} · ${esc(d)}${tr ? ' ⚠️' : ''}</b><span class="chip ${c ? 'cam' : 'xanh'}">${c ? 'Chờ duyệt' : 'Đã duyệt'}</span></div>
+          <div class="mo">${rs.length} dòng · ${so(gio(rs))} giờ${tr ? ` · <b style="color:var(--do)">${tr} dòng trùng</b>` : ''}</div><div class="mo">${rs.map((r) => esc(ten(r['Mã CN'])) + ' ' + so(r['Số giờ']) + 'h').join(' · ')}</div>
+          <div class="hang" style="gap:6px;margin-top:8px">${c ? `<a class="nut nho" href="#/diemdanh">Duyệt ở Điểm danh</a>` : ''}<button class="nut nho" data-sua="${esc(x)}">✏️ Sửa</button></div></div>`; }).join('') : '<p class="mo">Kỳ này chưa có tăng ca.</p>'}`;
+    m.querySelectorAll('[data-k]').forEach((b) => { b.onclick = () => { location.hash = '#/tangca/' + b.dataset.k; }; });
+    const t = m.querySelector('#tai'); if (t) t.onclick = () => G.taiCSV('TangCa_' + k.ten, [h].concat(rows));
+    m.querySelectorAll('[data-sua]').forEach((b) => { b.onclick = () => { const rs = theoNgay[b.dataset.sua]; if (G.suaTangCa) G.suaTangCa(rs[0]['Đội'], rs); }; });
+  } };
+  const bc1 = G.man.baocao && G.man.baocao.fn;
+  if (bc1) G.man.baocao.fn = async (loai, ...a) => { await bc1(loai, ...a);
+    if (loai || !G.laAnhVu()) return; const m = document.getElementById('noiDung'); if (!m || m.querySelector('.vao-tangca')) return;
+    const c = m.querySelector('a[href="#/baocao/cong"]'); const html = '<a class="the-viec vao-tangca" href="#/tangca"><span class="gian"><b>⏰ Danh sách tăng ca</b><span class="mo"> · theo người, theo ngày, sửa giờ</span></span>›</a>';
+    if (c) c.insertAdjacentHTML('afterend', html); else m.insertAdjacentHTML('beforeend', html); };
 })();
