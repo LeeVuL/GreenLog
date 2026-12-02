@@ -332,3 +332,51 @@
       if (!ds.length) throw new Error('Chưa điền số nào'); const kq = await API.goi('thuNghiem.dauKy', { ds }); bao('Đã lưu tồn đầu kỳ ' + kq.n + ' món'); location.hash = '#/kho/vattu'; }, e.target);
   }
 })();
+
+/* ============ TBP điều chỉnh bảng công: bấm ô công của một người trong một ngày → sửa Sáng/Chiều (có lý do, ghi nhật ký) ============ */
+(function () {
+  const API = window.GL_API; const G = window.GL; const S = G.S; const { esc, chay } = G;
+  const TT = 'Trạng thái (Có mặt/Vắng/Về sớm)'; const CHON = ['Có mặt', 'Về sớm', 'Vắng'];
+  const LY = ['Về sớm sau khi điểm danh', 'Điểm danh nhầm', 'Quên điểm danh', 'Làm bù'];
+  async function suaO(ma, ngay) {
+    const cn = (S.dm.congnhan || []).find((x) => x.ma === ma) || { ma, ten: ma };
+    const dd = (await API.goi('docNhieu', { ds: [{ bang: 'DiemDanh', loc: { 'Ngày': ngay, 'Mã CN': ma } }] })).DiemDanh || [];
+    const cu = {}; ['Sáng', 'Chiều'].forEach((b) => { const r = dd.find((x) => x['Buổi'] === b); cu[b] = r ? (r[TT] || '') : ''; });
+    const moi = Object.assign({}, cu); let ly = '';
+    G.hop(`✏️ Sửa công · ${cn.ten} · ${G.ngayVN(ngay)}`, ['Sáng', 'Chiều'].map((b) => `<div style="margin:6px 0 4px"><b>${b}</b> <span class="mo">· hiện: ${cu[b] ? esc(cu[b]) + (cu[b] === 'Có mặt' ? ' (½ công)' : ' (0 công)') : 'chưa điểm danh'}</span></div>
+        <div class="chon" data-buoi="${b}">${CHON.map((t) => `<button type="button" data-t="${t}" class="${cu[b] === t ? 'dang' : ''}">${t}${t === 'Có mặt' ? ' · ½' : ' · 0'}</button>`).join('')}</div>`).join('')
+      + `<div style="margin:10px 0 4px"><b>Lý do</b> <span class="mo">(bắt buộc, ghi vào nhật ký)</span></div><div class="chon" id="lyc">${LY.map((l) => `<button type="button" data-l="${l}">${l}</button>`).join('')}</div>
+        <input type="text" id="lyk" placeholder="hoặc ghi lý do khác" style="margin-top:6px">
+        <button class="nut chinh rong" id="luuCong" style="margin-top:12px">Lưu công</button>`, (o, dong) => {
+      o.querySelectorAll('[data-buoi]').forEach((g) => g.querySelectorAll('[data-t]').forEach((x) => { x.onclick = () => { moi[g.dataset.buoi] = x.dataset.t; g.querySelectorAll('[data-t]').forEach((y) => y.classList.toggle('dang', y === x)); }; }));
+      o.querySelectorAll('[data-l]').forEach((x) => { x.onclick = () => { ly = ly === x.dataset.l ? '' : x.dataset.l; o.querySelectorAll('[data-l]').forEach((y) => y.classList.toggle('dang', y.dataset.l === ly)); }; });
+      o.querySelector('#luuCong').onclick = (e) => chay(async () => {
+        const doi = ['Sáng', 'Chiều'].filter((b) => moi[b] !== cu[b]); if (!doi.length) { dong(); return; }
+        const lyDo = [ly, o.querySelector('#lyk').value.trim()].filter(Boolean).join(' · '); if (!lyDo) throw new Error('Chọn hoặc ghi lý do sửa công');
+        for (const b of doi) {
+          const t = moi[b]; const cong = t === 'Có mặt' ? 0.5 : 0;
+          await API.goi('ghi', { bang: 'PhieuSuaCong', dong: { 'Mã phiếu': '', 'Ngày': ngay, 'Buổi': b, 'Mã CN': ma, 'Giá trị cũ': cu[b] || '(chưa có)', 'Giá trị mới': t, 'Lý do': lyDo, 'Người đề nghị': S.u.ten, 'Giờ': API.bayGio(), 'Người duyệt': S.u.ten, 'Kết quả': 'Đã sửa' } });
+          if (cu[b]) await API.goi('sua', { bang: 'DiemDanh', khoa: { 'Ngày': ngay, 'Buổi': b, 'Mã CN': ma }, doi: { [TT]: t, 'Công': cong }, lyDo });
+          else await API.goi('ghi', { bang: 'DiemDanh', dong: { 'Ngày': ngay, 'Buổi': b, 'Mã CN': ma, 'Họ tên': cn.ten, 'Đội': cn.doi || '', [TT]: t, 'Công': cong, 'Lý do': lyDo, 'Người ghi': '', 'Giờ ghi': '', 'Trạng thái duyệt': 'Đã duyệt' } });
+        }
+        dong(); G.bao('Đã sửa công ' + cn.ten + ' ngày ' + G.ngayVN(ngay)); G.taiLai();
+      }, e.target);
+    });
+  }
+  G.suaCongO = suaO;
+  const bc0 = G.man.baocao && G.man.baocao.fn;
+  if (bc0) G.man.baocao.fn = async (loai, ...a) => { await bc0(loai, ...a);
+    if (loai !== 'cong' || !G.laAnhVu()) return;
+    const m = document.getElementById('noiDung'); if (!m) return;
+    const st = G.man.baocao.st || {}; const k = st.ky && st.ky !== S.dm.ky.ten ? (() => { const [mm, yy] = st.ky.slice(1).split('.').map(Number); return API.ky(`${yy}-${String(mm).padStart(2, '0')}-01`); })() : S.dm.ky;
+    const bs = m.querySelectorAll('table.bang'); const t = bs[bs.length - 1]; if (!t) return;
+    const nut = m.querySelector('#tai');
+    if (nut && !m.querySelector('#suaCong')) nut.insertAdjacentHTML('afterend', ' <button class="nut nho" id="suaCong" style="margin-bottom:8px">✏️ Sửa công</button><p class="mo" style="margin:0 0 6px">Bấm vào ô công của một người để sửa (ví dụ về sớm sau khi điểm danh → 0 công).</p>');
+    const sc = m.querySelector('#suaCong'); if (sc) sc.onclick = () => G.chonDS('Chọn công nhân', (S.dm.congnhan || []).filter((x) => x.tt !== 'Đã nghỉ').map((x) => ({ ten: x.ten, phu: x.ma + ' · ' + (x.doi || ''), ma: x.ma }))).then((c) => {
+      if (!c) return; G.hop('Ngày cần sửa', `<input type="date" id="ng" value="${API.ngay()}" min="${k.tu}" max="${API.ngay()}"><button class="nut chinh rong" id="ok" style="margin-top:10px">Tiếp</button>`, (o, dong) => {
+        o.querySelector('#ok').onclick = () => { const n = o.querySelector('#ng').value; if (!n) return; dong(); chay(() => suaO(c.ma, n)); }; }); });
+    [...t.querySelectorAll('tr')].slice(1).forEach((tr) => { const td = tr.querySelectorAll('td'); const ma = td[0] && td[0].textContent.trim(); if (!ma) return;
+      td.forEach((c, j) => { if (j < 3 || j === td.length - 1) return; const n = G.congNgay(k.tu, j - 3); if (n > API.ngay()) return;
+        c.style.cursor = 'pointer'; c.title = 'Bấm để sửa công'; c.onclick = () => chay(() => suaO(ma, n)); }); });
+  };
+})();
