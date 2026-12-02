@@ -432,3 +432,51 @@
     const c = m.querySelector('a[href="#/baocao/cong"]'); const html = '<a class="the-viec vao-tangca" href="#/tangca"><span class="gian"><b>⏰ Danh sách tăng ca</b><span class="mo"> · theo người, theo ngày, sửa giờ</span></span>›</a>';
     if (c) c.insertAdjacentHTML('afterend', html); else m.insertAdjacentHTML('beforeend', html); };
 })();
+
+/* ============ 02/12 · Kho & tài sản → ⛽ Nhiên liệu: xăng (Sand Man), dầu (Kubota kéo H.Barber) — đã đổ bao nhiêu, chạy bao nhiêu giờ, lít/giờ, tồn kho ============ */
+(function () {
+  const API = window.GL_API; const G = window.GL; const S = G.S; if (!G || !G.man || !G.man.kho) return; const { esc } = G;
+  const so = (n, k) => G.so(Math.round((+n || 0) * 10) / 10, k == null ? 1 : k);
+  const MAY = [{ may: 'Sand Man', nl: 'Xăng', re: /xăng/i, phu: 'máy sàng cát, động cơ Honda' }, { may: 'Kubota', nl: 'Dầu diesel', re: /dầu\s*(diesel|do)|diesel/i, phu: 'máy kéo, kéo H.Barber và chở hàng' }];
+  const KH = [['thang', 'Tháng này'], ['nam', 'Từ đầu năm'], ['ngay', 'Hôm nay']];
+  const st = { kh: 'thang' };
+  async function manNL(o) {
+    const [tu, den] = G.khoang(st.kh); const trong = (d) => { d = String(d || '').slice(0, 10); return d >= tu && d <= den; };
+    const [sc, kl, ton] = await Promise.all([G.doc('MaySangCat').catch(() => []), G.doc('KubotaLuot').catch(() => []), G.khoTon ? G.khoTon().catch(() => []) : []]);
+    const lanDo = [];
+    sc.filter((x) => /^Đổ (xăng|dầu)/.test(x['Bảo trì'] || '') && +x['Nhiên liệu (lít)'] > 0).forEach((x) => lanDo.push({ ngay: String(x['Ngày'] || x['Giờ ghi'] || '').slice(0, 10), may: x['Máy'], l: +x['Nhiên liệu (lít)'], gio: x['Giờ máy'], nguon: x['Nguồn nhiên liệu'] || '', ai: x['Người ghi'] || '', anh: String(x['Ảnh'] || '').split(' | ').filter(Boolean).length }));
+    kl.filter((x) => +x['Dầu (lít)'] > 0).forEach((x) => lanDo.push({ ngay: String(x['Ngày'] || '').slice(0, 10), may: 'Kubota', l: +x['Dầu (lít)'], gio: x['Đồng hồ trả'] || '', nguon: 'Ghi lúc trả máy', ai: x['Người'] || '', anh: 0 }));
+    lanDo.sort((a, b) => (a.ngay < b.ngay ? 1 : -1));
+    const gioChay = (may) => may === 'Kubota' ? kl.filter((x) => trong(x['Ngày'])).reduce((a, x) => a + (+x['Số giờ'] || 0), 0)
+      : sc.filter((x) => x['Máy'] === may && x['Bảo trì'] === 'Vận hành' && trong(x['Ngày'] || x['Giờ bắt đầu'])).reduce((a, x) => a + (+x['Số giờ'] || 0), 0);
+    const the = [];
+    for (const m of MAY) {
+      const ds = lanDo.filter((x) => x.may === m.may && trong(x.ngay)); const l = ds.reduce((a, x) => a + x.l, 0); const h = gioChay(m.may);
+      const th = G.tieuHao ? await G.tieuHao(m.may).catch(() => null) : null; const cuoi = lanDo.find((x) => x.may === m.may);
+      const kho = ton.find((x) => m.re.test(x.v['Tên'] || ''));
+      the.push(`<div class="the"><div class="hang"><h2 class="gian" style="margin:0">${m.may === 'Kubota' ? '🚜' : '🏖'} ${esc(m.may)} · ${esc(m.nl)}</h2><button class="nut nho" data-do="${esc(m.may)}">⛽ Ghi đổ</button></div>
+        <div class="mo" style="margin:2px 0 8px">${esc(m.phu)}</div>
+        <div class="luoi2"><div><div class="so-lon">${so(l)}</div><div class="mo">lít đã đổ · ${ds.length} lần</div></div><div><div class="so-lon">${so(h)}</div><div class="mo">giờ chạy</div></div></div>
+        <p style="margin:8px 0 0">Tiêu hao: <b>${h > 0 && l > 0 ? so(l / h) + ' lít/giờ' : '—'}</b>${th ? ` <span class="mo">· lần đổ gần nhất ~${so(th.cuoi)} lít/giờ, trung bình ${so(th.tb)}</span>` : ''}${th && th.bat ? ' <b style="color:var(--do)">⚠ cao bất thường, kiểm tra rò rỉ / đổ sai</b>' : ''}</p>
+        <p class="mo" style="margin:4px 0 0">Lần đổ cuối: ${cuoi ? `${G.ngayVN(cuoi.ngay)} · ${so(cuoi.l)} lít${cuoi.ai ? ' · ' + esc(cuoi.ai) : ''}` : 'chưa ghi'} · Trong kho: ${kho ? `<b>${so(kho.t)} ${esc(kho.v['ĐVT'] || 'lít')}</b>` : 'chưa có món "' + esc(m.nl) + '" trong Vật tư'}</p></div>`);
+    }
+    const ds = lanDo.filter((x) => trong(x.ngay)); const h = ['Ngày', 'Máy', 'Lít', 'Giờ máy', 'Lấy từ', 'Người', 'Ảnh'];
+    const rows = ds.map((x) => [G.ngayVN(x.ngay), x.may, so(x.l), x.gio || '', x.nguon, x.ai, x.anh ? '📷 ' + x.anh : '']);
+    o.innerHTML = `<div class="chon">${KH.map(([k, t]) => `<button data-kh="${k}" class="${st.kh === k ? 'dang' : ''}">${t}</button>`).join('')}</div>${the.join('')}
+      <div class="the"><div class="hang"><h2 class="gian" style="margin:0">Các lần đổ nhiên liệu</h2>${rows.length ? '<button class="nut nho" id="taiNL">⬇ Excel</button>' : ''}</div>
+      ${rows.length ? `<div class="cuon-ngang"><table class="bang"><tr>${h.map((x) => `<th>${esc(x)}</th>`).join('')}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table></div>` : '<p class="mo">Chưa có lần đổ nào trong khoảng này.</p>'}
+      <p class="mo" style="margin:8px 0 0">Mua xăng, dầu về kho thì nhập ở tab <a href="#/kho/vattu">📦 Vật tư</a>. Đổ từ kho thì app tự trừ tồn kho.</p></div>`;
+    o.querySelectorAll('[data-kh]').forEach((b) => { b.onclick = () => { st.kh = b.dataset.kh; G.taiLai(); }; });
+    o.querySelectorAll('[data-do]').forEach((b) => { b.onclick = () => { if (G.moDoNhienLieu) G.moDoNhienLieu(b.dataset.do, () => G.taiLai()); }; });
+    const t = o.querySelector('#taiNL'); if (t) t.onclick = () => G.taiCSV('NhienLieu_' + tu + '_' + den, [h].concat(rows));
+  }
+  const k0 = G.man.kho.fn;
+  G.man.kho.fn = async (tab, ...a) => {
+    if (tab !== 'nhienlieu') { await k0(tab, ...a); } else {
+      await k0('may', ...a); const m = document.getElementById('noiDung'); const o = m && m.querySelector('#khoNoi'); if (!o) return;
+      m.querySelectorAll('.kho-tab a').forEach((x) => x.classList.remove('dang')); o.innerHTML = '<div class="dang-tai">Đang tải…</div>'; await manNL(o);
+      m.querySelectorAll('.link-bt').forEach((x) => x.remove()); }
+    const m = document.getElementById('noiDung'); const tb = m && m.querySelector('.kho-tab'); if (!tb || tb.querySelector('[href="#/kho/nhienlieu"]')) return;
+    const a2 = G.h(`<a href="#/kho/nhienlieu" class="${tab === 'nhienlieu' ? 'dang' : ''}">⛽ Nhiên liệu</a>`); const may = tb.querySelector('[href="#/kho/may"]'); if (may) may.insertAdjacentElement('afterend', a2); else tb.appendChild(a2);
+  };
+})();
