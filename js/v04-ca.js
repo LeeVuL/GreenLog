@@ -78,11 +78,11 @@
   G.theNoiBo = async (ngay) => {
     const nb = (S.dm.nguoi || []).filter((x) => x.nhom === 'Nhân viên nội bộ').map((x) => x.ten);
     const ten = nb.length ? nb : ['Nguyễn Tấn Hiệp', 'Lê Hữu Nghị'];
-    const kc = await G.doc('NgayLamViec', { 'Ngày': ngay, 'Loại': 'Kết thúc ca' }); const viec = await G.viecNoiBo(ngay);
+    const kc = await G.doc('NgayLamViec', { 'Ngày': ngay, 'Loại': 'Kết thúc ca' }); const viec = await G.viecNoiBo(ngay); const nghi = G.nghiNB ? await G.nghiNB(ngay).catch(() => []) : []; const ngan = (t) => t.split(' ').pop(); const lamThay = ten.filter((t) => !nghi.includes(t)).map(ngan).join(', ');
     const xong = viec.filter((x) => x.tt === 'xong').length;
     return `<div class="the"><div class="hang"><h2 class="gian">Nội bộ · ${xong}/${viec.length} việc</h2><a class="nut nho" href="#/ketthucca/xem/${ngay}">Xem chi tiết ›</a></div>${ten.map((t) => { const r = kc.find((x) => x['Người'] === t);
       const sot = r ? json(r['Còn sót'], []).length : 0;
-      return `<a class="muc" href="#/ketthucca/xem/${ngay}" style="color:inherit;text-decoration:none"><div class="gian"><b>${esc(t)}</b><div class="mo">${r ? `Kết thúc ca ${esc(String(r['Giờ']).slice(11, 16))} · ${json(r['Đã làm'], []).length} đã làm${sot ? ` · <span style="color:var(--cam)">${sot} còn sót</span>` : ''}` : ngay === hn() && gioNay() <= GIO_CA ? 'Đang trong ca' : '<span style="color:var(--do)">Chưa kết thúc ca</span>'}</div></div>${r ? `<span class="chip ${r['Trạng thái'] === 'Đã xem' ? 'xanh' : 'cam'}">${esc(r['Trạng thái'])}</span>` : ''}</a>`; }).join('')}</div>`;
+      return `<a class="muc" href="#/ketthucca/xem/${ngay}" style="color:inherit;text-decoration:none"><div class="gian"><b>${esc(t)}</b><div class="mo">${r ? `Kết thúc ca ${esc(String(r['Giờ']).slice(11, 16))} · ${json(r['Đã làm'], []).length} đã làm${sot ? ` · <span style="color:var(--cam)">${sot} còn sót</span>` : ''}` : nghi.includes(t) ? `<span style="color:var(--cam)">Nghỉ${lamThay ? ' · ' + esc(lamThay) + ' làm thay' : ''}</span>` : ngay === hn() && gioNay() <= GIO_CA ? 'Đang trong ca' : '<span style="color:var(--do)">Chưa kết thúc ca</span>'}</div></div>${r ? `<span class="chip ${r['Trạng thái'] === 'Đã xem' ? 'xanh' : 'cam'}">${esc(r['Trạng thái'])}</span>` : ''}</a>`; }).join('')}</div>`;
   };
   async function manXem(ngay) {
     ngay = ngay || hn();

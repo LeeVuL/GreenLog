@@ -83,7 +83,7 @@
       <div class="phu">${esc(x.phu || b.mo || nhan || '')}</div>${sparkline(x.chuoi, tu, den)}</a>`; }).join('')}</div>`;
 
   /* ---------- TỔNG QUAN ---------- */
-  const st = { khoang: 'nam' };
+  const st = { khoang: 'ngay' }; // 02/12: mặc định Hôm nay, cần thì chuyển tháng / năm
   async function manTongQuan() {
     if (!G.laAnhVu()) return G.manHomNayMoi ? G.manHomNayMoi() : G.manHomNayGoc();
     if (!G.MT_IC) { G.MT_IC = {}; (G.MT_DK || []).forEach(([, r]) => r.forEach((x) => { if (x) G.MT_IC[x[0]] = x[1]; })); }
@@ -179,6 +179,7 @@
     /* ô Chờ duyệt: cuộn tới danh sách chờ duyệt ngay trên trang (mỗi dòng có nút Duyệt) */
     const kc = m.querySelector('a.kpi[href="#/cho-duyet"]'); if (kc) kc.onclick = (e) => { e.preventDefault(); const t = m.querySelector('#theChoDuyet'); if (t) { t.scrollIntoView({ behavior: 'smooth', block: 'center' }); t.style.outline = '3px solid #E8B36B'; setTimeout(() => { t.style.outline = ''; }, 1800); } };
     m.querySelectorAll('[data-kh]').forEach((b) => { b.onclick = () => { st.khoang = b.dataset.kh; G.taiLai(); }; });
+    m.querySelectorAll('a.bv-o').forEach((a) => { a.addEventListener('click', () => { stCT.khoang = st.khoang; }); }); // mở chi tiết theo đúng khoảng đang xem
     m.querySelector('#nnMoi').onclick = () => G.moNhacNho();
   }
   G.manTongQuan = manTongQuan;
