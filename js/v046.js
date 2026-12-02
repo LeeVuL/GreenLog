@@ -76,7 +76,9 @@
     for (const m of MAY) {
       const r = ph.filter((x) => x['Máy'] === m.ten); const tong = gioM[m.ma] || 0;
       if (!r.some((x) => x['Trạng thái'] === 'Khởi điểm')) { await imLang(() => API.goi('ghi', { bang: 'BaoTriPH', dong: { 'Mã BT': G.ma('BT'), 'Ngày tạo': hn(), 'Máy': m.ten, 'Mã mốc': '', 'Mốc': 'Mốc khởi điểm', 'Giờ máy': tong, 'Trạng thái': 'Khởi điểm', 'Người ghi': '' } })); continue; }
-      const goc = num(r.find((x) => x['Trạng thái'] === 'Khởi điểm')['Giờ máy']);
+      const kd = r.find((x) => x['Trạng thái'] === 'Khởi điểm'); const goc = num(kd['Giờ máy']);
+      /* 02/12: lần đầu ghi đồng hồ (khởi điểm còn 0, chưa bảo trì lần nào) → lấy số đồng hồ đầu tiên làm khởi điểm; bảo trì trước đó coi như đã làm */
+      if (m.ma === 'KB' && !goc && tong > 0 && !r.some((x) => x['Trạng thái'] === 'Đã xong')) { await imLang(() => API.goi('sua', { bang: 'BaoTriPH', khoa: { 'Mã BT': kd['Mã BT'] }, doi: { 'Giờ máy': tong, 'Ghi chú': 'Khởi điểm = số đồng hồ đầu tiên ' + tong + ' giờ (' + hn() + ')' } })); continue; }
       const xong = (k) => r.filter((x) => x['Trạng thái'] === 'Đã xong' && String(x['Mã mốc']).split(',').includes(k)).map((x) => num(x['Giờ máy']));
       const mo = r.find((x) => /Chờ phát hành|Đã phát hành/.test(x['Trạng thái']));
       const den = m.moc.filter((c) => { const xx = xong(c.k); if (mo && String(mo['Mã mốc']).split(',').includes(c.k)) return false;
@@ -84,7 +86,7 @@
       if (!den.length) continue;
       if (mo && mo['Trạng thái'] === 'Chờ phát hành') {
         const ks = String(mo['Mã mốc']).split(',').concat(den.map((c) => c.k)); await imLang(() => API.goi('sua', { bang: 'BaoTriPH', khoa: { 'Mã BT': mo['Mã BT'] }, doi: { 'Mã mốc': ks.join(','), 'Mốc': ks.map((k) => m.moc.find((c) => c.k === k).ten).join(' + '), 'Giờ máy': tong } }));
-      } else if (!mo) await imLang(() => API.goi('ghi', { bang: 'BaoTriPH', dong: { 'Mã BT': G.ma('BT'), 'Ngày tạo': hn(), 'Máy': m.ten, 'Mã mốc': den.map((c) => c.k).join(','), 'Mốc': den.map((c) => c.ten).join(' + '), 'Giờ máy': tong, 'Trạng thái': 'Chờ phát hành', 'Người ghi': '' } }));
+      } else if (!mo) await imLang(() => API.goi('ghiNhieu', { bang: 'BaoTriPH', thay: ['Mã BT'], dong: [{ 'Mã BT': 'BT-' + m.ma + '-' + Math.floor(tong), 'Ngày tạo': hn(), 'Máy': m.ten, 'Mã mốc': den.map((c) => c.k).join(','), 'Mốc': den.map((c) => c.ten).join(' + '), 'Giờ máy': tong, 'Trạng thái': 'Chờ phát hành', 'Người ghi': '' }] }));
     }
   })().catch((e) => console.warn(e)).finally(() => { setTimeout(() => { ktDang = null; }, 3000); }));
   const mucCua = (row) => { const m = MAY.find((x) => x.ten === row['Máy']) || { moc: [] }; const ks = String(row['Mã mốc'] || '').split(',');
