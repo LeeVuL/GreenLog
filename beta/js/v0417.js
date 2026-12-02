@@ -513,3 +513,69 @@
     } catch (e) { console.warn(e); }
     return out; };
 })();
+
+/* ============ 02/12 · Phiếu trồng dặm / cải tạo: Trưởng bộ phận chỉ tạo yêu cầu (vị trí, ảnh, mô tả, dự án nếu có);
+   người làm khi báo xong mới ghi hình thức, nguồn cây, loại cây, số lượng (lưu tạm ở TraoDoi); lúc duyệt app chép vào phiếu rồi máy chủ ghi Sổ trồng cây ============ */
+(function () {
+  const API = window.GL_API; const G = window.GL; const S = G.S; if (!G) return; const { esc, chay } = G;
+  const LOAI = 'Chi tiết trồng (người làm ghi)';
+  const ctCua = (p) => { try { return JSON.parse(p['Chi tiết trồng'] || '{}'); } catch (e) { return {}; } };
+  const choGhi = (p) => { const c = ctCua(p); return !!c.cho && !(c.cay || []).length; };
+  const layGhi = async (ma) => { const ds = await G.doc('TraoDoi', { 'Mã': ma }).catch(() => []); const r = ds.filter((x) => x['Loại'] === LOAI).pop(); try { return r ? JSON.parse(r['Nội dung']) : null; } catch (e) { return null; } };
+  const tomTat = (c) => `<b>${esc(c.ht || '')}</b>${c.nc ? ' · ' + esc(c.nc) : ''}<div class="mo">${(c.cay || []).map((x) => `${esc(x.ten)} ${esc(x.sl)} ${esc(x.dvt)}`).join(' · ')}${c.bao ? ` · ${esc(c.bao)} bao cải tạo đất` : ''}${c.truoc ? ` · trước đó: ${esc(c.truoc)}` : ''}</div>`;
+  const choXong = async () => { for (let i = 0; i < 60 && API.soHang() > 0; i++) await new Promise((r) => setTimeout(r, 1000)); if (API.soHang() > 0) throw new Error('Chưa gửi xong dữ liệu lên máy chủ, thử lại sau ít phút'); };
+
+  /* 1) Trưởng bộ phận tạo yêu cầu */
+  G.taoPhieuTrong = async (opt) => {
+    const dsDA = (await G.doc('DuAn').catch(() => [])).filter((a) => !/Hoàn thành|Đã đóng|Hủy/i.test(a['Trạng thái'] || ''));
+    G.hop('Yêu cầu trồng dặm, trồng cải tạo', `<p class="mo" style="margin-top:0">Anh chỉ cần vị trí, ảnh hiện trạng và mô tả. Hình thức, nguồn cây, loại cây, số lượng do người làm ghi khi báo xong.</p><div id="f"></div><button class="nut chinh rong" id="l">Tạo yêu cầu</button>`, (o, dong) => {
+      const lay = G.form(o.querySelector('#f'), [{ k: 'vt', nhan: 'Vị trí (cụm → vị trí)', loai: 'vitri', bb: true }, { k: 'yc', nhan: 'Cần làm', loai: 'chips', ds: ['Trồng dặm', 'Trồng cải tạo'] },
+        { k: 'anh', nhan: 'Ảnh hiện trạng (bắt buộc)', loai: 'anh', bb: true, toiDa: 4 }, { k: 'mt', nhan: 'Mô tả yêu cầu', loai: 'mota', goiY: 'vd: trồng dặm hàng viền bị chết, cải tạo bồn trước villa' }]
+        .concat(dsDA.length ? [{ k: 'da', nhan: 'Thuộc dự án (nếu có)', loai: 'chips', ds: dsDA.map((a) => a['Tên dự án'] || a['Tên'] || a['Mã DA']) }] : [])
+        .concat([{ k: 'giao', nhan: 'Giao cho', loai: 'chips', ds: G.GIAO_CHO(), bb: true }, { k: 'muc', nhan: 'Mức độ', loai: 'chips', ds: G.MUC, gt: 'Trung bình', bb: true }]));
+      o.querySelector('#l').onclick = (e) => chay(async () => { const v = lay(); if (!(v.anh || []).length) throw new Error('Cần ít nhất 1 ảnh hiện trạng');
+        const a = v.da ? dsDA.find((x) => (x['Tên dự án'] || x['Tên'] || x['Mã DA']) === v.da) : null; const da = a ? a['Mã DA'] : '';
+        const r = await API.goi('phieu.tao', { loaiPhieu: 'Trồng cây', loai: (v.yc || 'Trồng dặm / cải tạo') + ' · chờ người làm ghi cây', nhom: 'Trồng cây', muc: v.muc, vt: v.vt.ma || '', vtKhac: v.vt.ma ? '' : v.vt.ten, giao: v.giao,
+          nguon: 'Nhân viên tự phát hiện', moTa: v.mt || '', anh: v.anh, maDA: da, trong: { cho: 1, ht: v.yc || '', nc: '', kv: v.vt.kv || '', da, bao: '', truoc: '', cay: [] } });
+        dong(); G.bao('Đã tạo yêu cầu ' + (r && r.ma ? r.ma : '') + '. Người làm ghi loại cây, số lượng khi báo xong.'); if (opt && opt.sau) opt.sau(r); }, e.target);
+    }, true);
+  };
+
+  /* 2) phần "chi tiết trồng" trong phiếu: yêu cầu mới thì hiện chỗ chờ + nội dung người làm đã ghi */
+  const mt0 = G.moTaTrong;
+  G.moTaTrong = (p) => { if (!choGhi(p)) return mt0 ? mt0(p) : '';
+    const c = ctCua(p); const id = 'tg' + String(p['Mã phiếu']).replace(/\W/g, '');
+    setTimeout(async () => { const el = document.getElementById(id); if (!el) return; const g = await layGhi(p['Mã phiếu']); if (g) el.innerHTML = '✍️ Người làm đã ghi: ' + tomTat(g); }, 0);
+    return `<div class="the" style="padding:10px;background:var(--xanh-nhat)" data-trongcho="${esc(p['Mã phiếu'])}">${c.ht ? '<b>Cần ' + esc(c.ht.toLowerCase()) + '</b> · ' : ''}<span class="mo">Hình thức, nguồn cây, loại cây, số lượng: người làm ghi khi báo xong</span><div id="${id}" style="margin-top:4px"></div></div>`; };
+
+  /* form người làm ghi cây */
+  function formGhi(p, xong) {
+    const c = ctCua(p); const cay = [];
+    G.hop('Ghi cây đã trồng · ' + p['Mã phiếu'], `<div id="f"></div><h3 class="tieu-nhom">Cây trồng</h3><div id="dc"></div><button class="nut rong" id="them">＋ Thêm loại cây</button><div id="f2" style="margin-top:12px"></div><button class="nut chinh rong" id="ok" style="margin-top:10px">Tiếp tục báo xong</button>`, (o, dong) => {
+      const lay = G.form(o.querySelector('#f'), [{ k: 'ht', nhan: 'Hình thức', loai: 'chips', ds: ['Trồng dặm', 'Trồng cải tạo'], gt: c.ht || '', bb: true }, { k: 'nc', nhan: 'Nguồn cây', loai: 'chips', ds: S.dm.nguonCay || ['Tự ươm', 'Mua mới', 'Bứng chuyển', 'Cắt cắm', 'Tách bụi', 'Gieo hạt', 'Khác'], bb: true }]);
+      const lay2 = G.form(o.querySelector('#f2'), [{ k: 'bao', nhan: 'Chất cải tạo đất hữu cơ (bao, 1 bao = 25 kg)', loai: 'so' }, { k: 'truoc', nhan: 'Cây trước khi cải tạo', loai: 'chu' }]);
+      const ve = () => { o.querySelector('#dc').innerHTML = cay.map((x, i) => `<div class="the" style="padding:10px;margin-bottom:6px"><div class="hang"><b class="gian">${esc(x.c.ten)}</b><button class="nut nho" data-x="${i}">✕</button></div><div class="dong-sp" style="grid-template-columns:1fr 1fr"><input type="number" placeholder="Số lượng" data-sl="${i}" value="${esc(x.sl)}"><select data-dvt="${i}">${['Cây', 'Bụi', 'm²', 'Chậu'].map((d) => `<option ${d === x.dvt ? 'selected' : ''}>${d}</option>`).join('')}</select></div></div>`).join('') || '<p class="mo">Chưa thêm cây nào</p>';
+        o.querySelectorAll('[data-sl]').forEach((i) => { i.oninput = () => { cay[+i.dataset.sl].sl = i.value; }; }); o.querySelectorAll('[data-dvt]').forEach((s) => { s.onchange = () => { cay[+s.dataset.dvt].dvt = s.value; }; });
+        o.querySelectorAll('[data-x]').forEach((b) => { b.onclick = () => { cay.splice(+b.dataset.x, 1); ve(); }; }); };
+      ve();
+      o.querySelector('#them').onclick = async () => { const x = await G.chonCay(true); if (x) { cay.push({ c: x, sl: '', dvt: /bóng mát/i.test(x.nhom || '') ? 'Cây' : /cỏ/i.test(x.nhom || '') ? 'm²' : 'Bụi' }); ve(); } };
+      o.querySelector('#ok').onclick = (e) => chay(async () => { const v = Object.assign(lay(), lay2()); if (!cay.length) throw new Error('Thêm ít nhất 1 loại cây'); if (cay.some((x) => !(+x.sl > 0))) throw new Error('Nhập số lượng từng loại cây');
+        const nd = { ht: v.ht, nc: v.nc, bao: v.bao || '', truoc: v.truoc || '', cay: cay.map((x) => ({ ma: x.c.ma || '', ten: x.c.ten, sl: x.sl, dvt: x.dvt })) };
+        await API.goi('ghi', { bang: 'TraoDoi', dong: { 'Mã': p['Mã phiếu'], 'Loại': LOAI, 'Người': S.u.ten, 'Vai': 'Người làm', 'Nội dung': JSON.stringify(nd), 'Ảnh': [], 'Thời điểm': '' } });
+        dong(); xong(); }, e.target);
+    }, true);
+  }
+
+  /* 3) móc vào nút Báo xong (người làm) và Duyệt (Trưởng bộ phận) của phiếu trồng chờ ghi cây */
+  const moc = () => document.querySelectorAll('[data-trongcho]').forEach((el) => { const lop = el.closest('.lop-phu'); if (!lop || lop._mocTrong) return; lop._mocTrong = 1;
+    const ma = el.dataset.trongcho; const tim = async () => (await G.doc('Phieu', { 'Mã phiếu': ma })).find((x) => x['Mã phiếu'] === ma);
+    const bx = lop.querySelector('#xong'); if (bx && bx.onclick) { const goc = bx.onclick; const hd = bx.closest('#hanhDong');
+      if (hd && !hd.querySelector('.ghi-cay-nhac')) bx.insertAdjacentHTML('beforebegin', '<p class="mo ghi-cay-nhac" style="margin:6px 0">Bấm Báo xong, app hỏi tiếp hình thức, nguồn cây, loại cây, số lượng.</p>');
+      bx.onclick = async (e) => { const g = await layGhi(ma); if (g) return goc(e); const p = await tim(); if (!p) return goc(e); formGhi(p, () => goc(e)); }; }
+    const bd = lop.querySelector('[data-x=duyet]'); if (bd && bd.onclick) { const goc = bd.onclick;
+      bd.onclick = (e) => chay(async () => { const p = await tim(); if (!p || !choGhi(p)) return goc(e); const g = await layGhi(ma); if (!g) throw new Error('Người làm chưa ghi loại cây, số lượng — bấm Trả lại để họ ghi');
+        const c = Object.assign(ctCua(p), g); delete c.cho;
+        await API.goi('sua', { bang: 'Phieu', khoa: { 'Mã phiếu': ma }, doi: { 'Chi tiết trồng': JSON.stringify(c), 'Loại lỗi': c.ht + ': ' + c.cay.map((x) => `${x.ten} ${x.sl} ${x.dvt}`).join(', ') } });
+        await choXong(); goc(e); }, bd); } });
+  new MutationObserver(() => { clearTimeout(G._mocT); G._mocT = setTimeout(moc, 80); }).observe(document.body, { childList: true, subtree: true });
+})();
