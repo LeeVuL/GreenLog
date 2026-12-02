@@ -480,3 +480,36 @@
     const a2 = G.h(`<a href="#/kho/nhienlieu" class="${tab === 'nhienlieu' ? 'dang' : ''}">⛽ Nhiên liệu</a>`); const may = tb.querySelector('[href="#/kho/may"]'); if (may) may.insertAdjacentElement('afterend', a2); else tb.appendChild(a2);
   };
 })();
+
+/* ============ 02/12 · TBP sửa số chuyến Kubota của nhân viên (ghi nhầm loại hàng, bấm dư) — trong danh sách "Kubota hôm nay" ============ */
+(function () {
+  const API = window.GL_API; const G = window.GL; const S = G.S; if (!G || !G.man || !G.man.nb) return; const { esc, chay } = G;
+  const HANG = ['Rác cắt tỉa', 'Rác bãi biển', 'Rác hữu cơ về khu ủ', 'Cây, chậu', 'Vật tư, đất, cát', 'Đồ sự kiện', 'Hỗ trợ bộ phận khác', 'Khác'];
+  function suaChuyen(l, ch) {
+    const dem = {}; HANG.forEach((h) => { dem[h] = ch.filter((c) => c['Loại hàng'] === h).length; }); const goc = Object.assign({}, dem);
+    G.hop(`✏️ Sửa chuyến Kubota · ${String(l['Người']).split(' ').pop()} ${l['Giờ nhận'] || ''}`, `<p class="mo" style="margin-top:0">Bấm − / ＋ để chỉnh đúng số chuyến từng loại hàng.</p><div class="ds" id="dsCh"></div><button class="nut chinh rong" id="luuCh" style="margin-top:10px">Lưu</button>`, (o, dong) => {
+      const ve = () => { o.querySelector('#dsCh').innerHTML = HANG.map((h, i) => `<div class="muc hang" style="gap:8px"><span class="gian">${esc(h)}${dem[h] !== goc[h] ? ` <span class="mo">(trước ${goc[h]})</span>` : ''}</span><button type="button" class="tron" data-tr="${i}">−</button><b class="so-vua" style="min-width:24px;text-align:center">${dem[h]}</b><button type="button" class="tron chinh" data-cg="${i}">＋</button></div>`).join('');
+        o.querySelectorAll('[data-tr]').forEach((b) => { b.onclick = () => { const h = HANG[+b.dataset.tr]; dem[h] = Math.max(0, dem[h] - 1); ve(); }; });
+        o.querySelectorAll('[data-cg]').forEach((b) => { b.onclick = () => { const h = HANG[+b.dataset.cg]; dem[h] += 1; ve(); }; }); };
+      ve();
+      o.querySelector('#luuCh').onclick = (e) => chay(async () => {
+        const them = []; const bo = [];
+        HANG.forEach((h) => { const d = dem[h] - goc[h]; if (d > 0) for (let i = 0; i < d; i++) them.push({ 'Mã': G.ma('CH'), 'Ngày': l['Ngày'], 'Giờ': API.bayGio().slice(11, 16), 'Mã lượt': l['Mã'], 'Loại hàng': h, 'Bộ phận': '', 'Người ghi': S.u.ten });
+          if (d < 0) ch.filter((c) => c['Loại hàng'] === h).slice(d).forEach((c) => bo.push(c['Mã'])); });
+        if (!them.length && !bo.length) { dong(); return; }
+        if (them.length) await API.goi('ghiNhieu', { bang: 'KubotaChuyen', dong: them });
+        for (const ma of bo) await API.goi('xoa', { bang: 'KubotaChuyen', khoa: { 'Mã': ma } });
+        dong(); G.bao('Đã sửa số chuyến Kubota'); G.taiLai(); }, e.target);
+    });
+  }
+  const nb0 = G.man.nb.fn;
+  G.man.nb.fn = async (loai, ...r) => { const out = await nb0(loai, ...r);
+    try { if (loai !== 'may' || !G.laAnhVu()) return out; const m = document.getElementById('noiDung'); if (!m || m.querySelector('[data-suach]')) return out;
+      const h3 = [...m.querySelectorAll('h3')].find((x) => /^Kubota hôm nay/.test(x.textContent)); const ds = h3 && h3.nextElementSibling; if (!ds) return out;
+      const [lu, chs] = await Promise.all([G.doc('KubotaLuot', { 'Ngày': API.ngay() }), G.doc('KubotaChuyen', { 'Ngày': API.ngay() })]);
+      [...ds.querySelectorAll(':scope > .muc')].forEach((el) => { const b = (el.querySelector('b') || {}).textContent || '';
+        const l = lu.find((x) => b.indexOf(String(x['Giờ nhận'] || '') + '–') === 0 && b.indexOf(String(x['Người'] || '')) > 0); if (!l) return;
+        const bt = G.h('<button class="nut nho" data-suach="1">✏️ Sửa chuyến</button>'); bt.onclick = () => suaChuyen(l, chs.filter((c) => c['Mã lượt'] === l['Mã'])); el.appendChild(bt); });
+    } catch (e) { console.warn(e); }
+    return out; };
+})();
