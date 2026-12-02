@@ -46,7 +46,7 @@
   /* ============ Thời tiết Phú Quốc vào kế hoạch: mưa thì nhắc dời phun, bón; nắng gắt thì nhắc tưới ============ */
   const TT_KEY = 'tt_pq'; const VIEC_MUA = /phun|bón|bon|cắt cỏ|cat co/i;
   G.thoiTiet = async () => { const c = API.LS.get(TT_KEY, null); if (c && Date.now() - c.luc < 3 * 36e5) return c.d;
-    try { const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=10.08&longitude=103.98&daily=precipitation_probability_max,precipitation_sum,temperature_2m_max,wind_speed_10m_max&timezone=Asia%2FBangkok&forecast_days=7'); const j = await r.json();
+    try { const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=10.283&longitude=103.924&daily=precipitation_probability_max,precipitation_sum,temperature_2m_max,wind_speed_10m_max&timezone=Asia%2FBangkok&forecast_days=7'); const j = await r.json();
       const d = (j.daily.time || []).map((t, i) => ({ ngay: t, mua: j.daily.precipitation_probability_max[i], mm: j.daily.precipitation_sum[i], nhiet: j.daily.temperature_2m_max[i], gio: j.daily.wind_speed_10m_max[i] })); API.LS.set(TT_KEY, { luc: Date.now(), d }); return d; } catch (e) { return c ? c.d : []; } };
   const canhBaoNgay = (x) => { const c = []; if (x.mua >= 60 || x.mm >= 10) c.push(`🌧 mưa ${x.mua}% (${so(x.mm, 1)} mm): dời phun thuốc, bón phân, cắt cỏ`); if (x.gio >= 30) c.push(`💨 gió ${so(x.gio)} km/h: không phun`); if (x.nhiet >= 34 && x.mua < 40) c.push(`☀️ ${so(x.nhiet)}°C: tưới sớm, tránh phun giữa trưa`); return c; };
   const chenTT = async (el, ngays) => { const d = await G.thoiTiet(); if (!d.length || !el || el.querySelector('.tt-pq')) return; const ds = d.filter((x) => ngays.includes(x.ngay)); if (!ds.length) return;

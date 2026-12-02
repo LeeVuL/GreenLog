@@ -228,11 +228,11 @@
 (function () {
   const G = window.GL; const API = window.GL_API; if (!G || !API) return; const { esc } = G;
   const so = (n, k) => G.so(+n || 0, k == null ? 0 : k);
-  const KEY = 'tt_pq2';
+  const KEY = 'tt_pq3'; // 02/12: đúng tọa độ khách sạn (Ông Lang 10.283, 103.924) — bỏ bộ nhớ cũ của tọa độ sai
   const ICON = (c, mua) => { c = +c; if (c >= 95) return '⛈'; if (c >= 80 || c >= 61) return '🌧'; if (c >= 51) return '🌦'; if (c >= 45) return '🌫'; if (c === 3) return '☁️'; if (c === 2 || c === 1) return mua >= 40 ? '🌦' : '⛅'; return mua >= 60 ? '🌧' : '☀️'; };
   const MO_TA = (c) => { c = +c; if (c >= 95) return 'Dông'; if (c >= 80) return 'Mưa rào'; if (c >= 61) return 'Mưa'; if (c >= 51) return 'Mưa phùn'; if (c >= 45) return 'Sương mù'; if (c === 3) return 'Nhiều mây'; if (c === 2) return 'Có mây'; if (c === 1) return 'Ít mây'; return 'Nắng'; };
   G.thoiTietDu = async (ep) => { const c = API.LS.get(KEY, null); if (!ep && c && Date.now() - c.luc < 2 * 36e5) return c;
-    try { const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=10.08&longitude=103.98&timezone=Asia%2FBangkok&forecast_days=7'
+    try { const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=10.283&longitude=103.924&timezone=Asia%2FBangkok&forecast_days=7'
         + '&daily=weather_code,precipitation_probability_max,precipitation_sum,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,uv_index_max'
         + '&hourly=weather_code,precipitation_probability,precipitation,temperature_2m,wind_speed_10m&current=temperature_2m,weather_code,wind_speed_10m,relative_humidity_2m');
       const j = await r.json(); const D = j.daily || {}; const H = j.hourly || {};
@@ -273,7 +273,8 @@
       + `<h3 class="tieu-nhom">Từng giờ hôm nay</h3><div class="the tt-gio">${ds.map((x) => `<span class="${x.mua >= 60 ? 'mua' : ''}"><small>${x.t.slice(11, 13)}h</small><b>${ICON(x.code, x.mua)}</b><small>${so(x.nhiet)}°</small><small>💧${x.mua}%</small><small>💨${so(x.gio)}</small></span>`).join('')}</div>
       <h3 class="tieu-nhom">7 ngày tới</h3><div class="ds">${d.ngay.map((x) => { const cb = canhBao(x); return `<div class="muc" style="gap:10px;align-items:flex-start"><div style="font-size:30px">${ICON(x.code, x.mua)}</div><div class="gian"><b>${esc(G.thu ? (x.ngay === hn ? 'Hôm nay' : (G.thuNgan ? G.thuNgan(x.ngay) : '')) : '')} ${G.ngayVN(x.ngay).slice(0, 5)} · ${esc(MO_TA(x.code))}</b>
         <div class="mo">${so(x.thap)}–${so(x.nhiet)}°C · mưa ${x.mua}%${x.mm ? ' (' + so(x.mm, 1) + ' mm)' : ''} · gió ${so(x.gio)} km/h${x.uv != null ? ' · UV ' + so(x.uv) : ''}</div>${cb.length ? `<div class="tt-cb">${cb.map(esc).join('<br>')}</div>` : ''}<div class="mo">${esc(gioTot(d.gio, x.ngay))}</div></div></div>`; }).join('')}</div>
-      <p class="mo">Cập nhật lúc ${new Date(d.luc).toTimeString().slice(0, 5)} · app tự làm mới mỗi 2 giờ · <a href="#/thoitiet" id="ttMoi">↻ Làm mới ngay</a></p>`;
+      <p class="mo">Cập nhật lúc ${new Date(d.luc).toTimeString().slice(0, 5)} · app tự làm mới mỗi 2 giờ · <a href="#/thoitiet" id="ttMoi">↻ Làm mới ngay</a></p>
+      <p class="mo">Vị trí dự báo: Mövenpick Resort Waverly Phú Quốc, bãi Ông Lang. Xem bản đồ mưa, gió trực tiếp: <a href="https://www.windy.com/10.283/103.924?10.283,103.924,11" target="_blank" rel="noopener">Windy ↗</a></p>`;
     const nut = m.querySelector('#ttMoi'); if (nut) nut.onclick = (e) => { e.preventDefault(); G.man.thoitiet._moi = 1; G.taiLai(); }; } };
   const st = document.createElement('style');
   st.textContent = '.tt-7{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:10px;text-align:center}.tt-7 span{display:flex;flex-direction:column;align-items:center;background:#f3f6f3;border-radius:10px;padding:4px 2px}.tt-7 b{font-size:20px;line-height:1.3}.tt-7 small{font-size:11px;opacity:.8}'

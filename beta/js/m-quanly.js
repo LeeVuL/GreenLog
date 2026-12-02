@@ -163,6 +163,7 @@
   /* ================= THỜI TIẾT ================= */
   G.veThoiTiet = async function (goc) {
     if (!goc) return;
+    if (G.thoiTietDu) { goc.innerHTML = ''; return; } // 02/12: chỉ dùng một thẻ thời tiết (Open-Meteo, đúng vị trí khách sạn) cho khỏi lệch số
     try {
       const t = await API.goi('thoiTiet'); if (!t) { goc.innerHTML = ''; return; }
       const goiY = t.goiY || [];
