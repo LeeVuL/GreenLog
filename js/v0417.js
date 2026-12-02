@@ -636,3 +636,22 @@
   };
   setTimeout(() => G.demChuong(), 1500);
 })();
+
+/* ============ 02/12 · "Hỗ trợ vệ sinh bãi biển" (CD01) và việc tổ trưởng tự thêm: bấm ✓ Xong thì chụp ảnh sau khi làm + số người + ghi chú; Trưởng bộ phận bấm dòng xem được ============ */
+(function () {
+  const G = window.GL; const API = window.GL_API; if (!G) return; const { chay } = G;
+  const canAnh = (g) => /^HN:CD01:/.test(String(g['Mã nguồn'] || '')) || g['Nguồn'] === 'Tổ trưởng thêm';
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest && e.target.closest('[data-tt]'); if (!b || !/Xong/.test(b.textContent || '')) return;
+    if (b._choPhep) { b._choPhep = 0; return; }
+    e.preventDefault(); e.stopImmediatePropagation(); e.stopPropagation();
+    const ma = b.dataset.tt; let g = null; try { g = (await G.doc('GiaoViecNgay', { 'Ngày': API.ngay() })).find((x) => x['Mã'] === ma); } catch (er) { /* */ }
+    if (!g || !canAnh(g)) { b._choPhep = 1; b.click(); return; }
+    G.hop('✓ Xong · ' + g['Nội dung'], `<div id="f"></div><button class="nut chinh rong" id="l">Lưu, báo xong</button>`, (o, dong) => {
+      const lay = G.form(o.querySelector('#f'), [{ k: 'anh', nhan: 'Ảnh sau khi làm (bắt buộc)', loai: 'anh', bb: true, toiDa: 3 }, { k: 'sn', nhan: 'Số người đã làm', loai: 'so', gt: String((String(g['Người'] || '').split(', ').filter(Boolean)).length || g['Số người'] || '') }, { k: 'gc', nhan: 'Ghi chú', loai: 'mota' }]);
+      o.querySelector('#l').onclick = (ev) => chay(async () => { const v = lay(); if (!(v.anh || []).length) throw new Error('Cần ít nhất 1 ảnh sau khi làm');
+        await API.goi('sua', { bang: 'GiaoViecNgay', khoa: { 'Mã': ma }, doi: { 'Trạng thái': 'Xong', 'Giờ cập nhật': API.bayGio(), 'Ảnh': v.anh.join(' | '), 'Số người thực': v.sn || '', 'Ghi chú': v.gc || '' } });
+        dong(); G.bao('Đã báo xong kèm ảnh'); G.taiLai(); }, ev.target);
+    }, true);
+  }, true);
+})();
