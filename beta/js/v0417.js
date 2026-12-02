@@ -579,3 +579,29 @@
         await choXong(); goc(e); }, bd); } });
   new MutationObserver(() => { clearTimeout(G._mocT); G._mocT = setTimeout(moc, 80); }).observe(document.body, { childList: true, subtree: true });
 })();
+
+/* ============ 02/12 · Gửi Zalo kèm ảnh: phiếu có ảnh thì chia sẻ cả ảnh (ảnh trước / trong / sau) cùng nội dung ============ */
+(function () {
+  const G = window.GL; const API = window.GL_API; if (!G || !G.guiZalo) return;
+  const goc = G.guiZalo;
+  const urlAnh = (v) => { v = String(v || '').trim(); if (!v) return ''; if (/^data:|^blob:|^https?:/.test(v)) return v; if (/^(img|icons)\//.test(v)) return v; return 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(v) + '=w1600'; };
+  const layFile = async (ds) => { const out = []; for (const [i, v] of ds.slice(0, 6).entries()) { try { const r = await Promise.race([fetch(urlAnh(v)), new Promise((_, x) => setTimeout(() => x(new Error('chậm')), 8000))]); if (!r.ok) continue; const b = await r.blob(); if (!/^image\//.test(b.type)) continue;
+    out.push(new File([b], `GreenLog_${i + 1}.${(b.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg')}`, { type: b.type })); } catch (e) { /* bỏ ảnh lỗi */ } } return out; };
+  const anhPhieu = async (ma) => { try { const p = (await G.doc('Phieu', { 'Mã phiếu': ma })).find((x) => x['Mã phiếu'] === ma); if (!p) return [];
+    return ['Ảnh trước', 'Ảnh trong', 'Ảnh sau'].flatMap((k) => String(p[k] || '').split(' | ').map((x) => x.trim()).filter(Boolean)); } catch (e) { return []; } };
+  G.guiZalo = async function (text, duong, anh) {
+    let ds = Array.isArray(anh) ? anh : String(anh || '').split(' | ').filter(Boolean);
+    if (!ds.length && /^phieu\//.test(duong || '')) ds = await anhPhieu(String(duong).slice(6));
+    if (!ds.length || !navigator.share || !navigator.canShare) return goc(text, duong);
+    const noiDung = text + '\n👉 Mở: ' + G.linkApp(duong);
+    G.bao('Đang chuẩn bị ảnh để gửi…');
+    const files = await layFile(ds);
+    if (!files.length || !navigator.canShare({ files })) return goc(text, duong);
+    try { await navigator.clipboard.writeText(noiDung); } catch (e) { /* bỏ qua */ }
+    const chiaSe = async () => { try { await navigator.share({ files, text: noiDung, title: 'GreenLog' }); return true; } catch (e) { if (e.name === 'AbortError') return true; if (e.name === 'NotAllowedError') return false; return goc(text, duong).then(() => true); } };
+    if (await chiaSe()) return;
+    /* trình duyệt đòi bấm lại (mất lượt chạm khi tải ảnh) → một nút để gửi */
+    G.hop('📤 Gửi Zalo kèm ảnh', `<p class="mo" style="margin-top:0">Đã sẵn sàng ${files.length} ảnh. Nội dung cũng đã được chép sẵn — nếu Zalo chỉ nhận ảnh, giữ ô tin nhắn → Dán.</p><button class="nut chinh rong" id="guiAnh">📤 Gửi Zalo (${files.length} ảnh)</button>`, (o, dong) => {
+      o.querySelector('#guiAnh').onclick = async () => { await chiaSe(); dong(); }; });
+  };
+})();
