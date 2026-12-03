@@ -659,3 +659,25 @@
     }, true);
   }, true);
 })();
+
+/* ============ 03/12 · Cây nội thất: bấm vào tên điểm → xem các lần ghi (việc, số chậu, người, giờ) kèm ảnh nhân viên chụp ============ */
+(function () {
+  const G = window.GL; const API = window.GL_API; if (!G || !G.man || !G.man.nb) return; const { esc } = G;
+  async function xemDiem(ma, ten) {
+    const ds = ((await API.goi('docNhieu', { ds: [{ bang: 'CayNoiThat', loc: { 'Mã điểm': ma, 'Ngày': { tu: G.congNgay(API.ngay(), -30) } } }] })).CayNoiThat || [])
+      .sort((a, b) => (String(b['Ngày']) + (b['Giờ ghi'] || '') > String(a['Ngày']) + (a['Giờ ghi'] || '') ? 1 : -1));
+    const coAnh = ds.filter((r) => r['Ảnh']).length;
+    G.hop('🪴 ' + ten, `<p class="mo" style="margin-top:0">30 ngày gần nhất · ${ds.length} lần ghi · ${coAnh} lần có ảnh</p>` + (ds.length ? ds.map((r) => `<div class="the" style="padding:10px;margin-bottom:8px">
+        <div class="hang"><b class="gian">${esc(r['Việc'] || 'Tưới nước')}${r['Tên phân'] ? ' · ' + esc(r['Tên phân']) : ''}</b>${r['Bất thường'] === 'Có' ? '<span class="chip cam">🥀 Bất thường</span>' : ''}</div>
+        <div class="mo">${G.ngayVN(r['Ngày'])}${r['Giờ ghi'] ? ' · ' + esc(String(r['Giờ ghi']).slice(11, 16)) : ''} · ${esc(r['Số chậu tưới'] || 0)} chậu · ${esc(r['Người ghi'] || '')}</div>
+        ${r['Ghi chú'] ? `<div style="margin-top:4px">${esc(r['Ghi chú'])}</div>` : ''}
+        ${r['Ảnh'] ? `<div style="margin-top:6px">${G.xemAnh(r['Ảnh'])}</div>` : '<div class="mo" style="margin-top:4px">Không có ảnh</div>'}</div>`).join('') : G.trong('Chưa có lần ghi nào trong 30 ngày.')), null, true);
+  }
+  const nb0 = G.man.nb.fn;
+  G.man.nb.fn = async (loai, ...r) => { const out = await nb0(loai, ...r);
+    try { if (loai !== 'noithat') return out; const m = document.getElementById('noiDung'); if (!m) return out;
+      m.querySelectorAll('.muc').forEach((el) => { const b = el.querySelector('[data-p]'); const ten = el.querySelector('.gian b'); if (!b || !ten || el._xemAnh) return; el._xemAnh = 1;
+        const g = el.querySelector('.gian'); g.style.cursor = 'pointer'; g.insertAdjacentHTML('beforeend', '<div class="mo" style="color:var(--xanh)">📷 Bấm xem ảnh, lịch sử ›</div>');
+        g.onclick = () => G.chay(() => xemDiem(b.dataset.p, ten.textContent)); }); } catch (e) { console.warn(e); }
+    return out; };
+})();
