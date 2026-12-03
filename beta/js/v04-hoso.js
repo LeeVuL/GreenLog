@@ -47,7 +47,15 @@ table{width:100%;border-collapse:collapse}th{background:#E7EFE3;color:${DK};font
     <img src="${IMG('cover_aerial.jpg')}" style="display:block;margin:12mm auto 0;width:150mm;height:106mm;object-fit:cover"><div class="c b" style="position:absolute;bottom:14mm;left:0;right:0;font-size:15px;font-style:italic">PHÚ QUỐC, ${k.den.slice(0, 4)}</div></div></div>`;
 
   /* ---- (2) TRANG NHẬT KÝ HẰNG NGÀY ---- */
+  /* 03/12: nhật ký thi công là hồ sơ với nhà thầu → bỏ mọi việc của nhân viên nội bộ (Hiệp, Nghị): việc, phiếu, ảnh, phun bón, nhắc nhở, khó khăn, vườn ươm nội thất */
+  function boNoiBo(d) {
+    const nb = new Set(((S.dm && S.dm.nguoi) || []).filter((x) => /nội bộ/i.test(x.nhom || '')).map((x) => x.ten).concat(((S.dm && S.dm.congnhan) || []).filter((x) => /nội bộ/i.test((x.doi || '') + ' ' + (x.nhom || ''))).map((x) => x.ten)));
+    const laNB = (r) => /nội bộ/i.test(String(r['Đội'] || '') + ' ' + String(r['Giao đội'] || '') + ' ' + String(r['Giao cho'] || '')) || nb.has(r['Người ghi']) || nb.has(r['Người']) || nb.has(r['Giao cho']) || nb.has(r['Giao đội']) || nb.has(r['Người gửi']);
+    const o = {}; Object.keys(d).forEach((k) => { o[k] = Array.isArray(d[k]) ? d[k].filter((r) => !laNB(r)) : d[k]; });
+    o.VuonUomNoiThat = []; return o;
+  }
   function trangNK(d, ngay, k, stt) {
+    d = boNoiBo(d);
     const dd = d.DiemDanh.filter((r) => r['Ngày'] === ngay); const nlv = d.NgayLamViec.filter((r) => r['Ngày'] === ngay); const chot = nlv.filter((r) => r['Loại'] === 'Chốt ngày');
     const dem = (doi, b) => dd.filter((r) => (doi ? r['Đội'] === doi : true) && r['Buổi'] === b && /Có mặt/.test(r['Trạng thái (Có mặt/Vắng/Về sớm)'])).length;
     const cong = (doi) => dd.filter((r) => !doi || r['Đội'] === doi).reduce((a, r) => a + (+r['Công'] || 0), 0);
