@@ -41,9 +41,13 @@
   }
 
   /* ================= PHIẾU "SETUP CÂY NỘI THẤT" (mục 25) ================= */
-  const cayNT = () => S.dm.cay.filter((c) => /nội thất/i.test(c.nhom)).map((c) => c.ten);
+  const NT_PHO_BIEN = ['Trầu Bà', 'Trầu Bà Lá Xẻ (Monstera)', 'Trầu Bà Đế Vương', 'Kim Ngân', 'Phát Tài (Thiết Mộc Lan)', 'Phát Tài Núi', 'Bàng Singapore', 'Cau Tiểu Trâm', 'Cau Vàng (Cau Hawaii)', 'Cau Nhật', 'Cọ Lá Xẻ', 'Mật Cật', 'Ngũ Gia Bì', 'Hồng Môn', 'Lan Hồ Điệp', 'Phú Quý', 'Ngọc Ngân', 'Thường Xuân', 'Đuôi Công', 'Cao Su Cảnh', 'Thiên Điểu', 'Lưỡi Hổ', 'Kim Tiền', 'Lan Ý', 'Vạn Niên Thanh', 'Đại Phú Gia', 'Dương Xỉ'];
+  const chuanC = (t) => String(t || '').normalize('NFC').toLowerCase().replace(/\s*\(.*?\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
+  const cayNT = () => { const dm = S.dm.cay.filter((c) => /nội thất/i.test(c.nhom)).map((c) => c.ten); const co = new Set(dm.map(chuanC));
+    const them = NT_PHO_BIEN.filter((t) => { const k = chuanC(t); if (co.has(k)) return false; co.add(k); return true; });
+    return dm.concat(them).sort((a, b) => a.localeCompare(b, 'vi')); };
   G.taoSetupNT = () => hop('🪴 Phiếu setup cây nội thất', '<div id="f"></div><button class="nut chinh rong" id="l">Tạo phiếu, giao nội bộ</button>', (o, dong) => {
-    const lay = G.form(o.querySelector('#f'), [{ k: 'cay', nhan: 'Loại cây', loai: 'chonds', ds: ['Tùy chọn (nhân viên tự chọn)'].concat(cayNT()), bb: true }, { k: 'sl', nhan: 'Số lượng chậu', loai: 'so', bb: true }, { k: 'ly', nhan: 'Lý do', loai: 'chips', ds: ['Sự kiện', 'Thay cây hư', 'Yêu cầu bộ phận', 'Trang trí mới', 'Khác'], bb: true },
+    const lay = G.form(o.querySelector('#f'), [{ k: 'cay', nhan: 'Loại cây', loai: 'chonds', ds: ['Tùy chọn (nhân viên tự chọn)'].concat(cayNT()), choKhac: true, goiY: 'Bấm để chọn · gõ tên nếu không có', bb: true }, { k: 'sl', nhan: 'Số lượng chậu', loai: 'so', bb: true }, { k: 'ly', nhan: 'Lý do', loai: 'chips', ds: ['Sự kiện', 'Thay cây hư', 'Yêu cầu bộ phận', 'Trang trí mới', 'Khác'], bb: true },
       { k: 'kv', nhan: 'Mô tả khu vực setup', loai: 'mota', bb: true }, { k: 'han', nhan: 'Hạn', loai: 'ngaygio', bb: true }]);
     o.querySelector('#l').onclick = (e) => chay(async () => { const v = lay(); const cay = v.cay.ten || v.cay;
       const p = await API.goi('phieu.tao', { loaiPhieu: 'Setup cây nội thất', nguon: 'Trưởng bộ phận giao', nhom: 'Cây nội thất', loai: 'Setup cây nội thất', muc: 'Trung bình', vtKhac: v.kv, moTa: `Setup ${v.sl} chậu ${cay}. Lý do: ${v.ly}. Khu vực: ${v.kv}`, giao: 'Nhân viên nội bộ' });
@@ -52,7 +56,7 @@
   });
   G.baoXongSetup = (p) => { const ct = JSON.parse(p['Chi tiết setup'] || '{}');
     hop('Báo xong setup · ' + p['Mã phiếu'], `<p class="mo">Yêu cầu: ${esc(ct.sl)} chậu ${esc(ct.cay)} · ${esc(ct.kv)}</p><div id="f"></div><button class="nut chinh rong" id="l">Báo xong</button>`, (o, dong) => {
-      const lay = G.form(o.querySelector('#f'), [{ k: 'cay', nhan: 'Tên cây thực tế', loai: 'chonds', ds: cayNT(), bb: true }, { k: 'sl', nhan: 'Số lượng thực tế', loai: 'so', bb: true, gt: ct.sl }, { k: 'vt', nhan: 'Mô tả vị trí đặt', loai: 'mota', bb: true },
+      const lay = G.form(o.querySelector('#f'), [{ k: 'cay', nhan: 'Tên cây thực tế', loai: 'chonds', ds: cayNT(), choKhac: true, goiY: 'Bấm để chọn · gõ tên nếu không có', bb: true }, { k: 'sl', nhan: 'Số lượng thực tế', loai: 'so', bb: true, gt: ct.sl }, { k: 'vt', nhan: 'Mô tả vị trí đặt', loai: 'mota', bb: true },
         { k: 'tuVU', nhan: 'Cây lấy từ vườn ươm nội thất?', loai: 'chips', ds: ['Có', 'Không'], gt: 'Có', bb: true }, { k: 'anh', nhan: 'Ảnh sau setup', loai: 'anh', toiDa: 4 }]);
       o.querySelector('#l').onclick = (e) => chay(async () => { const v = lay(); const cay = v.cay.ten || v.cay;
         await API.goi('phieu.chuyen', { ma: p['Mã phiếu'], hd: 'xong', anh: v.anh, ghiChu: `${v.sl} chậu ${cay} · ${v.vt}` });

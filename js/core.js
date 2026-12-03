@@ -94,7 +94,7 @@
   G.chonCay = (chiTrong) => G.chonHaiBuoc('Chọn cây', nhomTheo(G.S.dm.cay.filter((c) => !chiTrong || c.trong !== 'Không'), (c) => c.nhom, (c) => ({ ma: c.ma, ten: c.ten, phu: c.kh, nhom: c.nhom })), { goiY: 'Tìm cây, tên Việt hoặc tên khoa học', choKhac: true });
   G.nhomThuoc = (t) => (/^\s*PHÂN BÓN/i.test(t.nhom || '') ? (/lá|kích thích|sinh trưởng|điều hòa/i.test(t.nhom) ? 'Phân bón lá, kích thích' : 'Phân bón gốc') : /thuốc/i.test(t.nhom) && !/phân bón lá/i.test(t.nhom) ? 'Thuốc bảo vệ thực vật' : /lá/i.test(t.nhom) ? 'Phân bón lá, kích thích' : /phân/i.test(t.nhom) ? 'Phân bón gốc' : 'Phụ gia, khác');
   G.chonThuoc = () => G.chonHaiBuoc('Chọn thuốc / phân', nhomTheo(G.S.dm.thuoc.filter((t) => t.tt !== 'Ngưng dùng'), G.nhomThuoc, (t) => ({ ma: t.ma, ten: t.ten, phu: (t.tt === 'Chờ duyệt' ? 'Chờ duyệt · ' : '') + 'cách ly ' + t.cachLy + ' ngày', t })), { goiY: 'Tìm tên thuốc, phân' });
-  G.chonDS = (tieuDe, ds) => G.chonHaiBuoc(tieuDe, [{ ten: tieuDe, ds: ds.map((x) => (typeof x === 'string' ? { ten: x } : x)) }]);
+  G.chonDS = (tieuDe, ds, choKhac) => G.chonHaiBuoc(tieuDe, [{ ten: tieuDe, ds: ds.map((x) => (typeof x === 'string' ? { ten: x } : x)) }], choKhac ? { choKhac: true, goiY: 'Tìm hoặc gõ tên cây' } : undefined);
 
   /* ô chọn: nút hiện giá trị đã chọn, bấm mở bộ chọn */
   G.oChon = function (goc, nhan, moBoChon, giaTri) {
@@ -253,7 +253,7 @@
       if (t.loai === 'vitri') st[i] = G.oChon(el, 'Bấm để chọn vị trí (cụm → vị trí)', () => G.chonViTri(t.opt), t.gt);
       if (t.loai === 'cay') st[i] = G.oChon(el, 'Bấm để chọn cây (nhóm → cây)', () => G.chonCay(true), t.gt);
       if (t.loai === 'loi') st[i] = G.oChon(el, 'Bấm để chọn (nhóm → mục)', G.chonLoi, t.gt);
-      if (t.loai === 'chonds') st[i] = G.oChon(el, t.goiY || 'Bấm để chọn', () => G.chonDS(t.nhan, t.ds), t.gt);
+      if (t.loai === 'chonds') st[i] = G.oChon(el, t.goiY || 'Bấm để chọn', () => G.chonDS(t.nhan, t.ds, t.choKhac), t.gt);
       if (t.loai === 'anh') st[i] = G.oAnh(el, { batBuoc: t.bb, toiDa: t.toiDa || 6 });
       if (t.loai === 'mota') G.mic(goc.querySelector(`[data-micf="${i}"]`), el);
     });
