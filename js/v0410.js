@@ -73,7 +73,7 @@
         html += G.lang && G.lang() === 'en' ? `<div class="bang-cl">⚠ <b>Pesticide re-entry period</b>: ${esc(ten.slice(0, 12).join(', '))}${ten.length > 12 ? '…' : ''} until ${G.ngayVN(den).slice(0, 5)}. Tiles marked ⚠ are still restricted.</div>` : `<div class="bang-cl">⚠ <b>Đang cách ly thuốc</b>: ${esc(ten.slice(0, 12).join(', '))}${ten.length > 12 ? '…' : ''} đến ${G.ngayVN(den).slice(0, 5)}. Ô có dấu ⚠ là vị trí còn cách ly.</div>`; }
       html += `<div class="chon boc">${cums.map((c) => `<button type="button" data-cum="${esc(c)}" class="${st.cum === c ? 'dang' : ''}">${esc(c)}</button>`).join('')}</div>`;
       const nhieuMat = villa && trong.length > new Set(trong.map((v) => v.kv)).size;
-      if (opt.coMat !== false && nhieuMat) html += `<div class="buoc-nho">Chọn mặt nhanh cho cả cụm</div><div class="chon">${['Cả 3', 'Trước', 'Hông', 'Sau'].map((x) => `<button type="button" data-mat="${x}" class="${(st.mat || 'Cả 3') === x ? 'dang' : ''}">${x}</button>`).join('')}</div>`;
+      if (opt.coMat !== false && nhieuMat) html += `<div class="buoc-nho">Chọn mặt · bấm villa nào thì chọn mặt đó của villa ấy · muốn chọn hết bấm "Chọn cả cụm"</div><div class="chon">${['Cả 3', 'Trước', 'Hông', 'Sau'].map((x) => `<button type="button" data-mat="${x}" class="${(st.mat || 'Cả 3') === x ? 'dang' : ''}">${x}</button>`).join('')}</div>`;
       html += `<div class="nhom-nut" style="margin:4px 0 8px"><button type="button" class="nut nho" id="caCum">Chọn cả cụm</button><button type="button" class="nut nho" id="boCum">Bỏ chọn cụm</button></div>`;
       if (villa) {
         const nhom = {}; trong.forEach((v) => { (nhom[v.kv] = nhom[v.kv] || []).push(v); });
@@ -94,13 +94,8 @@
       }
       goc.innerHTML = html;
       goc.querySelectorAll('[data-cum]').forEach((b) => { b.onclick = () => { st.cum = b.dataset.cum; ve(); }; });
-      goc.querySelectorAll('[data-mat]').forEach((b) => { b.onclick = () => {
-        const mat = b.dataset.mat; const cua = trong.filter((v) => mat === 'Cả 3' || G.mat(v.ten) === mat);
-        if (st.mat === mat && st._matTu === st.cum + '|' + mat && cua.some((v) => st.chon.has(v.ma))) { cua.forEach((v) => st.chon.delete(v.ma)); st._matTu = ''; doi(); return ve(); }
-        st.mat = mat; const daLam = cua.filter((v) => !st.chon.has(v.ma) && daXong(v.ma)); const them = cua.filter((v) => !st.chon.has(v.ma) && !daXong(v.ma));
-        if (them.length) { them.forEach((v) => st.chon.add(v.ma)); st._matTu = st.cum + '|' + mat; doi(); }
-        if (daLam.length) bao(`Giữ nguyên ${daLam.length} vị trí đã xong`);
-        ve(); }; });
+      /* 03/12: chọn mặt chỉ đổi cách chọn (bấm villa nào thì chọn mặt đó của villa ấy), KHÔNG tự chọn cả cụm; muốn chọn hết thì bấm "Chọn cả cụm" */
+      goc.querySelectorAll('[data-mat]').forEach((b) => { b.onclick = () => { const mat = b.dataset.mat; st.mat = mat; st._mat = mat === 'Cả 3' ? '' : mat; st._matTu = ''; ve(); }; });
       const hopLe = (v) => !st._mat || !villa || G.mat(v.ten) === st._mat;
       goc.querySelector('#caCum').onclick = () => { const vs = trong.filter(hopLe).filter((v) => !st.chon.has(v.ma)); themChon(vs); ve(); };
       goc.querySelector('#boCum').onclick = () => { trong.forEach((v) => st.chon.delete(v.ma)); doi(); ve(); };
