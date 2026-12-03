@@ -148,6 +148,9 @@
       m.innerHTML = `<div class="nhom-nut" style="margin-bottom:10px"><a class="nut" href="#/homnay">‹ Hôm nay</a></div><div class="luoi-tq">${html.join('')}</div>`; return; }
     const d = await G.docNhieu([{ bang: 'GiaoViecNgay', loc: { 'Ngày': ngay } }, { bang: 'NgayLamViec', loc: { 'Ngày': ngay } }, { bang: 'DiemDanh', loc: { 'Ngày': ngay } }, { bang: 'Phieu', gioiHan: 500 }, { bang: 'ViecPhatSinh', loc: { 'Ngày': ngay } }]);
     Object.keys(d).forEach((x) => { d[x] = d[x] || []; });
+    /* 03/12: "Vận chuyển" hiện Xong khi đội đã gửi số chuyến hôm đó (trước đây chỉ đổi khi tổ trưởng mở Hôm nay của mình) */
+    try { const vc = await G.doc('VanChuyen', { 'Ngày': ngay }); d.GiaoViecNgay.forEach((g) => { if (/^HN:CN04/.test(g['Mã nguồn'] || '') && g['Trạng thái'] !== 'Xong') {
+      const n = vc.filter((r) => r['Đội'] === g['Đội']).reduce((a, r) => a + (+r['Số chuyến'] || 0), 0); if (n > 0) { g['Trạng thái'] = 'Xong'; g._soChuyen = n; } } }); } catch (e) { /* bỏ qua */ }
     const tt = await G.trangThaiHomNay(ngay).catch(() => ({}));
     const sang = d.DiemDanh.filter((r) => r['Buổi'] === 'Sáng'); const coMat = new Set(sang.filter((r) => /Có mặt/.test(r[TT_DD])).map((r) => r['Mã CN']));
     const db = G.thieuDinhBien(sang.length ? coMat : null, S.dm.khu);
