@@ -2,8 +2,10 @@
 (function () {
   const API = window.GL_API; const G = window.GL; const S = G.S; const { esc, chay, bao } = G;
   let AV = null;
-  const napAV = async () => { if (AV) return AV; AV = {}; try { (await G.doc('AnhDaiDien')).forEach((r) => { AV[r['Tên']] = r['Ảnh'] ? API.anhUrl(Array.isArray(r['Ảnh']) ? r['Ảnh'][0] : String(r['Ảnh']).split('|')[0]) : ''; }); } catch (e) { /* chưa có bảng */ } return AV; };
-  G.anhNguoi = (ten) => (AV && AV[ten]) || '';
+  /* 03/12: so tên không phân biệt kiểu gõ dấu (Unicode dựng sẵn / tổ hợp) và khoảng trắng thừa */
+  const chuanTen = (t) => String(t || '').normalize('NFC').replace(/\s+/g, ' ').trim(); G.chuanTen = chuanTen;
+  const napAV = async () => { if (AV) return AV; AV = {}; try { (await G.doc('AnhDaiDien')).forEach((r) => { AV[chuanTen(r['Tên'])] = r['Ảnh'] ? API.anhUrl(Array.isArray(r['Ảnh']) ? r['Ảnh'][0] : String(r['Ảnh']).split('|')[0]) : ''; }); } catch (e) { /* chưa có bảng */ } return AV; };
+  G.anhNguoi = (ten) => (AV && AV[chuanTen(ten)]) || '';
   G.avatar = (ten, px) => { const u = G.anhNguoi(ten); px = px || 32; if (!u && G.tenHT && G.tenHT(ten) !== ten) ten = 'TB'; return u ? `<img class="av-img" src="${esc(u)}" alt="" style="width:${px}px;height:${px}px">` : `<span class="av-chu" style="width:${px}px;height:${px}px;font-size:${Math.round(px * 0.45)}px">${esc((String(ten || '?').split(' ').pop() || '?')[0])}</span>`; };
   const gan = () => { const b = document.getElementById('nutTk'); if (!b || !S.u) return; const u = G.anhNguoi(S.u.ten); if (!u && G.laAnhVu() && !b.querySelector('img')) b.textContent = 'TB'; if (u && !b.querySelector('img')) b.innerHTML = `<img src="${esc(u)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%">`; };
   const khungFn = G.khung;
@@ -33,7 +35,7 @@
   });
   /* màn Thêm: thẻ tài khoản; Trưởng bộ phận đổi ảnh cho mọi người */
   const theTK = async () => { const m = document.getElementById('noiDung'); if (!m || m.querySelector('.the-tk') || m.querySelector('.dang-tai')) return; await napAV(); if (m.querySelector('.the-tk')) return;
-    const ds = G.laAnhVu() ? [...new Set([S.u.ten].concat((S.dm.nguoi || []).map((x) => x.ten)).concat((S.dm.congnhan || []).filter((x) => x.tt !== 'Đã nghỉ').map((x) => x.ten)).filter(Boolean))] : [S.u.ten];
+    const ds = G.laAnhVu() ? [...new Map([S.u.ten].concat((S.dm.nguoi || []).map((x) => x.ten)).concat((S.dm.congnhan || []).filter((x) => x.tt !== 'Đã nghỉ').map((x) => x.ten)).filter(Boolean).map((t) => [chuanTen(t), t])).values()] : [S.u.ten];
     m.insertAdjacentHTML('afterbegin', `<div class="the the-tk" data-giu-ten><div style="display:flex;align-items:center;gap:12px">${G.avatar(S.u.ten, 56)}<div class="gian"><b>${esc(S.u.ten)}</b><div class="mo">${esc(S.u.vaiTro || S.u.nhom || '')}</div></div><button class="nut nho" data-av="${esc(S.u.ten)}">Đổi ảnh đại diện</button></div>
       ${ds.length > 1 ? `<details style="margin-top:10px"><summary class="mo">Ảnh đại diện của mọi người (${ds.length - 1})</summary><div class="ds">${ds.slice(1).map((t) => `<div class="muc" style="gap:10px">${G.avatar(t, 36)}<div class="gian">${esc(t)}</div><button class="nut nho" data-av="${esc(t)}">Đổi</button></div>`).join('')}</div></details>` : ''}</div>`);
     m.querySelectorAll('[data-av]').forEach((b) => { b.onclick = () => G.doiAnhDaiDien(b.dataset.av); });

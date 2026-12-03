@@ -487,7 +487,9 @@
   const catDong = (x, t, w) => { const tu = String(t).split(' '); const out = []; let d = ''; tu.forEach((a) => { const th = d ? d + ' ' + a : a; if (x.measureText(th).width > w && d) { out.push(d); d = a; } else d = th; }); if (d) out.push(d); return out; };
   G.anhNgay = async (loai, doi, coAnh) => {
     const ngay = hn(); const cuoi = loai === 'cuoi';
-    const [gv, dd, du, ph, ps, tk] = await Promise.all([G.doc('GiaoViecNgay', { 'Ngày': ngay, 'Đội': doi }), G.doc('DiemDanh', { 'Ngày': ngay }), G.doc('DuyetCong', { 'Ngày': ngay }), G.doc('Phieu', {}, 2000).catch(() => []), G.doc('ViecPhatSinh', { 'Ngày': ngay }).catch(() => []), G.doc('TickDinhKy', { 'Ngày': ngay }).catch(() => [])]);
+    /* 03/12: ảnh gửi nhóm luôn đọc số mới nhất từ máy chủ (không dùng bản lưu trên máy) — trước đây có lúc thiếu điểm danh chiều và ảnh */
+    const docM = async (bang, loc, gh) => { try { return (await API.goi('docNhieu', { ds: [{ bang, loc, gioiHan: gh, moi: true }] }))[bang] || []; } catch (e) { return G.doc(bang, loc, gh); } };
+    const [gv, dd, du, ph, ps, tk] = await Promise.all([docM('GiaoViecNgay', { 'Ngày': ngay, 'Đội': doi }), docM('DiemDanh', { 'Ngày': ngay }), docM('DuyetCong', { 'Ngày': ngay }), docM('Phieu', {}, 2000).catch(() => []), docM('ViecPhatSinh', { 'Ngày': ngay }).catch(() => []), docM('TickDinhKy', { 'Ngày': ngay }).catch(() => [])]);
     const sang = dd.filter((r) => r['Đội'] === doi && r['Buổi'] === 'Sáng' && /Có mặt/.test(r[TT_DD] || '')).length; const chieu = dd.filter((r) => r['Đội'] === doi && r['Buổi'] === 'Chiều' && /Có mặt/.test(r[TT_DD] || '')).length;
     const phN = ph.filter((p) => p['Giao cho'] === doi && (String(p['Giờ tạo']).slice(0, 10) === ngay || String(p['Giờ xong'] || '').slice(0, 10) === ngay) && !gv.some((g) => g['Mã nguồn'] === 'P:' + p['Mã phiếu']));
     const viec = gv.map((g) => ({ ten: g['Nội dung'], vt: g['Vị trí'] || '', ng: String(g['Người'] || '').split(', ').filter(Boolean).length, tt: g['Trạng thái'] || 'Chưa làm', ly: g['Lý do'] || '', pt: g['Tiến độ'], bd: g['Bắt đầu'] }))
@@ -498,7 +500,11 @@
     const W = 1080; const P = 48; const cv = document.createElement('canvas'); const x = cv.getContext('2d'); const F = (s, b) => `${b ? 700 : 500} ${s}px "Be Vietnam Pro", system-ui, sans-serif`;
     /* đo chiều cao */
     x.font = F(30, true); const dongViec = viec.map((v) => { x.font = F(30, true); const l1 = catDong(x, v.ten, W - P * 2 - 200); x.font = F(24); const l2 = v.vt ? catDong(x, v.vt + (v.ng ? ' · ' + v.ng + ' người' : ''), W - P * 2 - 70) : v.ng ? [v.ng + ' người'] : []; return { v, l1, l2, h: 20 + l1.length * 40 + l2.length * 32 + 18 }; });
-    const anhDs = coAnh === false ? [] : (cuoi ? anhHT : anhTT).slice(0, cuoi ? 4 : 1);
+    /* 03/12: ảnh kết quả gồm ảnh tập thể đầu ca + ảnh minh chứng việc hằng ngày (cụm, tưới, vườn ươm…) + việc định kỳ + phiếu */
+    const maHN = gv.map((g) => String(g['Mã nguồn'] || '')).filter((n) => /^HN:/.test(n)).map((n) => n.split(':')[1]);
+    const vhn = cuoi && maHN.length ? (await docM('ViecHangNgay', { 'Ngày': ngay }).catch(() => [])).filter((r) => maHN.includes(r['Mã việc']) && (!r['Đội'] || r['Đội'] === doi)) : [];
+    const anhCuoi = anhTT.slice(0, 1).concat(vhn.flatMap((r) => API.dsAnh(r['Ảnh'])), anhHT);
+    const anhDs = coAnh === false ? [] : (cuoi ? [...new Set(anhCuoi)] : anhTT).slice(0, cuoi ? 4 : 1);
     const hAnh = anhDs.length ? (cuoi ? (anhDs.length > 2 ? 2 : 1) * 330 + 20 : 420) : 0;
     const H = 230 + 110 + dongViec.reduce((a, d) => a + d.h, 0) + (viec.length ? 0 : 80) + hAnh + 120;
     cv.width = W; cv.height = H; x.fillStyle = '#F3F5F1'; x.fillRect(0, 0, W, H);
@@ -518,7 +524,7 @@
       if (cuoi || v.tt !== 'Chưa làm') { const nhan = ok ? 'Xong' : mot ? (v.pt ? `Đang làm ~${v.pt}%` : 'Một phần') : 'Chưa làm'; x.font = F(24, true); const tw = x.measureText(nhan).width; x.fillStyle = ok ? '#E3F1E6' : mot ? '#FBEFD5' : '#F6E0DC'; x.beginPath(); x.roundRect(W - P - tw - 46, y + 18, tw + 28, 40, 20); x.fill(); x.fillStyle = ok ? '#2E7D4F' : mot ? '#9A6A12' : '#B3412F'; x.fillText(nhan, W - P - tw - 32, y + 46);
         if (v.ly && !ok) { x.font = F(22); x.fillStyle = '#9A6A12'; const l = 'Lý do: ' + v.ly; x.fillText(l, W - P - x.measureText(l).width - 18, y + 84); } }
       y += d.h; });
-    if (anhDs.length) { const im = (await Promise.all(anhDs.map((a) => taiAnh(API.anhUrl(a))))).filter(Boolean); y += 10;
+    if (anhDs.length) { const im = (await Promise.all(anhDs.map((a) => taiAnh(/^(data:|https?:|img\/|icons\/)/.test(String(a).trim()) ? API.anhUrl(a) : 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(String(a).trim()) + '=w800')))).filter(Boolean); y += 10;
       const ve = (i, x0, y0, w, h) => { const r = Math.max(w / i.width, h / i.height); const sw = w / r, sh = h / r; x.save(); x.beginPath(); x.roundRect(x0, y0, w, h, 16); x.clip(); x.drawImage(i, (i.width - sw) / 2, (i.height - sh) / 2, sw, sh, x0, y0, w, h); x.restore(); };
       if (!cuoi && im[0]) ve(im[0], P, y, W - P * 2, 400);
       if (cuoi) im.forEach((i, k) => { const c = im.length === 1 ? 1 : 2; const w = (W - P * 2 - (c - 1) * 20) / c; ve(i, P + (k % c) * (w + 20), y + Math.floor(k / c) * 330, w, 310); });

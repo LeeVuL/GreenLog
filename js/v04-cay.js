@@ -172,7 +172,12 @@
   const DV_KY = () => S.dm.dauviec.filter((v) => /^DV0[1-8]$/.test(v.ma) || v.ma === 'DV37' || v.ma === 'DV38');
   G.kiemKy = () => (G._kiemKyP = G._kiemKyP || kiemKy1().finally(() => { setTimeout(() => { G._kiemKyP = null; }, 5000); }));
   const kiemKy1 = async () => { // gọi khi mở app: nếu đã sang kỳ mới mà kỳ cũ chưa có dòng → tạo dòng "Chờ Trưởng bộ phận duyệt kết thúc"
-    if (!G.laAnhVu()) return; const kt = kyTruoc(); const ds = await G.doc('KyDinhKy');
+    if (!G.laAnhVu()) return; const kt = kyTruoc();
+    /* 03/12: đọc thẳng máy chủ (bản lưu trên máy có thể cũ → tạo nhầm dòng "Chờ duyệt" cho kỳ đã khóa) */
+    let ds; try { ds = (await API.goi('docNhieu', { ds: [{ bang: 'KyDinhKy', moi: true }] })).KyDinhKy || []; } catch (e) { return; }
+    const CHO = 'Chờ Trưởng bộ phận duyệt kết thúc';
+    for (const ky of [...new Set(ds.filter((r) => r['Trạng thái'] === 'Đã khóa').map((r) => r['Kỳ']))]) // dọn dòng chờ duyệt trùng của kỳ đã khóa
+      if (ds.some((r) => r['Kỳ'] === ky && r['Trạng thái'] === CHO)) { await API.goi('xoa', { bang: 'KyDinhKy', khoa: { 'Kỳ': ky, 'Trạng thái': CHO } }).catch(() => {}); ds = ds.filter((r) => !(r['Kỳ'] === ky && r['Trạng thái'] === CHO)); }
     if (!ds.some((r) => r['Kỳ'] === S.dm.ky.ten)) await API.goi('ghi', { imLang: true, bang: 'KyDinhKy', dong: { 'Kỳ': S.dm.ky.ten, 'Từ': S.dm.ky.tu, 'Đến': S.dm.ky.den, 'Trạng thái': 'Đang chạy', 'Tạo lúc': API.bayGio(), 'Ghi chú': 'Tự tạo ngày 20 đủ việc định kỳ và vị trí' } }).catch(() => {});
     if (!ds.some((r) => r['Kỳ'] === kt.ten)) await API.goi('ghi', { imLang: true, bang: 'KyDinhKy', dong: { 'Kỳ': kt.ten, 'Từ': kt.tu, 'Đến': kt.den, 'Trạng thái': 'Chờ Trưởng bộ phận duyệt kết thúc', 'Tạo lúc': API.bayGio() } }).catch(() => {});
     else { const r = ds.find((x) => x['Kỳ'] === kt.ten); if (r['Trạng thái'] === 'Đang chạy') await API.goi('sua', { imLang: true, bang: 'KyDinhKy', khoa: { 'Kỳ': kt.ten }, doi: { 'Trạng thái': 'Chờ Trưởng bộ phận duyệt kết thúc' } }).catch(() => {}); }
@@ -182,7 +187,7 @@
     await G.kiemKy();
     const m = G.khung('Kỳ định kỳ (20 → 19)', 'Ngày 20 app tự tạo kỳ mới · kỳ cũ chờ Trưởng bộ phận duyệt kết thúc', '#/');
     const kt = kyTruoc(); const [ds, tk] = await Promise.all([G.doc('KyDinhKy'), G.doc('TickDinhKy', { 'Kỳ': kt.ten })]);
-    const r = ds.find((x) => x['Kỳ'] === kt.ten) || {}; const khoa = r['Trạng thái'] === 'Đã khóa';
+    const r = ds.find((x) => x['Kỳ'] === kt.ten && x['Trạng thái'] === 'Đã khóa') || ds.find((x) => x['Kỳ'] === kt.ten) || {}; const khoa = r['Trạng thái'] === 'Đã khóa';
     const kq = DV_KY().map((v) => { const vt = G.dsVT(v.ma); const xong = new Set(tk.filter((t) => t['Mã việc'] === v.ma && (t['Trạng thái'] || 'Xong') === 'Xong').map((t) => t['Mã vị trí'])); return { v, tong: vt.length, xong: vt.filter((x) => xong.has(x.ma)).length, thieu: vt.filter((x) => !xong.has(x.ma)) }; });
     m.innerHTML = `<div class="the"><div class="hang"><div class="gian"><b>Giai đoạn làm quen</b><div class="mo">Bật: cho phép bỏ việc sót của kỳ cũ, bắt đầu mới ở kỳ mới. Tắt: bắt buộc làm dồn (việc thiếu hiện ở cả 2 kỳ, làm xong tính cho kỳ cũ trước).</div></div>
         <div class="chon" style="margin:0">${['Bật', 'Tắt'].map((x) => `<button data-lq="${x}" class="${(G.lamQuen() ? 'Bật' : 'Tắt') === x ? 'dang' : ''}">${x}</button>`).join('')}</div></div></div>

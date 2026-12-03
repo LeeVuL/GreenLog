@@ -72,7 +72,8 @@
       let link = ''; let tien = ''; let suy = ''; let thuCong = false; let ma = '';
       if (/^HN:/.test(nguon) && LINK_HN[nguon.split(':')[1]]) { ma = nguon.split(':')[1]; link = LINK_HN[ma] || ''; const x = tt[link];
         if (x) { const ds = x.ds || [];
-          if (ma === 'DV10' || ma === 'DV11') { const n = new Set(ds.map((r) => r['Cụm'])).size; tien = `${n}/${cumAll.size} cụm`; suy = n >= cumAll.size ? 'xong' : 'dang'; }
+          if (ma === 'DV11') { const n = new Set(ds.map((r) => r['Cụm'])).size; tien = `${n} cụm đã nhổ`; suy = n > 0 ? 'xong' : ''; } /* 03/12: nhổ cỏ là việc duy trì — có làm trong ngày là Xong */
+          else if (ma === 'DV10') { const n = new Set(ds.map((r) => r['Cụm'])).size; tien = `${n}/${cumAll.size} cụm`; suy = n >= cumAll.size ? 'xong' : 'dang'; }
           else if (ma === 'DV09') { const n = new Set(ds.map((r) => r['Mã vị trí'])).size; tien = `${n}/${vtAll} vị trí`; suy = n >= vtAll ? 'xong' : 'dang'; }
           else if (ma === 'DV12') { const n = new Set(ds.map((r) => r['Mã đồng hồ'])).size; tien = `${n}/2 đồng hồ`; suy = n >= 2 ? 'xong' : 'dang'; }
           else if (ma === 'DV17') { tien = (G.klViec ? G.klViec(link, ds) : '') || 'đã ghi'; suy = 'xong'; }

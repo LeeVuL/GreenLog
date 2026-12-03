@@ -118,7 +118,7 @@
     d.CongNhanDangKy.forEach((x) => cho.push(['Đăng ký công nhân · ' + x['Họ và tên'], 'congnhan']));
     d.DeXuatThuoc.forEach((x) => cho.push(['Đề xuất thuốc · ' + x['Tên thuốc/phân'], 'thuoc']));
     d.DaoTao.filter((x) => /Chờ duyệt/.test(x['Trạng thái'] || '')).forEach((x) => cho.push(['Đào tạo · ' + x['Nội dung'] + ' (' + x['Trạng thái'] + ')', 'daotao/' + encodeURIComponent(x['Mã ĐT'])]));
-    d.KyDinhKy.filter((x) => x['Trạng thái'] === 'Chờ Trưởng bộ phận duyệt kết thúc').forEach((x) => cho.push(['Kết thúc kỳ ' + x['Kỳ'], 'kydinhky']));
+    d.KyDinhKy.filter((x) => x['Trạng thái'] === 'Chờ Trưởng bộ phận duyệt kết thúc' && !d.KyDinhKy.some((y) => y['Kỳ'] === x['Kỳ'] && y['Trạng thái'] === 'Đã khóa')).forEach((x) => cho.push(['Kết thúc kỳ ' + x['Kỳ'], 'kydinhky']));
     d.NgayLamViec.filter((x) => x['Loại'] === 'Chốt ngày' && x['Trạng thái'] === 'Chờ anh chốt').forEach((x) => cho.push(['Chốt ngày · ' + x['Đội'], 'homnay']));
     /* 30/11: thêm tăng ca, thuốc bổ sung, email sự kiện chờ duyệt */
     try { const [tc, kt, skc] = await Promise.all([G.doc('TangCa', { 'Ngày': ngayHN }).catch(() => []), Promise.resolve((S.dm.thuoc || []).filter((t) => t.kho === 'Chờ duyệt bổ sung')), G.doc('SuKienCho').catch(() => [])]);

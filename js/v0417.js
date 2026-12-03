@@ -681,3 +681,51 @@
         g.onclick = () => G.chay(() => xemDiem(b.dataset.p, ten.textContent)); }); } catch (e) { console.warn(e); }
     return out; };
 })();
+
+/* ============ 03/12 · "⚠ Cỏ cao chỗ này": Trưởng bộ phận báo khi đi kiểm tra → hôm sau "Nhổ cỏ dại" lên đầu gợi ý của tổ trưởng
+   kèm các chỗ ưu tiên; tổ trưởng ghi nhổ cỏ ở chỗ đó thì tự hết (lưu ở NhacNho, Loại = Cỏ cao) ============ */
+(function () {
+  const G = window.GL; const API = window.GL_API; const S = G && G.S; if (!G || !G.man || !G.man.cum) return; const { esc, chay } = G;
+  const DOI = 'Đội khu vực';
+  const moCoCao = async () => (await G.doc('NhacNho', { 'Loại': 'Cỏ cao' }).catch(() => [])).filter((x) => !/Đã xong|Bỏ/.test(x['Trạng thái'] || ''));
+  const vtCua = (ma) => (S.dm.vitri || []).find((v) => v.ma === ma) || {};
+  /* tự hết: có ghi Nhổ cỏ dại ở đúng vị trí đó (hoặc cả cụm) từ ngày báo trở đi */
+  async function donCoCao() {
+    const ds = await moCoCao(); if (!ds.length) return ds;
+    const tu = ds.map((x) => String(x['Ngày'] || x['Giờ ghi'] || '').slice(0, 10)).sort()[0] || API.ngay();
+    const ghi = await G.doc('ViecHangNgay', { 'Mã việc': 'DV11', 'Ngày': { tu } }).catch(() => []); const con = [];
+    for (const x of ds) { const ng = String(x['Ngày'] || x['Giờ ghi'] || '').slice(0, 10); const v = vtCua(x['Mã vị trí']);
+      const tg = (g) => (String(g['Giờ ghi'] || '').length >= 16 ? String(g['Giờ ghi']) : g['Ngày'] + ' ' + (String(g['Giờ'] || '').slice(-8) || '23:59')); const moc = String(x['Giờ ghi'] || ng + ' 00:00');
+      const r = ghi.find((g) => g['Ngày'] >= ng && tg(g) >= moc && g['Cụm'] === v.cum && (!g['Mã vị trí'] || String(g['Mã vị trí']).split(',').map((t) => t.trim()).includes(x['Mã vị trí'])));
+      if (r) await API.goi('sua', { bang: 'NhacNho', khoa: { 'Mã': x['Mã'] }, doi: { 'Trạng thái': 'Đã xong', 'Xử lý': 'Đã nhổ cỏ ' + G.ngayVN(r['Ngày']) + (r['Người ghi'] ? ' · ' + r['Người ghi'] : '') } }).catch(() => {});
+      else con.push(x); }
+    return con;
+  }
+  G.donCoCao = donCoCao;
+  function baoCoCao(xong) {
+    G.hop('⚠ Cỏ cao chỗ này', '<p class="mo" style="margin-top:0">Ngày mai việc "Nhổ cỏ dại" của Đội khu vực sẽ lên đầu, ghi rõ chỗ này. Tổ trưởng ghi nhổ cỏ ở đây thì tự hết.</p><div id="f"></div><button class="nut chinh rong" id="l">Báo</button>', (o, dong) => {
+      const lay = G.form(o.querySelector('#f'), [{ k: 'vt', nhan: 'Vị trí', loai: 'vitri', bb: true }, { k: 'anh', nhan: 'Ảnh (không bắt buộc)', loai: 'anh', tuyChon: true, toiDa: 2 }, { k: 'gc', nhan: 'Ghi chú', loai: 'chu', goiY: 'vd: cỏ trổ bông, cao quá đầu gối' }]);
+      o.querySelector('#l').onclick = (e) => chay(async () => { const v = lay(); if (!v.vt || !v.vt.ma) throw new Error('Chọn vị trí cụ thể');
+        await API.goi('ghi', { bang: 'NhacNho', dong: { 'Mã': G.ma('NN'), 'Ngày': '', 'Loại': 'Cỏ cao', 'Nguồn': 'Trưởng bộ phận kiểm tra', 'Nội dung': '🌿 Cỏ cao: ' + v.vt.ten + (v.gc ? ' · ' + v.gc : ''), 'Mã vị trí': v.vt.ma, 'Ảnh': v.anh || [], 'Giao đội': DOI, 'Hạn': G.congNgay(API.ngay(), 1), 'Trạng thái': 'Mới', 'Người ghi': '' } });
+        dong(); G.bao('Đã báo cỏ cao: ' + v.vt.ten); if (xong) xong(); }, e.target);
+    }, true);
+  }
+  G.baoCoCao = baoCoCao;
+  /* nút trên màn Nhổ cỏ dại (chỉ Trưởng bộ phận) + danh sách chỗ đang báo */
+  const c0 = G.man.cum.fn;
+  G.man.cum.fn = async (maViec, ...r) => { const out = await c0(maViec, ...r);
+    try { if (maViec !== 'DV11') return out; const m = document.getElementById('noiDung'); if (!m || m.querySelector('.co-cao')) return out;
+      const con = await donCoCao(); const anh = G.laAnhVu();
+      if (!anh && !con.length) return out;
+      m.insertAdjacentHTML('afterbegin', `<div class="the co-cao" style="border-left:4px solid var(--cam)"><div class="hang"><b class="gian">⚠ Chỗ cỏ cao cần ưu tiên (${con.length})</b>${anh ? '<button class="nut nho" id="baoCo">⚠ Cỏ cao chỗ này</button>' : ''}</div>
+        ${con.length ? con.map((x) => `<div class="mo" style="margin-top:4px">• ${esc(vtCua(x['Mã vị trí']).ten || x['Nội dung'])} <span class="chip">${esc(vtCua(x['Mã vị trí']).cum || '')}</span> · báo ${G.ngayVN(String(x['Ngày'] || x['Giờ ghi']).slice(0, 10)).slice(0, 5)}</div>`).join('') : '<div class="mo">Chưa có chỗ nào đang báo.</div>'}</div>`);
+      const b = m.querySelector('#baoCo'); if (b) b.onclick = () => baoCoCao(() => G.taiLai()); } catch (e) { console.warn(e); }
+    return out; };
+  /* gợi ý đầu ngày của Đội khu vực: Nhổ cỏ dại lên đầu, ghi các chỗ ưu tiên */
+  const gy = G.goiYNgay;
+  if (gy) G.goiYNgay = async (doi, ngay) => { const out = await gy(doi, ngay);
+    try { if (doi !== DOI) return out; const con = await donCoCao(); if (!con.length) return out;
+      const i = out.findIndex((x) => /^HN:DV11/.test(x.ma || '')); if (i < 0) return out; const x = out.splice(i, 1)[0];
+      x.vt = '⚠ Ưu tiên: ' + con.map((c) => vtCua(c['Mã vị trí']).ten || '').filter(Boolean).join(', '); x.nguon = '⚠ Trưởng bộ phận báo cỏ cao'; out.unshift(x); } catch (e) { console.warn(e); }
+    return out; };
+})();
