@@ -63,7 +63,7 @@
     const thieu = []; if (!dc.some((x) => x['Đội'] === doi)) thieu.push(['Điểm danh chiều', 'diemdanh']); /* 0.4.9 mục 162: chỉ đòi số chuyến khi kế hoạch hôm nay của đội có việc vận chuyển */ if (!vc.length && gv.some((g) => /vận chuyển|vanchuyen|CN04/i.test((g['Nội dung'] || '') + ' ' + (g['Mã nguồn'] || '') + ' ' + (g['Mã việc'] || '')))) thieu.push(['Số chuyến vận chuyển', 'vanchuyen']);
     /* 0.4.7 mục 129: số nước do khách sạn theo dõi, không bắt nhà thầu ghi khi chốt ngày */
     if (tuoi.length < S.dm.vitri.filter((v) => v.ap === 'Có').length && doi === 'Đội khu vực') thieu.push([`Tưới: còn ${S.dm.vitri.filter((v) => v.ap === 'Có').length - tuoi.length} vị trí chưa ghi`, 'tuoi']);
-    const st = {}; gv.forEach((g) => { st[g['Mã']] = g['Trạng thái'] === 'Xong' ? 'Xong' : ''; });
+    const st = {}; gv.forEach((g) => { st[g['Mã']] = g['Trạng thái'] === 'Xong' || /^HN:DV11/.test(g['Mã nguồn'] || '') ? 'Xong' : ''; }); // 03/12: nhổ cỏ là việc duy trì — chốt ngày mặc định Xong
     if (chot) { m.innerHTML = `<div class="the the-xanh"><b>Đã chốt ngày ${esc(String(chot['Giờ']).slice(11, 16))}</b><div class="mo">${esc(chot['Trạng thái'])} · ${esc(chot['Tóm tắt'] || '')}</div></div><a class="nut rong" href="#/nhatky/${hn()}">Xem trang nhật ký thi công hôm nay</a>`; return; }
     m.innerHTML = `${thieu.length ? `<div class="the the-do"><b>Còn thiếu số liệu</b>${thieu.map((x) => `<a class="the-viec" href="#/${x[1]}" style="margin:6px 0 0"><span class="gian">${esc(x[0])}</span>›</a>`).join('')}</div>` : ''}
       <div class="the"><h2>Kết quả từng việc</h2>${gv.map((g) => `<div class="dong-cham" style="display:block"><b>${esc(g['Nội dung'])}</b><div class="mo">${esc(g['Người'])}${g['Vị trí'] ? ' · ' + esc(g['Vị trí']) : ''}</div>
