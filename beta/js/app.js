@@ -417,7 +417,7 @@
       m.querySelectorAll('[data-duyet]').forEach((b) => { b.onclick = () => chay(async () => { await API.goi('diemDanh.duyet', { ngay: st.ngay, buoi: st.buoi, doi: b.dataset.duyet }); bao('Đã duyệt, công buổi này đã khóa'); manDiemDanh(); }, b); });
       m.querySelectorAll('[data-nhac]').forEach((b) => { b.onclick = () => G.guiZalo('📸 ' + b.dataset.nhac + ': gửi ảnh tập thể đầu ca buổi ' + st.buoi.toLowerCase() + ' ' + G.ngayVN(st.ngay) + ' trên GreenLog để Trưởng bộ phận duyệt công.'); });
       const kh = m.querySelector('#khoaHet'); if (kh) kh.onclick = () => chay(async () => { const kq = await API.goi('diemDanh.duyet', { ngay: st.ngay, buoi: st.buoi }); bao('Đã khóa: ' + (kq.doi || []).join(', ') + ((kq.boQua || []).length ? ' · chưa có ảnh nên chưa khóa: ' + kq.boQua.join(', ') : '')); manDiemDanh(); }, kh);
-      const sTT = m.querySelector('#suaTT'); if (sTT) sTT.onclick = () => suaTrucTiep(st, rows, cn);
+      const sTT = m.querySelector('#suaTT'); if (sTT) sTT.onclick = () => suaTrucTiep(st, rows, cn.concat((S.dm.congnhan || []).filter((x) => x.tt !== 'Đã nghỉ' && (x.doi === 'Quản lý nhà thầu' || /Quản lý nhà thầu/.test(x.cd || ''))))); // 03/12: Trưởng bộ phận sửa được cả công anh Pháp
       return ganDau();
     }
     const doiKhac = /cơ động/i.test(S.u.doi) ? 'Đội khu vực' : 'Đội cơ động';
