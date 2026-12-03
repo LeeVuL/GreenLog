@@ -91,8 +91,11 @@
     const k = JSON.stringify([x.bang, x.loc || null, x.gioiHan || null, x.cot || null]); const kk = toi() + '|' + k;
     const c = NHO.get(k); if (c && Date.now() - c.t < 20000) return c.p.then((r) => JSON.parse(JSON.stringify(r)));
     const moi = () => { const p = hoiMay(x); NHO.set(k, { t: Date.now(), p }); p.then((d) => { if (coIDB) IDB.dat('nho', { k: kk, t: Date.now(), d }).catch(() => {}); }, () => NHO.delete(k)); return p; };
+    if (x.moi) return moi().then((r) => JSON.parse(JSON.stringify(r))); // 03/12: báo cáo, ảnh gửi nhóm… cần số mới nhất, không dùng bản đã lưu
     const p = (coIDB && !API.thu() ? IDB.lay('nho', kk).catch(() => null) : Promise.resolve(null)).then((cu) => {
       if (!cu) return moi();
+      /* 03/12: bản đã lưu quá 5 phút mà đang có mạng → chờ bản mới (tối đa 5 giây) thay vì hiện số cũ */
+      if (Date.now() - cu.t > 300000 && navigator.onLine) { const m2 = moi(); return Promise.race([m2, new Promise((ok) => setTimeout(() => ok(null), 5000))]).then((d) => { if (d) return d; m2.then((d2) => { if (JSON.stringify(d2) !== JSON.stringify(cu.d)) veLai(); }, () => {}); return cu.d; }, () => cu.d); }
       if (Date.now() - cu.t > 30000) moi().then((d) => { if (JSON.stringify(d) !== JSON.stringify(cu.d)) veLai(); }, () => {}); // làm mới ngầm
       else NHO.set(k, { t: cu.t, p: Promise.resolve(cu.d) });
       return cu.d;
@@ -104,7 +107,7 @@
     // mỗi nhóm tối đa 8 bảng, không trùng tên bảng (máy chủ lọc quyền riêng tư theo tên bảng nên giữ nguyên tên)
     const cacNhom = [];
     ds.forEach((y) => { let g = cacNhom.find((n) => n.length < 8 && !n.some((z) => z.x.bang === y.x.bang)); if (!g) { g = []; cacNhom.push(g); } g.push(y); });
-    const gui = (nhom, lan) => goiThat('docNhieu', { ds: nhom.map((y) => { const o = Object.assign({}, y.x); delete o.ten; return o; }) })
+    const gui = (nhom, lan) => goiThat('docNhieu', { ds: nhom.map((y) => { const o = Object.assign({}, y.x); delete o.ten; delete o.moi; return o; }) })
       .then((kq) => nhom.forEach((y) => y.ok((kq && kq[y.x.bang]) || [])))
       .catch((e) => { const mang = /mạng|bận|phản hồi/i.test(e.message || '');
         if (mang && (lan || 0) < 3) setTimeout(() => gui(nhom, (lan || 0) + 1), 1500 * Math.pow(2, lan || 0)); // rớt mạng: tự thử lại 1,5s → 3s → 6s

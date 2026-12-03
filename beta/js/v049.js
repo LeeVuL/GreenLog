@@ -45,7 +45,7 @@
   async function veAnhCa(o) {
     const W = 1080; const P = 48; const cv = document.createElement('canvas'); const x = cv.getContext('2d');
     const dong = o.dong.map((v) => { x.font = F(30, true); const l1 = catDong(x, v.ten, W - P * 2 - 240); x.font = F(24); const l2 = v.phu ? catDong(x, v.phu, W - P * 2 - 80) : []; return { v, l1, l2, h: 30 + l1.length * 40 + l2.length * 32 + 26 }; });
-    const anh = (await Promise.all((o.anh || []).slice(0, 4).map((a) => taiAnh(API.anhUrl(a))))).filter(Boolean);
+    const anh = (await Promise.all((o.anh || []).slice(0, 4).map((a) => taiAnh(/^(data:|https?:|img\/|icons\/)/.test(String(a).trim()) ? API.anhUrl(a) : 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(String(a).trim()) + '=w800')))).filter(Boolean);
     const hAnh = anh.length ? (anh.length > 2 ? 2 : 1) * 330 + 20 : 0;
     const H = 230 + 120 + dong.reduce((a, d) => a + d.h, 0) + (dong.length ? 0 : 80) + (o.gc ? 90 : 0) + hAnh + 110;
     cv.width = W; cv.height = H; x.fillStyle = '#F3F5F1'; x.fillRect(0, 0, W, H);
