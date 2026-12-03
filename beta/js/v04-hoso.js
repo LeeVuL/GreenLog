@@ -246,4 +246,62 @@ table{width:100%;border-collapse:collapse}th{background:#E7EFE3;color:${DK};font
     const trang = trangNK(d, ngay, k, Math.round((new Date(ngay) - new Date(k.tu)) / 864e5) + 1);
     m.innerHTML = `<button class="nut chinh rong" id="in" style="margin-bottom:10px">⬇ In / PDF</button><iframe style="width:100%;height:80vh;border:0;border-radius:12px;background:#ddd" srcdoc="${esc('<!doctype html><html><head><meta charset=utf-8><style>' + BASE + 'body{background:#ddd;padding:10px}.pg{margin:auto}</style></head><body>' + trang + '</body></html>')}"></iframe>`;
     m.querySelector('#in').onclick = () => chay(async () => inHoSo('Nhật ký ' + ngay, trangNK(d, ngay, k, Math.round((new Date(ngay) - new Date(k.tu)) / 864e5) + 1))); } };
+
+  /* ============ 03/12 · NHẬT KÝ NỘI BỘ (Hiệp, Nghị): xem từng ngày, in / PDF một ngày hoặc cả khoảng, tải Excel ============ */
+  const NB_NGUON = { 'nb/bien': ['VeSinhBien', 'Vệ sinh bãi biển'], 'nb/ktbien': ['KiemTraBien', 'Kiểm tra bãi biển'], 'nb/may': ['MaySangCat', 'Máy sàng cát'], 'nb/vuonrau': ['VuonRau', 'Chăm sóc Vị Garden'], 'nb/thuhoach': ['ThuHoach', 'Thu hoạch Vị Garden'],
+    'nb/noithat': ['CayNoiThat', 'Cây nội thất'], 'nb/vuonuomnt': ['VuonUomNoiThat', 'Vườn ươm nội thất'], 'nb/rac': ['RacHuuCo', 'Thu gom rau củ làm compost'], 'nb/compost': ['PhanCompost', 'Compost'] };
+  const jp = (v) => { try { const x = JSON.parse(v || '[]'); return Array.isArray(x) ? x : []; } catch (e) { return []; } };
+  async function taiNB(tu, den) {
+    const bangs = [...new Set(Object.values(NB_NGUON).map((x) => x[0]))];
+    const ds = [{ bang: 'NgayLamViec', loc: { 'Ngày': { tu, den }, 'Loại': 'Kết thúc ca' } }, { bang: 'NghiNoiBo', loc: { 'Ngày': { tu, den } } }].concat(bangs.map((b) => ({ bang: b, loc: { 'Ngày': { tu, den } } })));
+    const d = await API.goi('docNhieu', { ds: ds.map((x) => Object.assign(x, { moi: true })) }).catch(() => ({})); Object.keys(d).forEach((k) => { d[k] = d[k] || []; }); return d;
+  }
+  function ngayNB(d, ngay) {
+    const kc = (d.NgayLamViec || []).filter((r) => r['Ngày'] === ngay && r['Đội'] === 'Nội bộ');
+    const nghi = (d.NghiNoiBo || []).filter((r) => r['Ngày'] === ngay).map((r) => r['Người']);
+    const anh = []; Object.keys(NB_NGUON).forEach((l) => { const [b, ten] = NB_NGUON[l]; (d[b] || []).filter((r) => String(r['Ngày']).slice(0, 10) === ngay).forEach((r) => API.dsAnh(r['Ảnh']).forEach((a) => anh.push({ a, ten }))); });
+    return { kc, nghi, anh };
+  }
+  function htmlNgayNB(d, ngay, inAn) {
+    const { kc, nghi, anh } = ngayNB(d, ngay);
+    const nguoi = kc.map((r) => { const lam = jp(r['Đã làm']); const sot = jp(r['Còn sót']); const them = jp(r['Làm thêm']);
+      return `<div class="khoi" style="margin:6px 0 10px"><b>${esc(r['Người'] || '')}</b> <span class="mu">· kết thúc ca ${esc(String(r['Giờ'] || '').slice(11, 16))}${r['Đúng hạn'] === 'Trễ' ? ' (trễ)' : ''}</span>
+        <table style="margin-top:4px"><tr><th style="width:40%">Việc</th><th>Kết quả</th><th style="width:60px">Giờ</th><th style="width:60px">Ảnh</th></tr>
+        ${lam.map((x) => `<tr><td>✓ ${esc(x.viec || '')}</td><td>${esc(x.kl || 'Xong')}${x.ai ? ' · ' + esc(x.ai) : ''}</td><td>${esc(x.gio || '')}</td><td>${x.anh ? '📷 ' + x.anh : ''}</td></tr>`).join('')}
+        ${sot.map((x) => `<tr><td>✕ ${esc(typeof x === 'string' ? x : x.viec || x.ten || '')}</td><td class="mu">Còn sót${x && x.ly ? ' · ' + esc(x.ly) : ''}</td><td></td><td></td></tr>`).join('')}
+        ${them.filter(Boolean).map((x) => `<tr><td>＋ ${esc(typeof x === 'string' ? x : x.ten || '')}</td><td class="mu">Làm thêm</td><td></td><td></td></tr>`).join('')}
+        ${!lam.length && !sot.length && !them.length ? '<tr><td colspan="4" class="mu">Không có việc ghi nhận</td></tr>' : ''}</table>${r['Ghi chú'] ? `<div class="mu" style="margin-top:3px">Ghi chú: ${esc(r['Ghi chú'])}</div>` : ''}</div>`; }).join('');
+    const anhHtml = anh.slice(0, inAn ? 8 : 24).map((x) => `<figure style="display:inline-block;width:${inAn ? '24%' : '120px'};margin:2px;vertical-align:top"><img src="${esc(API.anhUrl(x.a))}" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px"><figcaption class="mu" style="font-size:8px">${esc(x.ten)}</figcaption></figure>`).join('');
+    return `<h2 style="margin:4px 0">${G.thu(ngay)} ${G.ngayVN(ngay)}</h2>${nghi.length ? `<div class="mu">Nghỉ: ${esc(nghi.join(', '))}</div>` : ''}`
+      + (nguoi || '<p class="mu">Chưa có kết thúc ca.</p>') + (anh.length ? `<div style="margin-top:6px"><b>Ảnh trong ngày (${anh.length})</b><div>${anhHtml}</div></div>` : '');
+  }
+  G.man.nhatkynb = { ten: 'Nhật ký nội bộ', bt: '📒', nhom: 'Báo cáo', ph: () => G.laAnhVu(), cap: 3, fn: async (ngay) => {
+    ngay = /^\d{4}-\d{2}-\d{2}$/.test(ngay || '') ? ngay : hn();
+    const m = G.khung('Nhật ký nội bộ', 'Hiệp, Nghị · ' + G.thu(ngay) + ' ' + G.ngayVN(ngay), '#/baocao');
+    const d = await taiNB(ngay, ngay);
+    m.innerHTML = `<div class="hang nav-ngay" style="gap:6px;flex-wrap:wrap;margin-bottom:10px"><a class="nut" href="#/nhatkynb/${G.congNgay(ngay, -1)}">‹ Ngày trước</a><input type="date" id="ngNB" value="${ngay}" max="${hn()}" style="max-width:170px">${ngay < hn() ? `<a class="nut" href="#/nhatkynb/${G.congNgay(ngay, 1)}">Ngày sau ›</a>` : ''}</div>
+      <div class="nhom-nut" style="margin-bottom:10px"><button class="nut chinh" id="inNgay">⬇ In / PDF ngày này</button><button class="nut" id="xuat">⬇ Xuất nhiều ngày (PDF / Excel)</button></div>
+      <div class="the">${htmlNgayNB(d, ngay)}</div><p class="mo">Nhật ký nội bộ chỉ để Trưởng bộ phận xem, không nằm trong hồ sơ với nhà thầu.</p>`;
+    m.querySelector('#ngNB').onchange = (e) => { if (e.target.value) location.hash = '#/nhatkynb/' + e.target.value; };
+    m.querySelector('#inNgay').onclick = () => chay(async () => inHoSo('Nhật ký nội bộ ' + ngay, `<div class="pg"><h1 style="font-size:16px;margin-bottom:6px">NHẬT KÝ CÔNG VIỆC NỘI BỘ · BỘ PHẬN CẢNH QUAN</h1>${htmlNgayNB(d, ngay, true)}</div>`));
+    m.querySelector('#xuat').onclick = () => { const k = API.ky(ngay);
+      G.hop('Xuất nhật ký nội bộ', `<div class="chon" id="kh">${[['ky', 'Kỳ ' + k.ten + ' (20 → 19)'], ['thang', 'Tháng ' + ngay.slice(5, 7) + '/' + ngay.slice(0, 4)], ['tuy', 'Tự chọn']].map(([a, b], i) => `<button data-kh="${a}" class="${i ? '' : 'dang'}">${b}</button>`).join('')}</div>
+        <div class="hang" style="gap:6px;margin:8px 0"><input type="date" id="tu" value="${k.tu}"><span>→</span><input type="date" id="den" value="${k.den < hn() ? k.den : hn()}"></div>
+        <div class="nhom-nut"><button class="nut chinh" id="pdf">⬇ In / PDF</button><button class="nut" id="xls">⬇ Excel</button></div>`, (o) => {
+        const dat = (a, b) => { o.querySelector('#tu').value = a; o.querySelector('#den').value = b < hn() ? b : hn(); };
+        o.querySelectorAll('[data-kh]').forEach((b) => { b.onclick = () => { o.querySelectorAll('[data-kh]').forEach((x) => x.classList.toggle('dang', x === b)); const t = ngay.slice(0, 8);
+          if (b.dataset.kh === 'ky') dat(k.tu, k.den); if (b.dataset.kh === 'thang') { const cuoi = new Date(+ngay.slice(0, 4), +ngay.slice(5, 7), 0).getDate(); dat(t + '01', t + String(cuoi).padStart(2, '0')); } }; });
+        const khoang = () => { const tu = o.querySelector('#tu').value; const den = o.querySelector('#den').value; if (!tu || !den || tu > den) throw new Error('Chọn khoảng ngày đúng'); const ds = []; for (let n = tu; n <= den; n = G.congNgay(n, 1)) ds.push(n); return { tu, den, ds }; };
+        o.querySelector('#pdf').onclick = (e) => chay(async () => { const { tu, den, ds } = khoang(); const dd = await taiNB(tu, den);
+          inHoSo('Nhật ký nội bộ ' + tu + '_' + den, ds.map((n) => `<div class="pg"><h1 style="font-size:16px;margin-bottom:6px">NHẬT KÝ CÔNG VIỆC NỘI BỘ · ${G.ngayVN(tu)} – ${G.ngayVN(den)}</h1>${htmlNgayNB(dd, n, true)}</div>`).join('')); }, e.target);
+        o.querySelector('#xls').onclick = (e) => chay(async () => { const { tu, den, ds } = khoang(); const dd = await taiNB(tu, den); const rows = [['Ngày', 'Người', 'Loại', 'Việc', 'Kết quả', 'Giờ', 'Ảnh']];
+          ds.forEach((n) => { const { kc, nghi } = ngayNB(dd, n); nghi.forEach((t) => rows.push([G.ngayVN(n), t, 'Nghỉ', '', '', '', '']));
+            kc.forEach((r) => { jp(r['Đã làm']).forEach((x) => rows.push([G.ngayVN(n), r['Người'], 'Đã làm', x.viec || '', x.kl || 'Xong', x.gio || '', x.anh || ''])); jp(r['Còn sót']).forEach((x) => rows.push([G.ngayVN(n), r['Người'], 'Còn sót', typeof x === 'string' ? x : x.viec || x.ten || '', x && x.ly ? x.ly : '', '', ''])); jp(r['Làm thêm']).filter(Boolean).forEach((x) => rows.push([G.ngayVN(n), r['Người'], 'Làm thêm', typeof x === 'string' ? x : x.ten || '', '', '', ''])); }); });
+          G.taiCSV('NhatKyNoiBo_' + tu + '_' + den, rows); }, e.target);
+      }); };
+  } };
+  /* lối vào: Báo cáo (Trưởng bộ phận) */
+  const bcNB = G.man.baocao && G.man.baocao.fn;
+  if (bcNB) G.man.baocao.fn = async (loai, ...a) => { await bcNB(loai, ...a); if (loai || !G.laAnhVu()) return; const m = document.getElementById('noiDung'); if (!m || m.querySelector('.vao-nknb')) return;
+    m.insertAdjacentHTML('beforeend', '<a class="the-viec vao-nknb" href="#/nhatkynb"><span class="gian"><b>📒 Nhật ký nội bộ (Hiệp, Nghị)</b><span class="mo"> · xem từng ngày, in / PDF, Excel</span></span>›</a>'); };
 })();
