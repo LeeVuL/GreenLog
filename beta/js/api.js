@@ -688,6 +688,14 @@
       if (/^(img|icons)\//.test(v)) return v; // ảnh mẫu trong app
       return 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(v) + '&sz=w800';
     },
+    /* 04/12: địa chỉ ảnh để VẼ vào ảnh tóm tắt (canvas). drive.google.com/thumbnail không cho đọc chéo (CORS) nên ảnh bị bỏ;
+       lh3.googleusercontent.com cho đọc chéo với file chia sẻ "ai có link" → dùng địa chỉ này trước */
+    anhCanvas(v) {
+      v = String(v || '').trim(); if (!v) return '';
+      if (/^(data:|blob:)/.test(v) || /^(img|icons)\//.test(v)) return v;
+      const m = v.match(/[?&]id=([\w-]{20,})/) || v.match(/\/d\/([\w-]{20,})/) || v.match(/^([\w-]{20,})$/);
+      return m ? 'https://lh3.googleusercontent.com/d/' + m[1] + '=w800' : v;
+    },
     LS,
     dsAnh: (v) => String(v || '').split('|').map((s) => s.trim()).filter(Boolean),
     ngay, bayGio, ky, BANG,
