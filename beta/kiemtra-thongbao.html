@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GreenLog · Kiểm tra thông báo</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;margin:0;padding:16px;background:#f2f4ef;color:#123524}h1{font-size:20px}li{margin:6px 0}button{font:inherit;padding:10px 16px;border-radius:10px;border:0;background:#123524;color:#fff}small{color:#566}</style></head>
+<body><h1>🔔 Kiểm tra thông báo trên máy này</h1>
+<p><small>Trang này không cần đăng nhập, không gửi dữ liệu cá nhân. Dùng khi máy không nhận được thông báo.</small></p>
+<ol id="kq"></ol>
+<p><button id="thu">Thử lấy mã nhận thông báo</button></p><p id="kq2"></p>
+<script type="module">
+const CH = { apiKey: 'AIzaSyAKhjg-XSixYOhU06WRJ5Rm34hOH63ywis', projectId: 'greenlog-516310', appId: '1:986289485311:web:2e464ac0c1b0a54f3b63ca', messagingSenderId: '986289485311', authDomain: 'greenlog-516310.firebaseapp.com', storageBucket: 'greenlog-516310.firebasestorage.app' };
+const VAPID = 'BLIRkjko3oC4BPx5HEdKCY110BwMnaDVBc_upTlbMd4Gskt-knILApTCqV3whCJSfu0NZBY-RVR_jS5eMpU1RSc';
+const kq = document.getElementById('kq'); const dong = (ok, t) => { const li = document.createElement('li'); li.textContent = (ok === true ? '✅ ' : ok === false ? '❌ ' : '⚠️ ') + t; li.id = 'k' + kq.children.length; kq.appendChild(li); };
+const ua = navigator.userAgent; const ios = /iPhone|iPad|iPod/.test(ua); const app = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+dong(isSecureContext, 'Kết nối an toàn (https)');
+dong('serviceWorker' in navigator, 'Có service worker');
+dong('PushManager' in window, 'Có nhận tin đẩy (Push API)' + (ios && !app ? ' — iPhone: phải mở từ biểu tượng ngoài màn hình chính' : ''));
+dong('Notification' in window, 'Có hiện thông báo (Notifications API)' + ('Notification' in window ? ' · quyền: ' + Notification.permission : ''));
+dong('setAppBadge' in navigator ? true : null, 'Số trên biểu tượng app: ' + ('setAppBadge' in navigator ? 'có hỗ trợ' : 'máy không hỗ trợ (Android hiện chấm thông báo thay thế)'));
+if (ios) dong(app ? true : false, app ? 'Đang mở như app (đúng)' : 'Đang mở trong Safari: thêm vào màn hình chính rồi mở lại từ biểu tượng');
+try { const r = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; dong(true, 'Đã đăng ký service worker: ' + r.scope.replace(location.origin, '')); } catch (e) { dong(false, 'Service worker lỗi: ' + e.message); }
+try {
+  const r = await fetch(`https://firebaseinstallations.googleapis.com/v1/projects/${CH.projectId}/installations`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': CH.apiKey },
+    body: JSON.stringify({ fid: 'c' + crypto.getRandomValues(new Uint8Array(10)).reduce((s, b) => s + 'abcdefghijklmnopqrstuvwxyz'[b % 26], '').padEnd(21, 'a'), authVersion: 'FIS_v2', appId: CH.appId, sdkVersion: 'w:0.6.4' }) });
+  const j = await r.json().catch(() => ({})); dong(r.ok, 'Kết nối Firebase (dự án greenlog-516310): ' + (r.ok ? 'được' : r.status + ' ' + ((j.error && j.error.message) || '')));
+} catch (e) { dong(false, 'Không tới được máy chủ Firebase: ' + e.message); }
+document.getElementById('thu').onclick = async () => {
+  const o = document.getElementById('kq2'); o.textContent = 'Đang thử…';
+  try {
+    const q = await Notification.requestPermission(); if (q !== 'granted') throw new Error('chưa cho phép thông báo (' + q + ')');
+    const { initializeApp } = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
+    const { getMessaging, getToken } = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js');
+    const tk = await getToken(getMessaging(initializeApp(CH, 'kt')), { vapidKey: VAPID, serviceWorkerRegistration: await navigator.serviceWorker.ready });
+    o.textContent = tk ? '✅ Lấy được mã nhận thông báo (' + tk.length + ' ký tự). Máy này nhận được thông báo đẩy. Vào GreenLog → Thông báo → Bật trên máy này.' : '❌ Không lấy được mã';
+  } catch (e) { o.textContent = '❌ ' + (e.code || '') + ' ' + e.message; }
+};
+</script></body></html>

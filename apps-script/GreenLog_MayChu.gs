@@ -1,7 +1,7 @@
 /* GreenLog – MÁY CHỦ (bản gộp một tệp, phiên bản 0.4.37)
    Dán TOÀN BỘ tệp này vào Apps Script (một tệp duy nhất). Không cần các tệp lẻ khác.
    Lần đầu: điền CLIENT_ID (và EMAIL_HOP_THU nếu đã tạo Gmail riêng cho GreenLog) trong hàm caiDat, rồi chạy hàm khoiTaoTatCa.
-   Thông báo điện thoại cần thêm quyền https://www.googleapis.com/auth/firebase.messaging trong appsscript.json.
+   Thông báo điện thoại (05/12): dán khóa dịch vụ Firebase vào Script Properties tên FCM_SA (xem HUONG_DAN_THONG_BAO.md).
    Máy chủ này KHÔNG đọc Gmail của ai. */
 /* ================= KhoiTao.gs ================= */
 /**
@@ -143,7 +143,7 @@ const VH = {
   Hop: ['Mã họp', 'Loại', 'Tiêu đề', 'Bắt đầu', 'Địa điểm', 'Người dự', 'Chương trình', 'Trao đổi', 'Quyết định', 'Việc giao', 'Báo cáo kèm', 'Số liệu', 'Trạng thái', 'Người lập'],
   DaoTao: ['Mã ĐT', 'STT', 'Thứ', 'Ngày', 'Bắt đầu', 'Kết thúc', 'Tổng thời lượng', 'Nội dung', 'Địa điểm', 'Giảng viên', 'Học viên', 'Số học viên', 'Ghi chú', 'Tài liệu', 'Người lập'],
   ThuVienSOP: ['Mã SOP', 'Chủ đề', 'Tên tài liệu', 'Link', 'Ghi chú', 'Người thêm', 'Giờ thêm'],
-  ThongBaoLog: ['Thời điểm', 'Kênh', 'Người nhận', 'Loại tin', 'Nội dung', 'Kết quả'],
+  ThongBaoLog: ['Thời điểm', 'Kênh', 'Người nhận', 'Loại tin', 'Nội dung', 'Kết quả', 'Mã tin', 'Loại', 'Link'],
   NhatKyThayDoi: ['Thời điểm', 'Người', 'Trang', 'Mã bản ghi', 'Trường', 'Giá trị cũ', 'Giá trị mới', 'Lý do'],
   PhanQuyen: ['Áp cho (nhóm hoặc Gmail)', 'Phân hệ', 'Cấp (Không thấy/Xem/Ghi/Duyệt)', 'Phạm vi', 'Người đặt', 'Giờ đặt'],
   UyQuyen: ['Người ủy quyền', 'Người nhận', 'Phân hệ', 'Cấp', 'Từ ngày', 'Đến ngày', 'Lý do', 'Đang hiệu lực'],
@@ -544,7 +544,7 @@ const API = {
   'diemDanh.tuDiem': ddTuDiem_, 'diemDanh.huyTuDiem': ddHuyTuDiem_, 'diemDanh.duyet': ddDuyet_,
   'dinhKy.luu': dkLuu_, 'phieu.tao': phieuTao_, 'phieu.chuyen': phieuChuyen_,
   'congNhan.duyet': cnDuyet_, 'congNhan.sua': cnSua_, 'vanChuyen.gui': vcGui_, 'hoanTac': hoanTac_, 'thoiTiet': function () { return thoiTiet_(); },
-  'ai.cay': aiCay_, 'ai.trieuChung': aiTrieuChung_, 'ai.troLy': aiTroLy_, 'ai.suKien': aiSuKien_, 'thuNghiem.tt': function (u) { return thuNghiemTT_(); }, 'push.dangKy': dangKyDay_, 'push.thu': function (u) { const c = danhBa_().filter(function (x) { return x.ten === u.ten; })[0]; if (c) guiDay_(c, '🔔 Đã bật thông báo GreenLog trên máy này. Có việc mới điện thoại sẽ reo.', true); return { ok: true }; }, 'thuNghiem.chot': chotThuNghiem_, 'thuNghiem.dauKy': dauKyKho_,
+  'ai.cay': aiCay_, 'ai.trieuChung': aiTrieuChung_, 'ai.troLy': aiTroLy_, 'ai.suKien': aiSuKien_, 'thuNghiem.tt': function (u) { return thuNghiemTT_(); }, 'push.dangKy': dangKyDay_, 'push.huy': huyDay_, 'push.caiDat': caiDatDay_, 'push.lichSu': lichSuDay_, 'push.thu': thuDay_, 'thuNghiem.chot': chotThuNghiem_, 'thuNghiem.dauKy': dauKyKho_,
 };
 
 /* ================= Đăng nhập, quyền ================= */
@@ -938,7 +938,9 @@ function phieuTao_(u, r) { // 01/12: nhận mã do máy cấp sẵn khi lưu t�
     'Hạn': Utilities.formatDate(han, TZ, 'yyyy-MM-dd HH:mm'), 'Ảnh trước': r.anh || [], 'Trạng thái': 'Mới', 'Số lần trả lại': 0,
     'Mã tuần tra': r.maTT || '', 'Mã sự kiện': r.maSK || '', 'Mã dự án': r.maDA || '', 'Mã lặp lại': r.maLL || '', 'Chi tiết trồng': r.trong ? JSON.stringify(r.trong) : '' } }, true);
   ghiAPI_(u, { bang: 'PhieuLichSu', dong: { 'Mã phiếu': p['Mã phiếu'], 'Thời điểm': '', 'Hành động': 'Tạo', 'Người': '' } }, true);
-  if (r.muc === 'Khẩn cấp' || r.muc === 'Cao') guiGiao_(r.giao, (r.muc === 'Khẩn cấp' ? '🚨 KHẨN CẤP' : '🔶 Cao') + ': ' + r.loai + '\n📍 ' + tenVT_(r.vt, r.vtKhac) + '\nHạn ' + p['Hạn'].slice(11) + ' · ' + link_('phieu'), r.muc === 'Khẩn cấp');
+  { const lk = link_('phieu/' + encodeURIComponent(p['Mã phiếu'])); const vt = tenVT_(r.vt, r.vtKhac);
+    if (r.muc === 'Khẩn cấp' || r.muc === 'Cao') guiGiao_(r.giao, (r.muc === 'Khẩn cấp' ? '🚨 KHẨN CẤP' : '🔶 Cao') + ' · phiếu ' + p['Mã phiếu'] + ': ' + r.loai + '\n📍 ' + vt + '\nHạn ' + p['Hạn'].slice(11) + ' · ' + lk, r.muc === 'Khẩn cấp', 'phieu');
+    else guiGiao_(r.giao, '🎫 Phiếu mới ' + p['Mã phiếu'] + ': ' + r.loai + '\n📍 ' + vt + '\nHạn ' + G_ngayGio_(p['Hạn']) + '\n' + lk, false, 'phieu', true); } // 05/12: phiếu thường chỉ reo trên app
   return { ma: p['Mã phiếu'] };
 }
 function phieuChuyen_(u, r) {
@@ -956,7 +958,8 @@ function phieuChuyen_(u, r) {
     if (r.hd === 'traLai') doi = { 'Trạng thái': 'Bị trả lại', 'Số lần trả lại': Number(p['Số lần trả lại'] || 0) + 1 };
     capNhat_(vh.getSheetByName('Phieu'), function (x) { return x['Mã phiếu'] === r.ma; }, doi);
     ghi_(vh, 'PhieuLichSu', { 'Mã phiếu': r.ma, 'Thời điểm': now, 'Hành động': r.hd, 'Người': u.ten, 'Ghi chú': r.ghiChu || '' });
-    if (r.hd === 'traLai') guiTen_(p['Người nhận'], '↩️ Phiếu bị trả lại: ' + p['Loại lỗi'] + (r.ghiChu ? '\nLý do: ' + r.ghiChu : '') + '\n' + link_('phieu'));
+    if (r.hd === 'traLai') guiTen_(p['Người nhận'], '↩️ Phiếu bị trả lại: ' + p['Loại lỗi'] + (r.ghiChu ? '\nLý do: ' + r.ghiChu : '') + '\n' + link_('phieu/' + encodeURIComponent(r.ma)), false, 'phieu');
+    if (r.hd === 'xong') guiNhom_('Trưởng bộ phận', '✅ ' + u.ten + ' báo xong phiếu ' + r.ma + ': ' + p['Loại lỗi'] + ' · chờ duyệt\n' + link_('phieu/' + encodeURIComponent(r.ma)), false, 'duyet', true);
     return { ok: true };
   });
 }
@@ -1307,14 +1310,21 @@ const LINK_API = {
  */
 
 /* ---------- gửi tin ---------- */
-function guiTin_(chat, text, khan) {
+function guiTin_(chat, text, khan, loai, chiApp) { // chiApp: chỉ reo trên app, không gửi Zalo/Telegram
   const gio = +Utilities.formatDate(new Date(), TZ, 'H');
   if (!khan && (gio >= 21 || gio < 6)) return;
+  // 05/12: chống gửi trùng — cùng người, cùng nội dung trong 10 phút (tin khẩn: 100 giây, để nhắc lại mỗi 2 phút vẫn đi)
+  const c = CacheService.getScriptCache(); const khoa = 'TBT_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, chat.ten + '|' + text, Utilities.Charset.UTF_8));
+  if (c.get(khoa)) return; c.put(khoa, '1', khan ? 100 : 600);
+  loai = loai || loaiTin_(text); const ma = maTin_(); const link = linkTrongApp_(text);
   const z = prop_('ZALO_BOT_TOKEN', true); const t = prop_('TELEGRAM_BOT_TOKEN', true);
-  if (z && chat.zalo) fetchIm_('https://bot-api.zaloplatforms.com/bot' + z + '/sendMessage', { chat_id: chat.zalo, text: text });
-  if (t && chat.tele) fetchIm_('https://api.telegram.org/bot' + t + '/sendMessage', { chat_id: chat.tele, text: text, disable_web_page_preview: true });
-  if (chat.push) guiDay_(chat, text, khan);
-  try { ghi_(vh_(), 'ThongBaoLog', { 'Thời điểm': bayGio_(), 'Kênh': [chat.zalo ? 'Zalo' : '', chat.tele ? 'Telegram' : '', chat.push ? 'App' : ''].filter(String).join('+') || 'chưa có chat_id', 'Người nhận': chat.ten, 'Loại tin': khan ? 'Khẩn' : '', 'Nội dung': text.slice(0, 200), 'Kết quả': 'Đã gửi' }); } catch (e) {}
+  if (!chiApp && z && chat.zalo) fetchIm_('https://bot-api.zaloplatforms.com/bot' + z + '/sendMessage', { chat_id: chat.zalo, text: text });
+  if (!chiApp && t && chat.tele) fetchIm_('https://api.telegram.org/bot' + t + '/sendMessage', { chat_id: chat.tele, text: text, disable_web_page_preview: true });
+  let app = '';
+  try { const may = tbMay_(chat.ten);
+    if (may.length) { if (!khan && tbTat_(chat.ten).indexOf(loai) >= 0) app = 'App: tắt loại này'; else { const kq = guiDay_({ ten: chat.ten, may: may }, text, khan, { ma: ma, loai: loai, link: link }); app = 'App ' + kq.thanhCong + '/' + may.length + (kq.loi ? ' · ' + kq.loi : ''); } }
+  } catch (e) { app = 'App lỗi: ' + (e.message || e); }
+  try { ghi_(vh_(), 'ThongBaoLog', { 'Thời điểm': bayGio_(), 'Kênh': [!chiApp && chat.zalo && z ? 'Zalo' : '', !chiApp && chat.tele && t ? 'Telegram' : '', app ? 'App' : ''].filter(String).join('+') || 'chưa có kênh', 'Người nhận': chat.ten, 'Loại tin': khan ? 'Khẩn' : '', 'Nội dung': String(text).slice(0, 300), 'Kết quả': app || 'Đã gửi', 'Mã tin': ma, 'Loại': loai, 'Link': link }); } catch (e) {}
 }
 function fetchIm_(url, body) {
   try { UrlFetchApp.fetch(url, { method: 'post', contentType: 'application/json', payload: JSON.stringify(body), muteHttpExceptions: true }); } catch (e) { console.error(e); }
@@ -1325,14 +1335,14 @@ function danhBa_() {
     return { ten: r['Họ tên'], nhom: r['Nhóm quyền'] || r['Nhóm'], doi: /cơ động/i.test(v) ? 'Đội cơ động' : /khu vực/i.test(v) ? 'Đội khu vực' : '', zalo: r['Zalo chat_id'], tele: r['Telegram chat_id'], push: r['Thiết bị thông báo'] || '' };
   });
 }
-function guiNhom_(nhom, text, khan) { danhBa_().filter(function (x) { return x.nhom === nhom; }).forEach(function (x) { guiTin_(x, text, khan); }); }
-function guiTen_(ten, text, khan) { danhBa_().filter(function (x) { return x.ten === ten; }).forEach(function (x) { guiTin_(x, text, khan); }); }
+function guiNhom_(nhom, text, khan, loai, chiApp) { danhBa_().filter(function (x) { return x.nhom === nhom; }).forEach(function (x) { guiTin_(x, text, khan, loai, chiApp); }); }
+function guiTen_(ten, text, khan, loai, chiApp) { danhBa_().filter(function (x) { return x.ten === ten; }).forEach(function (x) { guiTin_(x, text, khan, loai, chiApp); }); }
 /* giao cho: đội → tổ trưởng đội đó; "Nhân viên nội bộ" → cả nhóm; tên người → người đó; trống → hai tổ trưởng */
-function guiGiao_(giao, text, khan) {
+function guiGiao_(giao, text, khan, loai, chiApp) {
   const db = danhBa_();
   const nhan = !giao ? db.filter(function (x) { return x.nhom === 'Tổ trưởng'; })
     : db.filter(function (x) { return x.doi === giao || x.ten === giao || (giao === 'Nhân viên nội bộ' && x.nhom === 'Nhân viên nội bộ'); });
-  nhan.forEach(function (x) { guiTin_(x, text, khan); });
+  nhan.forEach(function (x) { guiTin_(x, text, khan, loai, chiApp); });
 }
 
 /* ---------- lấy chat_id: mỗi người nhắn Gmail của mình cho bot ---------- */
@@ -1405,9 +1415,9 @@ function nhacKhan_() {
   const c = CacheService.getScriptCache();
   ds.forEach(function (p) {
     const tao = new Date(String(p['Giờ tạo']).replace(' ', 'T') + '+07:00'); const phut = (Date.now() - tao) / 6e4;
-    const text = '🚨 CHƯA AI NHẬN (' + Math.round(phut) + ' phút): ' + p['Loại lỗi'] + '\n📍 ' + tenVT_(p['Mã vị trí'], p['Vị trí khác']) + '\n' + link_('phieu');
-    if (phut >= 15 && !c.get('K2_' + p['Mã phiếu'])) { guiGiao_(p['Giao cho'], text, true); c.put('K2_' + p['Mã phiếu'], '1', 110); }
-    if (phut >= 30 && !c.get('K30_' + p['Mã phiếu'])) { guiNhom_('Trưởng bộ phận', text, true); c.put('K30_' + p['Mã phiếu'], '1', 21600); }
+    const text = '🚨 CHƯA AI NHẬN (' + Math.round(phut) + ' phút): ' + p['Loại lỗi'] + '\n📍 ' + tenVT_(p['Mã vị trí'], p['Vị trí khác']) + '\n' + link_('phieu/' + encodeURIComponent(p['Mã phiếu']));
+    if (phut >= 15 && !c.get('K2_' + p['Mã phiếu'])) { guiGiao_(p['Giao cho'], text, true, 'phieu'); c.put('K2_' + p['Mã phiếu'], '1', 110); }
+    if (phut >= 30 && !c.get('K30_' + p['Mã phiếu'])) { guiNhom_('Trưởng bộ phận', text, true, 'phieu'); c.put('K30_' + p['Mã phiếu'], '1', 21600); }
   });
 }
 function nhacDiemDanh_(buoi) {
@@ -1566,31 +1576,126 @@ function tomTatTuan_() {
 /* 30/11: giữ sẵn danh mục trong bộ nhớ đệm máy chủ để lúc mở app khỏi phải đọc Sheet */
 function hamNong_() { const nen = nen_(); nen.getSheets().forEach(function (sh) { const t = sh.getName(); bang_(nen, t); if (t === 'ThuocPhan') bang_(nen, t, 3); }); }
 
-/* ---------- 01/12: thông báo reo trên điện thoại (Firebase Cloud Messaging, dự án greenlog-516310) ---------- */
+/* ---------- 05/12: THÔNG BÁO ĐẨY TRÊN ĐIỆN THOẠI (Firebase Cloud Messaging, dự án greenlog-516310) ----------
+   Dữ liệu tách riêng, không phụ thuộc cách lưu (sang Supabase chỉ đổi 3 hàm tb*_ bên dưới):
+   - ThietBiThongBao: mỗi máy một dòng (Mã máy do app tạo), gắn đúng 1 người; đăng xuất thì gỡ.
+   - CaiDatThongBao: mỗi người một dòng, cột Tắt = các loại người đó tắt (tin Khẩn luôn gửi).
+   - ThongBaoLog: lịch sử, có Mã tin, Loại, Link để app hiện lại.
+   Gửi: ưu tiên khóa dịch vụ trong Script Properties FCM_SA (không bao giờ gửi xuống máy), không có thì dùng quyền của Apps Script.
+   Chi phí: FCM miễn phí. */
 const FCM_DU_AN = 'greenlog-516310';
+const TB_LOAI = [['phieu', 'Phiếu giao việc'], ['diemdanh', 'Điểm danh'], ['nhacviec', 'Nhắc việc trong ngày'], ['duyet', 'Việc chờ duyệt, báo xong'],
+  ['canhbao', 'Cảnh báo (dịch hại, pha thuốc, cây bất thường…)'], ['sukien', 'Sự kiện'], ['baocao', 'Báo cáo tổng hợp'], ['khac', 'Tin khác']];
+const TB_COT = { ThietBiThongBao: ['Mã máy', 'Người', 'Token', 'Nền tảng', 'Trình duyệt', 'Đăng ký lúc', 'Lần cuối', 'Trạng thái'],
+  CaiDatThongBao: ['Người', 'Tắt', 'Giờ cập nhật'] };
+function tbTrang_(ten) { // tự tạo trang khi chưa có (không cần chạy lại khoiTao)
+  const ss = vh_(); let sh = ss.getSheetByName(ten);
+  if (!sh) { sh = ss.insertSheet(ten); sh.getRange(1, 1, 1, TB_COT[ten].length).setValues([TB_COT[ten]]).setFontWeight('bold'); sh.setFrozenRows(1); }
+  return sh;
+}
+function tbDoc_(ten) { tbTrang_(ten); return bang_(vh_(), ten); }
+function tbMay_(ten) { return tbDoc_('ThietBiThongBao').filter(function (x) { return x['Người'] === ten && x['Trạng thái'] !== 'Đã gỡ' && x['Token']; }); }
+function tbTat_(ten) { const r = tbDoc_('CaiDatThongBao').filter(function (x) { return x['Người'] === ten; })[0]; return r ? String(r['Tắt'] || '').split(',').map(function (s) { return s.trim(); }).filter(String) : []; }
+
+/* phân loại tin theo nội dung khi nơi gửi không ghi rõ loại */
+function loaiTin_(text) {
+  const t = String(text);
+  if (/Báo cáo sáng|Phiếu chưa xong|Đã chuyển dữ liệu năm|Báo cáo tuần đã|tổng hợp/i.test(t)) return 'baocao';
+  if (/phiếu/i.test(t)) return 'phieu';
+  if (/điểm danh/i.test(t)) return 'diemdanh';
+  if (/^🎉|sự kiện/i.test(t)) return 'sukien';
+  if (/^(🐛|⚠️|🥀|🖼️)|dịch hại|tương kỵ|bất thường|ngoài ngưỡng|bùng phát/i.test(t)) return 'canhbao';
+  if (/^(🌅|🌇|🕔|🗒️|📅|🔁|👋)|chốt ngày|chốt kỳ|kế hoạch|nhắc/i.test(t)) return 'nhacviec';
+  if (/^(✅|📷|👷|🧴|🧑‍🤝‍🧑)|duyệt|đăng ký|đề xuất|báo xong/i.test(t)) return 'duyet';
+  return 'khac';
+}
+function G_ngayGio_(s) { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2}) ?(\d{2}:\d{2})?/); return m ? (m[4] ? m[4] + ' ' : '') + m[3] + '/' + m[2] : String(s || ''); }
+function maTin_() { return 'TB' + Utilities.formatDate(new Date(), TZ, 'yyMMddHHmmss') + Math.random().toString(36).slice(2, 6).toUpperCase(); }
+function linkTrongApp_(text) { const m = String(text).match(/https?:\/\/\S+/); if (!m) return ''; const i = m[0].indexOf('#/'); return i >= 0 ? m[0].slice(i + 2) : ''; }
+
+/* đăng ký máy: một máy (Mã máy) chỉ thuộc một người — người khác đăng nhập trên máy đó thì máy chuyển sang người mới */
 function dangKyDay_(u, r) {
-  const tk = String((r && r.token) || '').trim(); if (!/^[\w:-]{60,}$/.test(tk)) throw new Error('Mã thiết bị không hợp lệ');
-  const nen = nen_(); const sh = nen.getSheetByName('NguoiDung');
-  const cu = bang_(nen, 'NguoiDung').filter(function (x) { return x['Họ tên'] === u.ten; })[0]; if (!cu) throw new Error('Không tìm thấy người dùng');
-  let ds = []; try { ds = JSON.parse(cu['Thiết bị thông báo'] || '[]'); } catch (e) { ds = []; }
-  ds = ds.filter(function (x) { return x !== tk; }); ds.push(tk); ds = ds.slice(-5); // tối đa 5 máy mỗi người
-  capNhat_(sh, function (x) { return x['Họ tên'] === u.ten; }, { 'Thiết bị thông báo': JSON.stringify(ds) }); quenBang_(nen, 'NguoiDung');
-  return { ok: true, soMay: ds.length };
+  const tk = String((r && r.fcm) || '').trim(); if (!/^[\w:-]{60,}$/.test(tk)) throw new Error('Mã thiết bị không hợp lệ'); // không dùng tên 'token' (trùng mã phiên đăng nhập)
+  const may = String((r && r.may) || '').replace(/[^\w-]/g, '').slice(0, 40) || ('M' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, tk)).slice(0, 12));
+  const sh = tbTrang_('ThietBiThongBao'); const ds = tbDoc_('ThietBiThongBao'); const now = bayGio_();
+  const info = { 'Người': u.ten, 'Token': tk, 'Nền tảng': String(r.nenTang || '').slice(0, 40), 'Trình duyệt': String(r.trinhDuyet || '').slice(0, 80), 'Lần cuối': now, 'Trạng thái': 'Đang nhận' };
+  // máy khác (hoặc người khác) đang giữ cùng token → gỡ để không gửi trùng / gửi nhầm người
+  capNhat_(sh, function (x) { return x['Token'] === tk && x['Mã máy'] !== may && x['Trạng thái'] !== 'Đã gỡ'; }, { 'Trạng thái': 'Đã gỡ', 'Lần cuối': now });
+  if (ds.some(function (x) { return x['Mã máy'] === may; })) capNhat_(sh, function (x) { return x['Mã máy'] === may; }, info);
+  else { info['Mã máy'] = may; info['Đăng ký lúc'] = now; ghi_(vh_(), 'ThietBiThongBao', info); }
+  // tối đa 5 máy đang nhận mỗi người: gỡ máy cũ nhất
+  const cua = tbMay_(u.ten).sort(function (a, b) { return String(a['Lần cuối']) > String(b['Lần cuối']) ? 1 : -1; });
+  if (cua.length > 5) cua.slice(0, cua.length - 5).forEach(function (x) { capNhat_(sh, function (y) { return y['Mã máy'] === x['Mã máy']; }, { 'Trạng thái': 'Đã gỡ' }); });
+  return { ok: true, may: may, soMay: Math.min(cua.length, 5) };
 }
-function guiDay_(chat, text, khan) {
-  let ds = []; try { ds = JSON.parse(chat.push || '[]'); } catch (e) { return; } if (!ds.length) return;
-  const dong = String(text).split('\n'); const link = (String(text).match(/https?:\/\/\S+/) || [''])[0];
-  const than = dong.filter(function (x) { return x.indexOf('http') !== 0; }).join('\n').slice(0, 900);
-  const reqs = ds.map(function (tk) { return { url: 'https://fcm.googleapis.com/v1/projects/' + FCM_DU_AN + '/messages:send', method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'x-goog-user-project': FCM_DU_AN },
-    payload: JSON.stringify({ message: { token: tk, data: { tieuDe: khan ? '🚨 GreenLog · KHẨN' : 'GreenLog', noiDung: than, url: link, khan: khan ? '1' : '' },
+function huyDay_(u, r) { // đăng xuất / tắt trên máy này / gỡ máy trong danh sách
+  const may = String((r && r.may) || ''); const tk = String((r && r.fcm) || ''); if (!may && !tk) return { ok: true, n: 0 };
+  const n = capNhat_(tbTrang_('ThietBiThongBao'), function (x) { return x['Người'] === u.ten && x['Trạng thái'] !== 'Đã gỡ' && ((may && x['Mã máy'] === may) || (tk && x['Token'] === tk)); }, { 'Trạng thái': 'Đã gỡ', 'Lần cuối': bayGio_() });
+  return { ok: true, n: n };
+}
+function caiDatDay_(u, r) {
+  if (r && Array.isArray(r.tat)) {
+    const tat = r.tat.map(String).filter(function (k) { return TB_LOAI.some(function (l) { return l[0] === k; }); });
+    const sh = tbTrang_('CaiDatThongBao'); const doi = { 'Tắt': tat.join(','), 'Giờ cập nhật': bayGio_() };
+    if (!capNhat_(sh, function (x) { return x['Người'] === u.ten; }, doi)) { doi['Người'] = u.ten; ghi_(vh_(), 'CaiDatThongBao', doi); }
+  }
+  return { loai: TB_LOAI.map(function (l) { return { ma: l[0], ten: l[1] }; }), tat: tbTat_(u.ten),
+    may: tbMay_(u.ten).map(function (x) { return { may: x['Mã máy'], nenTang: x['Nền tảng'], trinhDuyet: x['Trình duyệt'], tu: x['Đăng ký lúc'], cuoi: x['Lần cuối'] }; }) };
+}
+function lichSuDay_(u, r) { // chỉ tin của chính người hỏi, 30 ngày, tối đa 60 tin; đọc phần cuối trang cho nhanh
+  const sh = vh_().getSheetByName('ThongBaoLog'); if (!sh || sh.getLastRow() < 2) return [];
+  const h = sh.getRange(1, 1, 1, sh.getLastColumn()).getDisplayValues()[0]; const n = Math.min(3000, sh.getLastRow() - 1);
+  const v = sh.getRange(sh.getLastRow() - n + 1, 1, n, h.length).getDisplayValues(); const tu = Utilities.formatDate(new Date(Date.now() - 30 * 864e5), TZ, 'yyyy-MM-dd');
+  const c = function (k) { return h.indexOf(k); }; const out = [];
+  for (let i = v.length - 1; i >= 0 && out.length < 60; i--) {
+    const x = v[i]; if (x[c('Người nhận')] !== u.ten) continue; if (String(x[c('Thời điểm')]) < tu) break;
+    if (/^Bỏ/.test(x[c('Kết quả')] || '')) continue;
+    out.push({ ma: c('Mã tin') >= 0 ? x[c('Mã tin')] : '', luc: x[c('Thời điểm')], loai: c('Loại') >= 0 ? x[c('Loại')] : '', khan: x[c('Loại tin')] === 'Khẩn', noiDung: x[c('Nội dung')], link: c('Link') >= 0 ? x[c('Link')] : '' });
+  }
+  return out;
+}
+function thuDay_(u) { // nút "Gửi thông báo thử": chỉ tới các máy của chính người bấm, bỏ qua giờ yên lặng và cài đặt tắt
+  const may = tbMay_(u.ten); if (!may.length) return { ok: false, soMay: 0, loi: 'Máy chủ chưa có máy nào của anh/chị. Bấm "Bật trên máy này" trước.' };
+  const ma = maTin_(); const kq = guiDay_({ ten: u.ten, may: may }, '🔔 Thử thông báo GreenLog lúc ' + bayGio_().slice(11, 16) + '. Máy đã reo là thông báo hoạt động.', false, { ma: ma, loai: 'thu', link: 'thongbao' });
+  try { ghi_(vh_(), 'ThongBaoLog', { 'Thời điểm': bayGio_(), 'Kênh': 'App', 'Người nhận': u.ten, 'Loại tin': '', 'Nội dung': 'Thông báo thử', 'Kết quả': kq.thanhCong + '/' + may.length + ' máy', 'Mã tin': ma, 'Loại': 'thu', 'Link': 'thongbao' }); } catch (e) { /* */ }
+  return { ok: kq.thanhCong > 0, soMay: may.length, thanhCong: kq.thanhCong, loi: kq.loi };
+}
+
+/* mã truy cập FCM: khóa dịch vụ (Script Properties FCM_SA) nếu có, không thì quyền của Apps Script */
+function fcmToken_() {
+  const sa = prop_('FCM_SA', true); if (!sa) return ScriptApp.getOAuthToken();
+  const c = CacheService.getScriptCache(); const cu = c.get('FCM_TK'); if (cu) return cu;
+  const k = JSON.parse(sa); const now = Math.floor(Date.now() / 1000);
+  const b64 = function (o) { return Utilities.base64EncodeWebSafe(JSON.stringify(o)).replace(/=+$/, ''); };
+  const dau = b64({ alg: 'RS256', typ: 'JWT' }) + '.' + b64({ iss: k.client_email, scope: 'https://www.googleapis.com/auth/firebase.messaging', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 });
+  const ky = Utilities.base64EncodeWebSafe(Utilities.computeRsaSha256Signature(dau, k.private_key)).replace(/=+$/, '');
+  const res = UrlFetchApp.fetch('https://oauth2.googleapis.com/token', { method: 'post', payload: { grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: dau + '.' + ky }, muteHttpExceptions: true });
+  const j = JSON.parse(res.getContentText()); if (!j.access_token) throw new Error('FCM_SA không hợp lệ: ' + (j.error_description || j.error || res.getResponseCode()));
+  c.put('FCM_TK', j.access_token, 3000); return j.access_token;
+}
+/* gửi tới mọi máy đang nhận của một người. Tin dạng "dữ liệu", máy tự hiện thông báo (service worker) */
+function guiDay_(chat, text, khan, them) {
+  them = them || {}; const may = chat.may || tbMay_(chat.ten); if (!may.length) return { thanhCong: 0, loi: '' };
+  const dong = String(text).split('\n'); const link = them.link != null ? them.link : linkTrongApp_(text);
+  const than = dong.filter(function (x) { return !/^https?:\/\//.test(x.trim()); }).join('\n').slice(0, 900);
+  let tk; try { tk = fcmToken_(); } catch (e) { console.error(e); return { thanhCong: 0, loi: String(e.message || e) }; }
+  const daGui = {}; const ds = may.filter(function (x) { if (daGui[x['Token']]) return false; daGui[x['Token']] = 1; return true; }); // không gửi trùng 1 token
+  const reqs = ds.map(function (x) { return { url: 'https://fcm.googleapis.com/v1/projects/' + FCM_DU_AN + '/messages:send', method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: prop_('FCM_SA', true) ? { Authorization: 'Bearer ' + tk } : { Authorization: 'Bearer ' + tk, 'x-goog-user-project': FCM_DU_AN },
+    payload: JSON.stringify({ message: { token: x['Token'],
+      data: { tieuDe: khan ? '🚨 GreenLog · KHẨN' : 'GreenLog', noiDung: than, link: link || '', khan: khan ? '1' : '', ma: them.ma || '', loai: them.loai || '' },
       webpush: { headers: { Urgency: 'high', TTL: khan ? '3600' : '43200' } } } }) }; });
-  let res = []; try { res = UrlFetchApp.fetchAll(reqs); } catch (e) { console.error(e); return; }
-  const hong = []; res.forEach(function (x, i) { const c = x.getResponseCode(); if (c === 404 || (c === 400 && /registration|UNREGISTERED|INVALID_ARGUMENT/.test(x.getContentText()))) hong.push(ds[i]); else if (c >= 400) console.error('FCM ' + c + ' ' + x.getContentText().slice(0, 300)); });
-  if (hong.length) try { capNhat_(nen_().getSheetByName('NguoiDung'), function (x) { return x['Họ tên'] === chat.ten; }, { 'Thiết bị thông báo': JSON.stringify(ds.filter(function (t) { return hong.indexOf(t) < 0; })) }); quenBang_(nen_(), 'NguoiDung'); } catch (e) { console.error(e); }
+  let res = []; try { res = UrlFetchApp.fetchAll(reqs); } catch (e) { console.error(e); return { thanhCong: 0, loi: String(e.message || e) }; }
+  let ok = 0; let loi = ''; const hong = [];
+  res.forEach(function (x, i) { const c = x.getResponseCode(); const t = x.getContentText();
+    if (c < 300) ok++;
+    else if (c === 404 || (c === 400 && /UNREGISTERED|registration-token-not-registered|INVALID_ARGUMENT/.test(t))) hong.push(ds[i]['Token']);
+    else { loi = 'FCM ' + c + (c === 401 || c === 403 ? ' (máy chủ chưa có quyền gửi: thêm FCM_SA hoặc quyền firebase.messaging)' : '') ; console.error('FCM ' + c + ' ' + t.slice(0, 300)); } });
+  if (hong.length) try { capNhat_(tbTrang_('ThietBiThongBao'), function (x) { return hong.indexOf(x['Token']) >= 0; }, { 'Trạng thái': 'Đã gỡ', 'Lần cuối': bayGio_() }); } catch (e) { console.error(e); }
+  return { thanhCong: ok, loi: loi };
 }
-/* chạy trong trình soạn thảo để cấp quyền gửi thông báo và thử gửi cho Trưởng bộ phận */
-function thuThongBaoApp() { guiNhom_('Trưởng bộ phận', '🔔 Thử thông báo GreenLog lúc ' + bayGio_(), true); Logger.log('Đã gửi thử'); }
+/* chạy trong trình soạn thảo: kiểm quyền gửi, gửi thử cho Trưởng bộ phận */
+function thuThongBaoApp() { danhBa_().filter(function (x) { return x.nhom === 'Trưởng bộ phận'; }).forEach(function (x) { Logger.log(x.ten + ': ' + JSON.stringify(thuDay_({ ten: x.ten }))); }); }
 
 /* ================= Khach0417.gs ================= */
 /* GreenLog 0.4.17
