@@ -39,7 +39,9 @@
   new MutationObserver(() => { clearTimeout(rutGon._t); rutGon._t = setTimeout(rutGon, 80); }).observe(document.body, { childList: true, subtree: true });
 
   /* ---------------- 152 · ảnh tóm tắt Kết thúc ca (nội bộ) ---------------- */
-  const taiAnh = (src) => new Promise((ok) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; setTimeout(() => ok(null), 6000); });
+  const tai1 = (src) => new Promise((ok) => { if (!src) return ok(null); const i = new Image(); i.crossOrigin = 'anonymous'; let xong = false; const t = setTimeout(() => { if (!xong) { xong = true; ok(null); } }, 8000); i.onload = () => { if (!xong) { xong = true; clearTimeout(t); ok(i); } }; i.onerror = () => { if (!xong) { xong = true; clearTimeout(t); ok(null); } }; i.src = src; });
+  /* 04/12: ảnh Drive phải lấy qua lh3 (cho đọc chéo) thì mới vẽ được vào ảnh gửi Zalo; không được mới thử địa chỉ cũ */
+  const taiAnh = async (src) => { const c = API.anhCanvas ? API.anhCanvas(src) : src; return (await tai1(c)) || (c !== src ? await tai1(src) : null); };
   const catDong = (x, t, w) => { const tu = String(t).split(' '); const out = []; let d = ''; tu.forEach((a) => { const th = d ? d + ' ' + a : a; if (x.measureText(th).width > w && d) { out.push(d); d = a; } else d = th; }); if (d) out.push(d); return out.slice(0, 3); };
   const F = (s, b) => `${b ? 700 : 500} ${s}px "Be Vietnam Pro", system-ui, sans-serif`;
   async function veAnhCa(o) {
