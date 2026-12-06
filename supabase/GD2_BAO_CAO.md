@@ -43,6 +43,25 @@
 - Tự khóa: nếu máy chủ chưa có chế độ Supabase thì không gửi bất kỳ lệnh nào.
 - Kiểm thử tự động: 21/21 (lớp lưu trữ + chuyển đổi + sao lưu/khôi phục trên Postgres cục bộ), 47/47 máy chủ cũ, bản thử tách bộ nhớ/khóa an toàn.
 
+## 7b. Cập nhật 07/12 sáng (sau khi anh duyệt)
+- Máy chủ Apps Script Phiên bản 7 (06:13), cùng đường dẫn. Bản chính thức kiểm lại vẫn đọc ghi Sheet bình thường.
+- `003_ghi.sql`: ghi / ghi nhiều / sửa / xóa / hoàn tác chạy thẳng trong Supabase, cùng quy tắc máy chủ cũ
+  (quyền phân hệ, bắt buộc ảnh, khóa họp, tự điền người/giờ/ngày, mã số tự tăng có khóa chống trùng, chỉ xóa dòng mình trong ngày,
+  sửa có lý do → NhatKyThayDoi, chống gửi trùng theo cid, hoàn tác 2 phút). 40/40 kiểm thử, trong đó so khớp dòng điền với máy chủ cũ.
+- Sửa lỗi đọc khi `loc = null` (thấy khi chạy thật, đã có kiểm thử).
+- Đo thật trên `/sb/` (máy anh):
+  | Thao tác | Qua Apps Script | Thẳng Supabase |
+  |---|---|---|
+  | Ghi 1 dòng | 3,0 – 3,6 s | 0,31 s |
+  | Sửa | 3,5 s | 0,73 s |
+  | Xóa | 3,0 – 7,5 s | 0,35 s |
+  | Hoàn tác | 3,1 s | 0,30 s |
+  | 6 người cùng tạo phiếu | — | xong hết 0,30 s, 6 mã phiếu không trùng |
+  | Màn đọc của app (15 lần đọc khi mở) | 1,5 – 4,9 s | 0,13 – 0,32 s |
+- Gửi trùng cùng cid → 1 dòng. Google Sheet vận hành: 9 dòng trước và sau mọi lần thử.
+
 ## 8. Chưa xong / cần duyệt
-- Cập nhật máy chủ Apps Script (thêm chế độ Supabase) — mã đã lưu, CHƯA triển khai phiên bản mới, chờ duyệt.
-- Sau đó: kiểm thử chức năng trên `/sb/` theo vai trò; chuyển ghi chung (ghi/sửa/xóa) và khởi động sang hàm Postgres; ảnh 200→500/ngày; khôi phục vào CSDL từ bản sao lưu.
+- Khởi động app (`khoiDong`, danh mục DuLieuNen) vẫn qua Apps Script: 3–8 s, chậm nhất hiện nay → chuyển danh mục sang bảng Supabase.
+- Lệnh nghiệp vụ (điểm danh, định kỳ, phiếu, vận chuyển…) và lưu ảnh mới vẫn qua Apps Script (đã ghi vào Supabase, chưa nhanh hơn).
+- Thông báo khi ghi thẳng Supabase (bản chính thức cần) — dùng pg_net gọi Apps Script; chưa làm.
+- Kiểm thử theo từng vai trò trên `/sb/` (cần đăng nhập tài khoản từng người), mất mạng thật trên điện thoại, ảnh 200→500/ngày.
