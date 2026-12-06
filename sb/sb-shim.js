@@ -70,8 +70,15 @@
   /* An toàn: chỉ chạy khi máy chủ đã có chế độ Supabase (lệnh sb.phien). Máy chủ cũ không hiểu kho:'sb' sẽ ghi vào Sheet thật →
      khi đó chặn MỌI lệnh, không gửi gì đi. */
   let SAN = null; const CHUA_BAT = 'Bản thử Supabase chưa bật trên máy chủ (đang chờ duyệt cập nhật). Bản thử không gửi gì để bảo vệ dữ liệu thật.';
-  const kiemMayChu = (api, token) => SAN || (SAN = f0(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'sb.phien', token, kho: 'sb' }) })
-    .then((r) => r.json()).then((j) => { if (!j.ok && /Không có chức năng|chưa được cài/.test(j.loi || '')) { baoChan(); return false; } return true; }, (e) => { SAN = null; throw e; }));
+  // kết quả kiểm tra giữ 12 giờ trên máy (cùng hạn phiên Supabase) → mở app không phải chờ máy chủ
+  const kiemMayChu = (api, token) => {
+    if (SAN) return SAN;
+    try { const x = JSON.parse(g0.call(localStorage, 'glsb_mc_ok') || 'null'); if (x && x.het > Date.now()) return (SAN = Promise.resolve(true)); } catch (e) { /* bỏ qua */ }
+    return (SAN = f0(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'sb.phien', token, kho: 'sb' }) })
+      .then((r) => r.json()).then((j) => { if (!j.ok && /Không có chức năng|chưa được cài/.test(j.loi || '')) { baoChan(); return false; }
+        if (j.ok) try { s0.call(localStorage, 'glsb_mc_ok', JSON.stringify({ het: Date.now() + 11 * 3600e3 })); } catch (e) { /* bỏ qua */ }
+        return true; }, (e) => { SAN = null; throw e; }));
+  };
   function baoChan() { const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(30,10,60,.92);color:#fff;display:flex;align-items:center;justify-content:center;padding:24px;font:600 16px system-ui;text-align:center';
     d.textContent = CHUA_BAT; (document.body || document.documentElement).appendChild(d); }
   window.fetch = async function (url, o) {
