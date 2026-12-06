@@ -505,6 +505,7 @@ function doGet() { return json_({ ok: true, ten: 'GreenLog API', luc: bayGio_() 
 function doPost(e) {
   let req;
   try { req = JSON.parse(e.postData.contents); } catch (err) { return json_({ ok: false, loi: 'Yêu cầu không hợp lệ' }); }
+  KHO_ = req.kho === 'sb' && sbCo_() ? 'sb' : ''; // GĐ2: bản thử /sb/ đọc ghi Supabase, không đụng Sheet vận hành
   try {
     if (req.action === 'dangNhap') return json_({ ok: true, data: dangNhap_(req.idToken) });
     // mục 82: link việc cho nhân viên — không đăng nhập, chỉ thao tác trong đúng 1 việc, hết hạn 18:00
@@ -519,6 +520,7 @@ function doPost(e) {
     if (!fn) return json_({ ok: false, loi: 'Không có chức năng ' + req.action });
     // mất sóng gửi lại: cùng mã lệnh (cid) chỉ làm một lần
     const c = CacheService.getScriptCache();
+    if (req.cid && KHO_) req.cid = 'SB' + req.cid;
     if (req.cid) { const cu = c.get('CID_' + req.cid); if (cu) return json_(JSON.parse(cu)); }
     HOAN_ = null;
     if (u.khach && ['khoiDong', 'docNhieu', 'thoiTiet'].indexOf(req.action) < 0) throw new Error('Tài khoản khách chỉ được xem');
@@ -544,7 +546,7 @@ const API = {
   'diemDanh.tuDiem': ddTuDiem_, 'diemDanh.huyTuDiem': ddHuyTuDiem_, 'diemDanh.duyet': ddDuyet_,
   'dinhKy.luu': dkLuu_, 'phieu.tao': phieuTao_, 'phieu.chuyen': phieuChuyen_,
   'congNhan.duyet': cnDuyet_, 'congNhan.sua': cnSua_, 'vanChuyen.gui': vcGui_, 'hoanTac': hoanTac_, 'thoiTiet': function () { return thoiTiet_(); },
-  'ai.cay': aiCay_, 'ai.trieuChung': aiTrieuChung_, 'ai.troLy': aiTroLy_, 'ai.suKien': aiSuKien_, 'thuNghiem.tt': function (u) { return thuNghiemTT_(); }, 'push.dangKy': dangKyDay_, 'push.huy': huyDay_, 'push.caiDat': caiDatDay_, 'push.lichSu': lichSuDay_, 'push.thu': thuDay_, 'thuNghiem.chot': chotThuNghiem_, 'thuNghiem.dauKy': dauKyKho_,
+  'ai.cay': aiCay_, 'ai.trieuChung': aiTrieuChung_, 'ai.troLy': aiTroLy_, 'ai.suKien': aiSuKien_, 'thuNghiem.tt': function (u) { return thuNghiemTT_(); }, 'sb.phien': sbPhien_, 'push.dangKy': dangKyDay_, 'push.huy': huyDay_, 'push.caiDat': caiDatDay_, 'push.lichSu': lichSuDay_, 'push.thu': thuDay_, 'thuNghiem.chot': chotThuNghiem_, 'thuNghiem.dauKy': dauKyKho_,
 };
 
 /* ================= Đăng nhập, quyền ================= */
@@ -1141,6 +1143,7 @@ function link_(duong) { return (prop_('APP_URL', true) || 'https://leevul.github
 /* bảng → mảng đối tượng; dongTD = dòng tiêu đề (mặc định 1). Nhớ tạm trong một lần chạy. */
 const BANG_NHO = {};
 function bang_(ss, ten, dongTD) {
+  if (KHO_ === 'sb' && laVH_(ss)) return sbBang_(ten);
   const k = ss.getId() + '|' + ten; if (BANG_NHO[k]) return BANG_NHO[k].slice();
   const laNen = ss.getId() === CFG.DULIEU_NEN; // danh mục ít đổi: nhớ 15 phút trong bộ nhớ đệm của máy chủ, khỏi mở Sheet mỗi lần
   if (laNen) { const c = nhoLay_('B|' + ten + '|' + (dongTD || 1)); if (c) { BANG_NHO[k] = c; return c.slice(); } }
@@ -1165,6 +1168,7 @@ const TU_TAO = {
 function ghi_(ss, ten, obj) { ghiLo_(ss, ten, [obj]); }
 function ghiLo_(ss, ten, ds) {
   if (!ds.length) return;
+  if (KHO_ === 'sb' && laVH_(ss)) return sbThem_(ten, ds);
   let sh = ss.getSheetByName(ten);
   if (!sh && TU_TAO[ten]) { sh = ss.insertSheet(ten); sh.getRange(1, 1, 1, TU_TAO[ten].length).setValues([TU_TAO[ten]]).setFontWeight('bold'); sh.setFrozenRows(1); } // trang mới tự tạo, không cần chạy lại khoiTao
   if (!sh) throw new Error('Thiếu trang ' + ten + ' (chạy lại khoiTao)');
@@ -1176,6 +1180,7 @@ function ghiLo_(ss, ten, ds) {
   quenBang_(ss, ten);
 }
 function capNhat_(sh, dk, doi) {
+  if (KHO_ === 'sb' && laVH_(sh.getParent())) return sbCapNhat_(sh.getName(), dk, doi);
   const v = sh.getDataRange().getDisplayValues(); const h = v[0]; let n = 0;
   Object.keys(doi).forEach(function (k) { if (k && h.indexOf(k) < 0) { h.push(k); sh.getRange(1, h.length).setValue(k).setFontWeight('bold'); } });
   for (let i = 1; i < v.length; i++) {
@@ -1188,6 +1193,7 @@ function capNhat_(sh, dk, doi) {
   return n;
 }
 function xoaDong_(sh, dk, toiDa) {
+  if (KHO_ === 'sb' && laVH_(sh.getParent())) return sbXoa_(sh.getName(), dk, toiDa);
   const v = sh.getDataRange().getDisplayValues(); const h = v[0]; let n = 0;
   for (let i = v.length - 1; i >= 1; i--) {
     const o = {}; h.forEach(function (k, j) { o[k] = v[i][j]; });
@@ -1327,7 +1333,7 @@ const LINK_API = {
  */
 
 /* ---------- gửi tin ---------- */
-function guiTin_(chat, text, khan, loai, chiApp) { // chiApp: chỉ reo trên app, không gửi Zalo/Telegram
+function guiTin_(chat, text, khan, loai, chiApp) { if (KHO_) return; // bản thử Supabase: không gửi thông báo thật // chiApp: chỉ reo trên app, không gửi Zalo/Telegram
   const gio = +Utilities.formatDate(new Date(), TZ, 'H');
   if (!khan && (gio >= 21 || gio < 6)) return;
   // 05/12: chống gửi trùng — cùng người, cùng nội dung trong 10 phút (tin khẩn: 100 giây, để nhắc lại mỗi 2 phút vẫn đi)
@@ -1965,3 +1971,139 @@ function chanDoanTelegram() {
   Logger.log('getUpdates: ' + g('getUpdates'));
 }
 
+
+
+/* ================= GIAI ĐOẠN 2 · SUPABASE (07/12) =================
+   - Dữ liệu nghiệp vụ được chép sang Supabase (dự án greenlog, Singapore). Bản chính thức VẪN chạy trên Google Sheets.
+   - Bản thử /sb/ gửi kèm kho:'sb' → mọi đọc/ghi của máy chủ đi vào Supabase thay cho Sheet vận hành (danh mục DuLieuNen vẫn đọc từ Sheet),
+     không gửi thông báo, không đụng dữ liệu thật. Ảnh vẫn lưu Google Drive như cũ.
+   - Khóa máy chủ (SB_KHOA) chỉ nằm trong Script Properties; Supabase chỉ giữ mã băm SHA-256. Khóa công khai (publishable) không phải bí mật. */
+const SB_URL = 'https://dnbnxawaoivzqmzscmuu.supabase.co';
+let KHO_ = '';
+function sbCo_() { return !!PropertiesService.getScriptProperties().getProperty('SB_KHOA'); }
+function sbGoi_(ham, body, lan) {
+  const pub = prop_('SB_PUB');
+  const res = UrlFetchApp.fetch(SB_URL + '/rest/v1/rpc/' + ham, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { apikey: pub, Authorization: 'Bearer ' + pub }, payload: JSON.stringify(body) });
+  const c = res.getResponseCode(); const t = res.getContentText();
+  if ((c === 503 || c === 502 || c === 504 || c === 429) && (lan || 0) < 3) { Utilities.sleep(1500 * ((lan || 0) + 1)); return sbGoi_(ham, body, (lan || 0) + 1); }
+  if (c >= 300) { let m = t; try { m = JSON.parse(t).message || t; } catch (e) { /* giữ nguyên */ } throw new Error(m === 'HET_PHIEN' ? 'HET_PHIEN' : 'Supabase: ' + String(m).slice(0, 300)); }
+  return t ? JSON.parse(t) : null;
+}
+function sbM_(ham, body) { return sbGoi_(ham, Object.assign({ p_khoa: PropertiesService.getScriptProperties().getProperty('SB_KHOA') }, body)); }
+function sha256Hex_(s) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join(''); }
+function md5Hex_(s) { return Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, s, Utilities.Charset.UTF_8).map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join(''); }
+/* Chạy 1 lần trong trình soạn: tạo khóa máy chủ. Nhật ký CHỈ in mã băm (không bí mật) để dán vào Supabase. */
+function taoKhoaSupabase() {
+  const p = PropertiesService.getScriptProperties();
+  if (!p.getProperty('SB_KHOA')) p.setProperty('SB_KHOA', (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''));
+  Logger.log('SB_BAM=' + sha256Hex_(p.getProperty('SB_KHOA')));
+}
+/* mã băm chuẩn để đối chiếu Sheet ↔ Supabase (giống gl_may_doi_chieu) */
+function bamChuan_(rows) { return md5Hex_(rows.map(function (o) { return Object.keys(o).sort().map(function (k) { return k + '\u0001' + o[k]; }).join('\u0002'); }).join('\u0003')); }
+function laVH_(ss) { try { return ss.getId() === prop_('VANHANH_ID'); } catch (e) { return false; } }
+/* ---- lớp lưu trữ của bản thử: thay cho Sheet vận hành ---- */
+const SB_NHO = {}; const SB_KHOA_DONG = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+function sbBang_(ten) {
+  if (SB_NHO[ten]) return SB_NHO[ten].slice();
+  let ds = []; let tu = 0;
+  for (let i = 0; i < 50; i++) { const lo = sbM_('gl_may_doc', { p_bang: ten, p_tu: tu, p_so: 5000 }) || []; ds = ds.concat(lo); if (lo.length < 5000) break; tu = lo[lo.length - 1][2]; }
+  const out = ds.map(function (x) { const o = x[1]; if (SB_KHOA_DONG) SB_KHOA_DONG.set(o, x[0]); return o; });
+  SB_NHO[ten] = out; return out.slice();
+}
+function sbThem_(ten, ds) {
+  const rows = ds.map(function (o) { const r = {}; Object.keys(o).forEach(function (k) { if (k && k.charAt(0) !== '_') { const v = o[k]; r[k] = v === undefined || v === null ? '' : String(Array.isArray(v) ? v.join(' | ') : v); } }); return r; });
+  sbM_('gl_may_them', { p_bang: ten, p_dong: rows, p_nguoi: 'may-chu' }); delete SB_NHO[ten];
+}
+function sbCapNhat_(ten, dk, doi) {
+  const d = {}; Object.keys(doi).forEach(function (k) { if (k) d[k] = String(doi[k]); });
+  const sua = sbBang_(ten).filter(function (o) { return dk(o); }).map(function (o) { return { k: SB_KHOA_DONG.get(o), doi: d }; });
+  if (sua.length) sbM_('gl_may_sua', { p_bang: ten, p_sua: sua, p_nguoi: 'may-chu' }); delete SB_NHO[ten]; return sua.length;
+}
+function sbXoa_(ten, dk, toiDa) {
+  const ds = sbBang_(ten).reverse().filter(function (o) { return dk(o); }); const chon = toiDa ? ds.slice(0, toiDa) : ds;
+  if (chon.length) sbM_('gl_may_xoa', { p_bang: ten, p_ds: chon.map(function (o) { return SB_KHOA_DONG.get(o); }), p_nguoi: 'may-chu' }); delete SB_NHO[ten]; return chon.length;
+}
+/* bản thử: đăng ký phiên đăng nhập hiện tại sang Supabase để app đọc thẳng (mã phiên chỉ gửi dạng băm) */
+function sbPhien_(u, req) {
+  if (!sbCo_()) throw new Error('Supabase chưa được cài khóa máy chủ');
+  const het = new Date(Date.now() + 12 * 3600e3).toISOString();
+  sbM_('gl_may_tao_phien', { p_bam: sha256Hex_(req.token), p_user: { gmail: u.gmail, ten: u.ten, nhom: u.nhom, vaiTro: u.vaiTro, doi: u.doi, quyen: u.quyen, khach: !!u.khach }, p_het: het });
+  return { het: het };
+}
+/* ---- chuyển dữ liệu Sheet → Supabase: chạy lại an toàn, tự nối tiếp nếu quá 5 phút ---- */
+function chuyenSupabase() {
+  const p = PropertiesService.getScriptProperties(); const bd = Date.now();
+  let cur = JSON.parse(p.getProperty('SB_CHUYEN') || 'null');
+  const nguon = [['vh', prop_('VANHANH_ID')], ['nen', CFG.DULIEU_NEN]];
+  if (!cur) cur = { lan: 'L' + Utilities.formatDate(new Date(), TZ, 'yyyyMMdd-HHmmss'), i: 0, j: 0, bao: [] };
+  for (; cur.i < nguon.length; cur.i++, cur.j = 0) {
+    const ss = SpreadsheetApp.openById(nguon[cur.i][1]); const sheets = ss.getSheets();
+    for (; cur.j < sheets.length; cur.j++) {
+      if (Date.now() - bd > 270000) { p.setProperty('SB_CHUYEN', JSON.stringify(cur)); hen_('chuyenSupabase', 60000); Logger.log('Tạm dừng, tự chạy tiếp sau 1 phút. ' + cur.bao.length + ' trang xong'); return; }
+      const sh = sheets[cur.j]; const ten = (nguon[cur.i][0] === 'nen' ? 'nen_' : '') + sh.getName().replace(/[^A-Za-z0-9_]/g, '_');
+      if (!/^[A-Za-z]/.test(ten) || sh.getLastRow() < 1) { cur.bao.push([ten, 0, 'bỏ qua']); continue; }
+      const v = sh.getDataRange().getDisplayValues(); const laNen = nguon[cur.i][0] === 'nen'; const h = v[0]; const dong = [];
+      for (let r = laNen ? 0 : 1; r < v.length; r++) {
+        if (v[r].join('') === '') continue;
+        const o = {};
+        if (laNen) v[r].forEach(function (x, c) { if (x !== '') o['c' + ('00' + (c + 1)).slice(-3)] = x; });
+        else h.forEach(function (k, c) { if (k) o[k] = v[r][c]; });
+        dong.push([r + 1, o]);
+      }
+      const bam = bamChuan_(dong.map(function (x) { return x[1]; }));
+      for (let k = 0; k < dong.length || k === 0; k += 400) {
+        const lo = dong.slice(k, k + 400); const cuoi = k + 400 >= dong.length;
+        sbM_('gl_may_dong_bo', { p_bang: ten, p_lan: cur.lan, p_dong: lo, p_cuoi: cuoi, p_bam: cuoi ? bam : null });
+        if (!dong.length) break;
+      }
+      cur.bao.push([ten, dong.length, bam]);
+    }
+  }
+  p.deleteProperty('SB_CHUYEN');
+  p.setProperty('SB_CHUYEN_XONG', JSON.stringify({ lan: cur.lan, luc: bayGio_(), bao: cur.bao }));
+  Logger.log('XONG ' + cur.lan + ': ' + cur.bao.length + ' trang, ' + cur.bao.reduce(function (t, x) { return t + x[1]; }, 0) + ' dòng');
+}
+function hen_(ham, ms) { ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === ham) ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger(ham).timeBased().after(ms).create(); }
+/* đối chiếu: số dòng + mã băm từng trang ở Sheet và Supabase; ghi kết quả ra nhật ký */
+function doiChieuSupabase() {
+  const x = JSON.parse(PropertiesService.getScriptProperties().getProperty('SB_CHUYEN_XONG') || 'null'); if (!x) throw new Error('Chưa chuyển xong');
+  const sb = sbM_('gl_may_doi_chieu', {}); const lech = [];
+  x.bao.forEach(function (b) { if (b[2] === 'bỏ qua') return; const s = sb[b[0]] || { sheet: 0, bam: '' };
+    if (s.sheet !== b[1] || (b[1] && s.bam !== b[2])) lech.push(b[0] + ': Sheet ' + b[1] + ' dòng, Supabase ' + s.sheet + (s.bam !== b[2] ? ' · nội dung khác' : '')); });
+  const tong = x.bao.reduce(function (t, b) { return t + (b[1] || 0); }, 0);
+  const kq = { lan: x.lan, trang: x.bao.length, dong: tong, lech: lech };
+  PropertiesService.getScriptProperties().setProperty('SB_DOI_CHIEU', JSON.stringify(kq)); Logger.log(JSON.stringify(kq)); return kq;
+}
+/* sao lưu Supabase → Google Drive (thư mục 04_SaoLuu), giữ 28 bản (7 ngày × 4 lần) */
+function saoLuuSupabase() {
+  const sb = sbM_('gl_may_doi_chieu', {}); const out = { luc: bayGio_(), bang: {} }; let n = 0;
+  Object.keys(sb).forEach(function (t) { let ds = []; let tu = 0;
+    for (let i = 0; i < 50; i++) { const lo = sbM_('gl_may_doc', { p_bang: t, p_tu: tu, p_so: 5000 }) || []; ds = ds.concat(lo); if (lo.length < 5000) break; tu = lo[lo.length - 1][2]; }
+    out.bang[t] = ds; n += ds.length; });
+  const fol = DriveApp.getFolderById(CFG.FOLDER_SAOLUU);
+  const blob = Utilities.gzip(Utilities.newBlob(JSON.stringify(out), 'application/json', 'x.json'), 'GreenLog_Supabase_' + Utilities.formatDate(new Date(), TZ, 'yyyyMMdd-HHmm') + '.json.gz');
+  const f = fol.createFile(blob);
+  const cu = []; const it = fol.getFiles(); while (it.hasNext()) { const x = it.next(); if (/^GreenLog_Supabase_/.test(x.getName())) cu.push(x); }
+  cu.sort(function (a, b) { return b.getDateCreated() - a.getDateCreated(); }).slice(28).forEach(function (x) { x.setTrashed(true); });
+  Logger.log('Sao lưu ' + Object.keys(out.bang).length + ' bảng, ' + n + ' dòng → ' + f.getName()); return { tep: f.getId(), bang: Object.keys(out.bang).length, dong: n };
+}
+/* thử khôi phục: đọc bản sao lưu mới nhất, so số dòng + nội dung với Supabase hiện tại (không ghi đè gì) */
+function thuKhoiPhucSupabase() {
+  const fol = DriveApp.getFolderById(CFG.FOLDER_SAOLUU); const it = fol.getFiles(); let f = null;
+  while (it.hasNext()) { const x = it.next(); if (/^GreenLog_Supabase_/.test(x.getName()) && (!f || x.getDateCreated() > f.getDateCreated())) f = x; }
+  if (!f) throw new Error('Chưa có bản sao lưu');
+  const d = JSON.parse(Utilities.ungzip(f.getBlob().setContentType('application/x-gzip')).getDataAsString());
+  const sb = sbM_('gl_may_doi_chieu', {}); const lech = [];
+  Object.keys(d.bang).forEach(function (t) { const rows = d.bang[t]; const sheet = rows.filter(function (x) { return String(x[0]).charAt(0) === 'S'; }).map(function (x) { return x[1]; });
+    const s = sb[t] || {}; if (s.sheet !== sheet.length || s.bam !== bamChuan_(sheet)) lech.push(t); });
+  const kq = { tep: f.getName(), bang: Object.keys(d.bang).length, khop: Object.keys(d.bang).length - lech.length, lech: lech };
+  Logger.log(JSON.stringify(kq)); return kq;
+}
+/* 6 giờ/lần: đồng bộ bổ sung dữ liệu mới từ Sheet → Supabase rồi sao lưu */
+function dinhKySupabase() { if (!sbCo_()) return; try { chuyenSupabase(); } catch (e) { console.error(e); } try { saoLuuSupabase(); } catch (e) { console.error(e); } }
+function caiLichSupabase() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'dinhKySupabase') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('dinhKySupabase').timeBased().everyHours(6).create(); Logger.log('Đã đặt lịch 6 giờ/lần');
+}
