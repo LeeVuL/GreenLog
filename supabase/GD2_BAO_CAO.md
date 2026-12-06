@@ -60,8 +60,14 @@
   | Màn đọc của app (15 lần đọc khi mở) | 1,5 – 4,9 s | 0,13 – 0,32 s |
 - Gửi trùng cùng cid → 1 dòng. Google Sheet vận hành: 9 dòng trước và sau mọi lần thử.
 
+## 7c. Mở app (07/12 ~06:50)
+- Bản thử giữ danh mục + thông tin tài khoản lần trước trên máy, máy chủ cập nhật ngầm; kết quả kiểm tra máy chủ nhớ 11 giờ.
+- Đo thật trên máy anh, từ lúc mở trang tới khi hiện đủ Tổng quan: bản chính thức 11,9 s · bản thử Supabase 0,87 s.
+- Lịch tự động 6 giờ đã chạy thật lúc 06:22–06:25 (161 trang) → đồng bộ bổ sung hoạt động.
+- Mất mạng (giả lập): lưu khi mất mạng trả kết quả ngay, nằm trong hàng đợi riêng của bản thử, còn nguyên sau khi đóng mở app, có mạng lại thì tự gửi thẳng Supabase đúng mã chống trùng.
+
 ## 8. Chưa xong / cần duyệt
-- Khởi động app (`khoiDong`, danh mục DuLieuNen) vẫn qua Apps Script: 3–8 s, chậm nhất hiện nay → chuyển danh mục sang bảng Supabase.
+- Danh mục DuLieuNen vẫn do Apps Script tính (chạy ngầm, không chặn màn hình).
 - Lệnh nghiệp vụ (điểm danh, định kỳ, phiếu, vận chuyển…) và lưu ảnh mới vẫn qua Apps Script (đã ghi vào Supabase, chưa nhanh hơn).
 - Thông báo khi ghi thẳng Supabase (bản chính thức cần) — dùng pg_net gọi Apps Script; chưa làm.
 - Kiểm thử theo từng vai trò trên `/sb/` (cần đăng nhập tài khoản từng người), mất mạng thật trên điện thoại, ảnh 200→500/ngày.
