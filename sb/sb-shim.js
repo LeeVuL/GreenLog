@@ -30,6 +30,22 @@
     const r = await f0(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'sb.phien', token, kho: 'sb' }) });
     const j = await r.json(); if (!j.ok) throw Object.assign(new Error(j.loi || 'Không đăng ký được phiên'), { sb: true });
   }
+  const coAnhMoi = (x) => /data:image/.test(JSON.stringify(x || ''));
+  function ghiNhanh(b) {
+    const cid = b.cid || null;
+    if (b.action === 'ghi' && !coAnhMoi(b.dong)) return ['gl_ghi', { p_phien: b.token, p_bang: b.bang, p_dong: b.dong, p_nhieu: false, p_thay: null, p_cid: cid }];
+    if (b.action === 'ghiNhieu' && !coAnhMoi(b.dong)) return ['gl_ghi', { p_phien: b.token, p_bang: b.bang, p_dong: b.dong, p_nhieu: true, p_thay: b.thay || null, p_cid: cid }];
+    if (b.action === 'sua' && !coAnhMoi(b.doi)) return ['gl_sua', { p_phien: b.token, p_bang: b.bang, p_khoa: b.khoa, p_doi: b.doi, p_ly_do: b.lyDo || null, p_cid: cid }];
+    if (b.action === 'xoa') return ['gl_xoa', { p_phien: b.token, p_bang: b.bang, p_khoa: b.khoa, p_cid: cid }];
+    if (b.action === 'hoanTac' && /^SB:/.test(b.ma || '')) return ['gl_hoan_tac', { p_phien: b.token, p_ma: b.ma }];
+    return null;
+  }
+  async function goiSB(api, token, ham, body) {
+    try {
+      let d; try { d = await rpc(ham, body); } catch (e) { if (e.message !== 'HET_PHIEN') throw e; await damBaoPhien(api, token); d = await rpc(ham, body); }
+      return traVe(Object.assign({ ok: true }, d));
+    } catch (e) { if (!e.sb) throw e; return traVe({ ok: false, loi: e.message }); }
+  }
   const traVe = (o) => new Response(JSON.stringify(o), { headers: { 'Content-Type': 'application/json' } });
   async function docSB(api, b) {
     try {
@@ -53,6 +69,8 @@
       if (b.action !== 'dangNhap' && !b.token) return traVe({ ok: false, loi: CHUA_BAT });
       b.kho = 'sb'; const t = performance.now();
       if (b.action === 'docNhieu') { const r = await docSB(api, b); ghiDo('doc:' + (b.ds || []).map((x) => x.bang).join('+'), performance.now() - t); return r; }
+      const nhanh = ghiNhanh(b); // ghi chung không kèm ảnh mới → thẳng Supabase (ảnh mới vẫn qua máy chủ để lưu Google Drive)
+      if (nhanh) { const r = await goiSB(api, b.token, nhanh[0], nhanh[1]); ghiDo('ghi:' + b.action + ':' + (b.bang || ''), performance.now() - t); return r; }
       const r = await f0(url, Object.assign({}, o, { body: JSON.stringify(b) })); ghiDo('may-chu:' + b.action, performance.now() - t); return r;
     }
     return f0(url, o);

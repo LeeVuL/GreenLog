@@ -216,7 +216,8 @@ declare t text; r jsonb := '{}'; x jsonb;
 begin
   perform gl.kiem_may(p_khoa);
   for t in select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
-    where n.nspname = 'gl' and c.relkind = 'r' and c.relname not in ('khoa_may_chu','phien','cau_hinh_bang','lenh','lich_su','dong_bo','sao_luu')
+    where n.nspname = 'gl' and c.relkind = 'r'
+      and exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'du_lieu' and not a.attisdropped)
       and (p_bang is null or c.relname = p_bang) loop
     execute format($f$ select jsonb_build_object(
         'sheet', count(*) filter (where nguon = 'sheet'),

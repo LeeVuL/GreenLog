@@ -36,6 +36,7 @@ const lit = (v) => '$q$' + v + '$q$';
 const KIEU = { p_dong: 'jsonb', p_sua: 'jsonb', p_user: 'jsonb', p_het: 'timestamptz', p_tu: 'bigint', p_so: 'int', p_cuoi: 'boolean' };
 function rpc(fn, body) {
   const args = Object.keys(body).map((k) => { const v = body[k]; if (v === null) return `${k} => null`;
+    if ((fn === 'gl_sua' || fn === 'gl_xoa') && k === 'p_khoa') return `${k} => ${lit(JSON.stringify(v))}::jsonb`;
     if (fn === 'gl_may_xoa' && k === 'p_ds') return `${k} => array[${v.map(lit).join(',') || ''}]::text[]`;
     const t = KIEU[k] || (typeof v === 'object' ? 'jsonb' : 'text'); return `${k} => ${lit(typeof v === 'object' ? JSON.stringify(v) : String(v))}::${t}`; });
   try { const out = cp.execFileSync('psql', PSQL.concat(['-c', `select public.${fn}(${args.join(', ')})`]), { encoding: 'utf8' }).trim(); return { c: 200, t: out === '' ? '' : out }; }
@@ -67,7 +68,7 @@ vm.runInContext(src + '\nthis.__ = { API, taoKhoaSupabase, chuyenSupabase, doiCh
 const S = ctx.__; let ok = 0, fail = 0;
 const eq = (ten, a, b) => { const p = JSON.stringify(a) === JSON.stringify(b); p ? ok++ : fail++; console.log((p ? '✓ ' : '✗ ') + ten + (p ? '' : ' → ' + JSON.stringify(a) + ' ≠ ' + JSON.stringify(b))); };
 const sql = (q) => cp.execFileSync('psql', PSQL.concat(['-c', q]), { encoding: 'utf8' }).trim();
-sql('drop schema if exists gl cascade'); cp.execFileSync('psql', PSQL.concat(['-f', '/home/claude/greenlog-repo/supabase/001_greenlog.sql', '-f', '/home/claude/greenlog-repo/supabase/002_cau_hinh_bang.sql']), { stdio: 'ignore' });
+sql('drop schema if exists gl cascade'); cp.execFileSync('psql', PSQL.concat(['-f', '/home/claude/greenlog-repo/supabase/001_greenlog.sql', '-f', '/home/claude/greenlog-repo/supabase/002_cau_hinh_bang.sql', '-f', '/home/claude/greenlog-repo/supabase/003_ghi.sql']), { stdio: 'ignore' });
 const logs = []; ctx.Logger.log = (s) => logs.push(String(s));
 S.taoKhoaSupabase(); const bam = logs.pop().split('=')[1];
 eq('nhật ký chỉ có mã băm, không có khóa', bam === S.sha256Hex_(props.SB_KHOA) && !logs.join().includes(props.SB_KHOA), true);
@@ -108,4 +109,42 @@ S.chuyenSupabase(); eq('đồng bộ lại sau khi thử vẫn khớp Sheet', S.
 // sao lưu + thử khôi phục
 const sl = S.saoLuuSupabase(); eq('sao lưu ra Drive', sl.bang >= 2 && drive.length === 1, true);
 const kp = S.thuKhoiPhucSupabase(); eq('bản sao lưu khôi phục khớp từng bảng', kp.lech, []);
+
+// ===== ghi thẳng Supabase (gl_ghi / gl_sua / gl_xoa / gl_hoan_tac) =====
+const R = (fn, b) => { const r = rpc(fn, b); return r.c === 200 ? JSON.parse(r.t) : { loi: JSON.parse(r.t).message }; };
+const KK = { p_dong: 'jsonb', p_thay: 'jsonb', p_doi: 'jsonb', p_nhieu: 'boolean' }; Object.assign(KIEU, KK);
+S.sbPhien_({ ten: 'Lê Vũ', gmail: 'v', nhom: 'Trưởng bộ phận', quyen: { dinhky: 3, homnay: 3, phieu: 3, kehoach: 3 } }, { token: 'TBP' });
+S.sbPhien_({ ten: 'Thìn', gmail: 't', nhom: 'Tổ trưởng', quyen: { dinhky: 3, homnay: 2, phieu: 3, kehoach: 2 } }, { token: 'TT' }); S.sbPhien_({ ten: 'Nghị', gmail: 'n', nhom: 'Nhân viên nội bộ', quyen: { phieu: 2 } }, { token: 'NV' });
+S.sbPhien_({ ten: 'Khách', gmail: 'k', nhom: 'Khách', quyen: { dinhky: 1 } }, { token: 'XEM' });
+let g = R('gl_ghi', { p_phien: 'TT', p_bang: 'VanChuyen', p_dong: { 'Ngày': '', 'Loại hàng': 'Đất', 'Số chuyến': 2, 'Ảnh': ['a1', 'a2'], 'Người ghi': '', 'Giờ ghi': '' }, p_cid: 'C1' });
+eq('gl_ghi: tự điền người, ngày, giờ, nối ảnh', [g.data['Người ghi'], /^\d{4}-\d\d-\d\d$/.test(g.data['Ngày']), /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(g.data['Giờ ghi']), g.data['Ảnh'], g.data['Số chuyến']], ['Thìn', true, true, 'a1 | a2', '2']);
+eq('gl_ghi: có mã hoàn tác', g.hoan, 'SB:C1');
+R('gl_ghi', { p_phien: 'TT', p_bang: 'VanChuyen', p_dong: { 'Loại hàng': 'Đất', 'Số chuyến': 2 }, p_cid: 'C1' });
+eq('gửi lại cùng cid không tạo dòng trùng', sql(`select count(*) from gl."VanChuyen" where du_lieu->>'Người ghi'='Thìn' and du_lieu->>'Loại hàng'='Đất' and not da_xoa`), '1');
+// so với máy chủ Apps Script (chế độ sb) cùng dữ liệu
+vm.runInContext("KHO_ = 'sb'", ctx);
+const as = S.API.ghi({ ten: 'Thìn', nhom: 'Tổ trưởng', quyen: { dinhky: 3 } }, { bang: 'VanChuyen', dong: { 'Ngày': '', 'Loại hàng': 'Đất', 'Số chuyến': 2, 'Ảnh': 'a1 | a2', 'Người ghi': '', 'Giờ ghi': '' } });
+vm.runInContext("KHO_ = ''", ctx);
+const bo = (o) => { const x = Object.assign({}, o); delete x['Giờ ghi']; return JSON.stringify(Object.keys(x).sort().map((k) => [k, x[k]])); };
+eq('dòng điền giống hệt máy chủ cũ', bo(g.data), bo(as));
+const p1 = R('gl_ghi', { p_phien: 'TT', p_bang: 'Phieu', p_dong: { 'Mã phiếu': '', 'Nội dung': 'x', 'Người tạo': '' } }).data['Mã phiếu'];
+const p2 = R('gl_ghi', { p_phien: 'TT', p_bang: 'Phieu', p_dong: { 'Mã phiếu': '', 'Nội dung': 'y', 'Người tạo': '' } }).data['Mã phiếu'];
+eq('mã phiếu tự tăng P yymmdd-001, -002', [/^P\d{6}-001$/.test(p1), /^P\d{6}-002$/.test(p2)], [true, true]);
+eq('khách không ghi được', R('gl_ghi', { p_phien: 'XEM', p_bang: 'VanChuyen', p_dong: { 'Loại hàng': 'x' } }).loi, 'Anh/chị chưa có quyền này');
+eq('bắt buộc ảnh', R('gl_ghi', { p_phien: 'TT', p_bang: 'ViecHangNgay', p_dong: { 'Ngày': '2026-12-07', 'Ảnh': '' } }).loi, 'Cần ít nhất 1 ảnh hiện trường cho việc này');
+sql(`select gl.tao_bang('Hop'); insert into gl."Hop"(khoa,stt,du_lieu) values ('h1',1,'{"Mã họp":"HT261207","Trạng thái":"Đang họp"}')`);
+eq('khóa họp: tổ trưởng không sửa được báo cáo tuần khi đang họp', R('gl_ghi', { p_phien: 'TT', p_bang: 'BaoCaoTuan', p_dong: { 'Tuần': '2026-11-30', 'Nội dung': 'x' } }).loi, 'Báo cáo, kế hoạch tuần đã khóa vì cuộc họp đã bắt đầu. Cần sửa thì báo Trưởng bộ phận mở lại.');
+eq('… Trưởng bộ phận vẫn sửa được', !!R('gl_ghi', { p_phien: 'TBP', p_bang: 'BaoCaoTuan', p_dong: { 'Tuần': '2026-11-30', 'Nội dung': 'x' } }).data, true);
+const nh = R('gl_ghi', { p_phien: 'TT', p_bang: 'VanChuyen', p_nhieu: true, p_thay: ['Loại hàng'], p_dong: [{ 'Loại hàng': 'Đất', 'Số chuyến': 9 }], p_cid: 'C2' });
+eq('ghi nhiều + thay dòng cũ', sql(`select string_agg(du_lieu->>'Số chuyến', ',') from gl."VanChuyen" where not da_xoa and du_lieu->>'Loại hàng'='Đất'`), '9');
+R('gl_hoan_tac', { p_phien: 'TT', p_ma: nh.hoan });
+eq('hoàn tác: trả lại dòng cũ, bỏ dòng mới', sql(`select string_agg(du_lieu->>'Số chuyến', ',' order by stt) from gl."VanChuyen" where not da_xoa and du_lieu->>'Loại hàng'='Đất'`), '2,2');
+eq('người khác không hoàn tác được', R('gl_hoan_tac', { p_phien: 'TBP', p_ma: 'SB:C1' }).loi, 'Chỉ người vừa lưu mới hoàn tác được.');
+eq('sửa thường', R('gl_sua', { p_phien: 'TT', p_bang: 'Phieu', p_khoa: { 'Mã phiếu': p1 }, p_doi: { 'Nội dung': 'x2' } }).data.n, 1);
+eq('duyệt cần cấp Duyệt', R('gl_sua', { p_phien: 'NV', p_bang: 'Phieu', p_khoa: { 'Mã phiếu': p1 }, p_doi: { 'Trạng thái': 'Đã duyệt' } }).loi, 'Anh/chị chưa có quyền này');
+R('gl_sua', { p_phien: 'TBP', p_bang: 'Phieu', p_khoa: { 'Mã phiếu': p1 }, p_doi: { 'Trạng thái': 'Đã duyệt' }, p_ly_do: 'Sửa giúp' });
+eq('sửa có lý do → ghi nhật ký thay đổi', sql(`select du_lieu->>'Người'||'|'||(du_lieu->>'Lý do') from gl."NhatKyThayDoi"`), 'Lê Vũ|Sửa giúp');
+eq('tổ trưởng không xóa được dòng người khác', R('gl_xoa', { p_phien: 'TT', p_bang: 'VanChuyen', p_khoa: { 'Người ghi': 'Trường' } }).loi, 'Chỉ xóa được dòng do mình ghi trong hôm nay.');
+eq('tổ trưởng xóa được dòng mình ghi hôm nay', R('gl_xoa', { p_phien: 'TT', p_bang: 'Phieu', p_khoa: { 'Mã phiếu': p2 } }).data.n, 1);
+eq('xóa lưu lịch sử', sql(`select count(*) from gl.lich_su where bang='Phieu' and hanh_dong='xoa'`), '1');
 console.log(`\n${ok} đạt, ${fail} lỗi`);
