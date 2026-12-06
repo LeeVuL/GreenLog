@@ -1,0 +1,48 @@
+# GreenLog · Giai đoạn 2 (Supabase) · Báo cáo 07/12/2026
+
+## 1. Rà soát hệ thống hiện tại (0.6.0)
+- Nguồn dữ liệu: 2 Google Sheet — GreenLog_DuLieuVanHanh (dữ liệu vận hành) và GreenLog_DuLieuNen (danh mục). Tổng 159 trang, 4.291 dòng có dữ liệu (07/12 02:10).
+- Máy chủ: Apps Script `GreenLog_MayChu.gs` (≈2.000 dòng). Mọi đọc/ghi trang vận hành đi qua 4 hàm: `bang_`, `ghiLo_`, `capNhat_`, `xoaDong_`.
+- Lệnh: đọc (`khoiDong`, `docNhieu`), ghi chung (`ghi`, `ghiNhieu`, `sua`, `xoa`, `thayNhom`), ghi nghiệp vụ (`diemDanh.*`, `dinhKy.luu`, `phieu.*`, `congNhan.*`, `vanChuyen.gui`, `hoanTac`), AI, thông báo, link việc, khách xem.
+- Xác thực: Google ID token → máy chủ cấp mã phiên 60 ngày (Script Properties). Quyền: PhanQuyenMacDinh + PhanQuyen + UyQuyen theo phân hệ (Không thấy/Xem/Ghi/Duyệt), lọc riêng tư (GhiChu), khách chỉ xem.
+- Ảnh: app gửi ảnh nén dạng data URL → máy chủ lưu Google Drive (FOLDER_ANH), Sheet giữ đường dẫn.
+- Offline: IndexedDB `greenlog` (hàng đợi `hang`, bản đọc `nho`), mỗi lệnh ghi có mã `cid`, máy chủ bỏ qua mã đã nhận 6 giờ.
+- Tự động: trigger `moiPhut` (nhắc việc, báo cáo, thông báo đẩy/Zalo/Telegram).
+
+## 2. Sao lưu, điểm khôi phục
+- Mã nguồn: nhánh `saoluu-truoc-gd2-supabase` (= 0.6.0).
+- DuLieuNen: bản sao `SAOLUU_GD2_2026-12-07_GreenLog_DuLieuNen`.
+- Toàn bộ 159 trang: `GreenLog_Supabase_20261207-0215.json.gz` trong 04_SaoLuu (đã đọc lại, khớp 159/159).
+- Google Sheet vận hành KHÔNG bị sửa trong toàn bộ giai đoạn này.
+
+## 3. Cơ sở dữ liệu Supabase (dự án greenlog, Singapore, Postgres 17)
+- `supabase/001_greenlog.sql`, `002_cau_hinh_bang.sql` (chạy lại an toàn).
+- Schema `gl` không mở ra API; RLS bật trên mọi bảng; chỉ gọi được các hàm `gl_*`.
+- Mỗi trang = một bảng: `khoa` (mã duy nhất), `stt`, `du_lieu` jsonb (đúng tên cột), `ngay` (tự tách), `nguon`, `da_xoa`, `phien_ban`, `tao_luc/sua_luc/sua_boi`. Index theo stt, ngày, GIN nội dung.
+- Lịch sử sửa/xóa: `gl.lich_su` (trigger). Idempotent: `gl.lenh` (cid). Kỳ công 20→19: `gl.ky_cong()`. Múi giờ Asia/Ho_Chi_Minh.
+- Khóa: khóa công khai (publishable) trong app; khóa máy chủ chỉ trong Script Properties, Supabase giữ mã băm SHA-256. Không có secret/service key/mật khẩu nào trong GitHub hay app.
+
+## 4. Chuyển đổi, đối chiếu
+- `chuyenSupabase()`: chạy lại an toàn (cùng dòng Sheet → cùng khóa, dòng không còn → xóa mềm), tự nối tiếp nếu quá 5 phút.
+- Lần 1 (07/12 02:10–02:13): 159 trang, 4.291 dòng. Đối chiếu số dòng + mã băm nội dung: lệch 0/159.
+- Đối chiếu trực tiếp kết quả app đọc (10 bảng: DiemDanh 347, TangCa 171, Phieu 13, VanChuyen 9, Hop 2, NhacNho 3, BaoTriPH 9…): trùng từng dòng.
+- Đồng bộ bổ sung: 6 giờ/lần (`dinhKySupabase`: đồng bộ Sheet → Supabase rồi sao lưu).
+
+## 5. Hiệu năng đo thật (máy anh, 07/12 ~02:20, 6 bảng / 540 dòng)
+| Thao tác | Apps Script + Sheet | Supabase |
+|---|---|---|
+| Đọc tuần tự (5 lần) | 3,2 – 4,9 giây | 0,16 – 0,31 giây |
+| 6 người đọc cùng lúc | 2,6 – 6,4 giây (xong hết 6,4 s) | 0,20 – 0,39 giây (xong hết 0,4 s) |
+| 30 yêu cầu cùng lúc | chưa đo (giới hạn ~30 việc) | xong hết 0,8 giây, 0 lỗi |
+
+## 6. Bảo mật đã kiểm
+- Gọi hàm máy chủ sai khóa → "Sai khóa máy chủ". Phiên sai → HET_PHIEN. Đọc bảng trực tiếp → 404. Hàm nội bộ → 404.
+
+## 7. Bản thử `/sb/`
+- Dùng chính mã 0.6.0, thêm `sb/sb-shim.js`: tách bộ nhớ (glsb_*, IndexedDB greenlog_sb), đọc thẳng Supabase, lệnh khác gửi máy chủ kèm `kho:'sb'` → máy chủ đọc ghi Supabase, không gửi thông báo, không đụng Sheet.
+- Tự khóa: nếu máy chủ chưa có chế độ Supabase thì không gửi bất kỳ lệnh nào.
+- Kiểm thử tự động: 21/21 (lớp lưu trữ + chuyển đổi + sao lưu/khôi phục trên Postgres cục bộ), 47/47 máy chủ cũ, bản thử tách bộ nhớ/khóa an toàn.
+
+## 8. Chưa xong / cần duyệt
+- Cập nhật máy chủ Apps Script (thêm chế độ Supabase) — mã đã lưu, CHƯA triển khai phiên bản mới, chờ duyệt.
+- Sau đó: kiểm thử chức năng trên `/sb/` theo vai trò; chuyển ghi chung (ghi/sửa/xóa) và khởi động sang hàm Postgres; ảnh 200→500/ngày; khôi phục vào CSDL từ bản sao lưu.
