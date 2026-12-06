@@ -249,7 +249,7 @@ begin
       o := o || jsonb_build_object(coalesce(x->>'ten', b), '[]'::jsonb); continue;
     end if;
     w := 'not da_xoa';
-    for k, v in select * from jsonb_each(coalesce(x->'loc', '{}')) loop
+    for k, v in select * from jsonb_each(case when jsonb_typeof(x->'loc') = 'object' then x->'loc' else '{}'::jsonb end) loop
       if jsonb_typeof(v) = 'array' then
         w := w || format(' and coalesce(du_lieu->>%L, %L) = any (array(select jsonb_array_elements_text(%L::jsonb)))', k, chr(1), v);
       elsif jsonb_typeof(v) = 'object' then
@@ -260,7 +260,7 @@ begin
       end if;
     end loop;
     if b = 'GhiChu' then w := w || format(' and du_lieu->>%L = %L', 'Người ghi', u.ten); end if;
-    lim := nullif(x->>'gioiHan', '')::int;
+    lim := case when x->>'gioiHan' ~ '^\d+$' then (x->>'gioiHan')::int end;
     execute format('select coalesce(jsonb_agg(du_lieu order by stt), %L) from (select du_lieu, stt from gl.%I where %s order by stt desc %s) s',
       '[]', b, w, case when lim is null then '' else 'limit ' || lim end) into r;
     if u.khach then
