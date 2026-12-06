@@ -725,12 +725,21 @@ function hoanTac_(u, r) {
     c.remove('HOAN_' + r.ma); return { ok: true };
   });
 }
+/* 07/12 (nâng cấp 10A): khi họp thứ Hai đã bắt đầu, báo cáo tuần + kế hoạch tuần của các đội bị khóa (chỉ Trưởng bộ phận sửa được) */
+function khoaHop_(u, bang, dongs) {
+  if (u.nhom === 'Trưởng bộ phận' || (bang !== 'BaoCaoTuan' && bang !== 'KeHoachTuan')) return;
+  const hop = bang_(vh_(), 'Hop');
+  (dongs || []).forEach(function (d) { const tuan = String((d && d['Tuần']) || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(tuan)) return;
+    const thu2 = bang === 'BaoCaoTuan' ? Utilities.formatDate(new Date(new Date(tuan + 'T12:00:00').getTime() + 7 * 864e5), TZ, 'yyyy-MM-dd') : tuan;
+    const h = hop.filter(function (x) { return x['Mã họp'] === 'HT' + thu2.replace(/-/g, '').slice(2); })[0];
+    if (h && /Đang họp|Đã duyệt kết thúc/.test(h['Trạng thái'] || '')) throw new Error('Báo cáo, kế hoạch tuần đã khóa vì cuộc họp đã bắt đầu. Cần sửa thì báo Trưởng bộ phận mở lại.'); });
+}
 function ghiAPI_(u, r, noiBo) {
-  if (!noiBo) { quyenBang_(u, r.bang, 2); canAnh_(r.bang, [r.dong]); }
+  if (!noiBo) { quyenBang_(u, r.bang, 2); canAnh_(r.bang, [r.dong]); khoaHop_(u, r.bang, [r.dong]); }
   return voiKhoa_(function () { const vh = vh_(); const d = dien_(u, r.bang, r.dong, vh); ghi_(vh, r.bang, d); sauGhi_(u, r.bang, d); if (!noiBo) HOAN_ = { xoa: [{ bang: r.bang, khoa: d }] }; return d; });
 }
 function ghiNhieu_(u, r) {
-  quyenBang_(u, r.bang, 2); canAnh_(r.bang, r.dong);
+  quyenBang_(u, r.bang, 2); canAnh_(r.bang, r.dong); khoaHop_(u, r.bang, r.dong);
   return voiKhoa_(function () {
     const vh = vh_(); const moi = r.dong.map(function (x) { return dien_(u, r.bang, x, vh); });
     const trung = function (o) { return moi.some(function (n) { return r.thay.every(function (k) { return o[k] === n[k]; }); }); };

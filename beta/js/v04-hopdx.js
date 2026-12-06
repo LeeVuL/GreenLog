@@ -89,11 +89,11 @@
   }
 
   const goc = G.man.hop.fn;
-  G.man.hop = Object.assign(G.man.hop, { ten: 'Họp', fn: async (ma) => {
+  G.man.hop = Object.assign(G.man.hop, { ten: 'Họp', fn: async (ma, ma2) => {
     if (ma === 'dotxuat') return danhSach();
     if (ma === 'dxmoi') return taoMoi();
     if (/^dx-/.test(ma || '')) return chiTiet(decodeURIComponent(ma.slice(3)));
-    await goc(ma);
+    await goc(ma, ma2);
     if (!ma) { const m = document.getElementById('noiDung'); if (m && !m.querySelector('.tab-hop')) m.insertAdjacentHTML('afterbegin', tab('thu2').replace('class="chon"', 'class="chon tab-hop"')); }
   } });
 })();

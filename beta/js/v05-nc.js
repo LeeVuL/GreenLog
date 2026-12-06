@@ -143,3 +143,46 @@
         if (s) s.textContent = !g ? 'Hôm nay không có kế hoạch' : g['Trạng thái'] === 'Xong' ? `✓ Xong · ${soNguoi(g)} người` : '○ ' + (g['Trạng thái'] || 'Chưa làm'); } } catch (e) { /* bỏ qua */ }
     return r; };
 })();
+
+/* NC06 (07/12): phạm vi dữ liệu — Nội bộ Mövenpick / Nhà thầu PQC / Phối hợp / Chưa rõ.
+   Căn cứ đơn vị, đội, người được giao, người báo, đối tượng nhắc nhở — không dựa vào tên việc hay tên khu vực. */
+(function () {
+  const G = window.GL; if (!G) return; const S = G.S;
+  const BANG_NB = ['BatThuong', 'CayNoiThat', 'VeSinhBien', 'KiemTraBien', 'MaySangCat', 'VuonRau', 'ThuHoach', 'RacHuuCo', 'VuonUomNoiThat', 'NghiNoiBo'];
+  const tenNB = () => { const a = ((S.dm && S.dm.nguoi) || []).filter((x) => /nội bộ/i.test(x.nhom || '')).map((x) => x.ten); return a.length ? a : ['Nguyễn Tấn Hiệp', 'Lê Hữu Nghị']; };
+  const tenPQC = () => ((S.dm && S.dm.congnhan) || []).map((x) => x.ten);
+  const COT = ['Phạm vi', 'Giao đội', 'Giao cho', 'Đội/Người', 'Đội', 'Đội phụ trách', 'Người báo', 'Người gửi', 'Người', 'Người ghi'];
+  const tu1 = (v) => { v = String(v || '').trim(); if (!v) return '';
+    if (/^phối hợp/i.test(v)) return 'PH'; if (/nội bộ|mövenpick/i.test(v) || tenNB().some((t) => v.includes(t))) return 'NB';
+    if (/đội cơ động|đội khu vực|quản lý nhà thầu|pqc|nhà thầu/i.test(v) || tenPQC().includes(v)) return 'PQC'; return ''; };
+  /* trả về 'PQC' | 'NB' | 'PH' | '?' */
+  G.phamVi = (bang, x) => { if (BANG_NB.includes(bang) || (bang === 'BatThuong')) return 'NB'; if (x && x['Mã điểm'] && /^NT/.test(x['Mã điểm'])) return 'NB';
+    for (const c of COT) { const p = tu1(x && x[c]); if (p) return p; } return '?'; };
+  G.locPQC = (bang, ds) => (ds || []).filter((x) => G.phamVi(bang, x) !== 'NB');
+})();
+
+/* NC10B (07/12): trải nghiệm theo vai trò (MÔ PHỎNG) cho Trưởng bộ phận.
+   Dùng chế độ chạy thử có sẵn: giao diện, danh mục, biểu mẫu đúng theo vai; dữ liệu mẫu chỉ nằm trên máy này —
+   không gửi gì lên máy chủ, không thông báo thật, không ảnh hưởng công, KPI, báo cáo. Phiên đăng nhập thật giữ nguyên để quay về. */
+(function () {
+  const G = window.GL; const API = window.GL_API; if (!G || !API) return; const { esc } = G; const LS = API.LS;
+  const VAI = [[1, 'Tổ trưởng đội cơ động', 'Phan Văn Thìn'], [2, 'Tổ trưởng đội khu vực', 'Phạm Nhật Trường'], [3, 'Quản lý nhà thầu PQC', 'Mai Hòa Pháp'], [4, 'Nhân viên nội bộ', 'Nguyễn Tấn Hiệp'], [0, 'Trưởng bộ phận (dữ liệu mẫu)', 'Lê Vũ']];
+  const dangMP = () => API.thu() && !!LS.get('mo_phong', null);
+  G.vaoMoPhong = (i) => { const v = VAI.find((x) => x[0] === i); LS.set('mo_phong', { vai: v[1], luc: Date.now() }); API.vaoThu(i); location.hash = '#/'; location.reload(); };
+  G.raMoPhong = () => { LS.del('mo_phong'); LS.set('che_do', 'that'); LS.del('thu_user'); location.hash = '#/'; location.reload(); };
+  G.man.vaitro = { ten: 'Trải nghiệm theo vai trò', bt: '👁', nhom: 'Quản trị', ph: () => G.laAnhVu && G.laAnhVu() && !API.thu(), fn: async () => {
+    const m = G.khung('Trải nghiệm theo vai trò', 'Xem đúng giao diện của từng người để hướng dẫn, đào tạo', '#/them');
+    if (!G.laAnhVu() || API.thu()) { m.innerHTML = G.trong('Chỉ Trưởng bộ phận dùng được chức năng này.'); return; }
+    m.innerHTML = `<div class="the the-mo"><b>👁 Chế độ mô phỏng</b><p class="mo" style="margin:4px 0 0">App chuyển sang giao diện của vai được chọn với <b>dữ liệu mẫu</b>. Mọi thao tác thử chỉ lưu trên máy này, <b>không ghi vào dữ liệu thật</b>, không gửi thông báo, không ảnh hưởng công, KPI, báo cáo. Bấm "↩ Quay về" ở đầu màn hình để trở lại tài khoản của anh, không cần đăng nhập lại.</p></div>
+      <div class="ds">${VAI.map(([i, ten, ng]) => `<button class="muc" data-vai="${i}" style="text-align:left;cursor:pointer"><span class="gian"><b>${esc(ten)}</b><div class="mo">giao diện như ${esc(ng)}</div></span>›</button>`).join('')}</div>
+      <div class="the" style="margin-top:12px"><b>✍ Cập nhật thật thay mặt đội</b><p class="mo" style="margin:4px 0 0">Muốn sửa dữ liệu thật thay một đội (báo cáo tuần, kế hoạch tuần tới): vào <a href="#/hop">Họp thứ Hai</a> → bấm ✏️ Cập nhật ở dòng của đội đó. App ghi rõ người thực hiện là anh, thay mặt đội.</p></div>`;
+    m.querySelectorAll('[data-vai]').forEach((b) => { b.onclick = async () => { if (await G.xacNhan('Chuyển sang giao diện "' + VAI.find((x) => x[0] === +b.dataset.vai)[1] + '" với dữ liệu mẫu?', 'Chuyển')) G.vaoMoPhong(+b.dataset.vai); }; });
+  } };
+  /* dải báo đang mô phỏng + nút quay về, trên mọi màn */
+  const kh = G.khung; G.khung = function (...a) { const r = kh.apply(this, a);
+    try { if (dangMP() && !document.querySelector('.bang-mophong')) { const v = LS.get('mo_phong', {}); const dau = document.querySelector('header.dau');
+      const el = G.h(`<div class="bang-mophong" style="background:#5B3E99;color:#fff;padding:8px 12px;display:flex;gap:10px;align-items:center;font-size:14px;position:sticky;top:0;z-index:40"><span class="gian">👁 Đang trải nghiệm: <b>${esc(v.vai || '')}</b> · dữ liệu mẫu, không ghi vào dữ liệu thật</span><button class="nut nho" style="background:#fff;color:#5B3E99">↩ Quay về</button></div>`);
+      el.querySelector('button').onclick = G.raMoPhong; (dau ? dau.parentNode : document.body).insertBefore(el, dau || document.body.firstChild); } } catch (e) { /* bỏ qua */ }
+    return r; };
+  const cd0 = G.theCaiDat; G.theCaiDat = () => (cd0 ? cd0() : '') + (G.laAnhVu && G.laAnhVu() && !API.thu() ? '<a class="the" href="#/vaitro" style="display:block;color:inherit;text-decoration:none"><h2 style="margin:0">👁 Trải nghiệm theo vai trò ›</h2><p class="mo" style="margin:4px 0 0">Xem giao diện tổ trưởng, quản lý nhà thầu, nhân viên nội bộ để hướng dẫn</p></a>' : '');
+})();

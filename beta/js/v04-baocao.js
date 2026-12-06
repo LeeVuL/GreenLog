@@ -219,7 +219,7 @@ ul.bl{list-style:none}ul.bl li{padding:3px 0 3px 14px;position:relative;border-b
     const bv = G.tinhBV(await G.taiBV(a, b), a, b);
     const vt = new Set(d.TickDinhKy.filter((r) => (r['Trạng thái'] || 'Xong') === 'Xong').map((r) => r['Mã việc'] + r['Mã vị trí'])).size;
     const cay = d.SoTrongCay.filter((r) => String(r['Thời gian']).slice(0, 10) >= a && String(r['Thời gian']).slice(0, 10) <= b).reduce((s, r) => s + (+r['Số lượng'] || 0), 0);
-    const mo = d.Phieu.filter((p) => !/Đã duyệt/.test(p['Trạng thái'])).length + d.NhacNho.filter((x) => !/Đã xong|Bỏ/.test(x['Trạng thái'])).length;
+    const mo = d.Phieu.filter((p) => !/Đã duyệt/.test(p['Trạng thái'])).length + d.NhacNho.filter((x) => G.nnMo(x)).length;
     // gợi ý việc không thường ngày (việc thường ngày mặc định loại; chỉ vào khi bất thường → Khó khăn)
     const goiY = [];
     d.DuAn.filter((x) => x['Trạng thái'] === 'Đang làm').forEach((x) => goiY.push({ nhan: 'Dự án', vi: `${x['Tên']}: ${x['Tiến độ (%)'] || ''}%`, en: `${x['Tên']}: ${x['Tiến độ (%)'] || ''}% complete` }));
