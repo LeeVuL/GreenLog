@@ -71,18 +71,24 @@
       let html = '';
       if (cl.length) { const den = cl.map((v) => G.hetCachLy(v.ma)).sort().pop(); const ten = [...new Set(cl.map((v) => (G.laVilla(v) ? 'V' + G.soVilla(v.kv) : v.ten)))];
         html += G.lang && G.lang() === 'en' ? `<div class="bang-cl">⚠ <b>Pesticide re-entry period</b>: ${esc(ten.slice(0, 12).join(', '))}${ten.length > 12 ? '…' : ''} until ${G.ngayVN(den).slice(0, 5)}. Tiles marked ⚠ are still restricted.</div>` : `<div class="bang-cl">⚠ <b>Đang cách ly thuốc</b>: ${esc(ten.slice(0, 12).join(', '))}${ten.length > 12 ? '…' : ''} đến ${G.ngayVN(den).slice(0, 5)}. Ô có dấu ⚠ là vị trí còn cách ly.</div>`; }
-      html += `<div class="chon boc">${cums.map((c) => `<button type="button" data-cum="${esc(c)}" class="${st.cum === c ? 'dang' : ''}">${esc(c)}</button>`).join('')}</div>`;
+      /* 07/12 (nâng cấp 02): đếm Chưa làm / Đang làm / Hoàn thành theo đúng việc + kỳ đang mở; lọc nhanh; chữ + biểu tượng, không chỉ màu */
+      const dem = opt.dem ? { chua: 0, dang: 0, xong: 0 } : null; const loai = (ma) => { const c = opt.trangThai(ma).cls; return c === 'xong' ? 'xong' : c === 'dang' || c === 'motphan' ? 'dang' : 'chua'; };
+      const conCum = {}; if (dem) ds.forEach((v) => { const l = loai(v.ma); dem[l]++; if (l !== 'xong') conCum[v.cum] = (conCum[v.cum] || 0) + 1; });
+      if (dem) { st.loc = st.loc || '';
+        html += `<div class="dem-tt"><button type="button" data-loc="" class="${!st.loc ? 'dang' : ''}">Tất cả <b>${ds.length}</b></button><button type="button" data-loc="chua" class="tt-chua ${st.loc === 'chua' ? 'dang' : ''}">○ Chưa làm <b>${dem.chua}</b></button><button type="button" data-loc="dang" class="tt-dang ${st.loc === 'dang' ? 'dang' : ''}">⏳ Đang làm <b>${dem.dang}</b></button><button type="button" data-loc="xong" class="tt-xong ${st.loc === 'xong' ? 'dang' : ''}">✓ Hoàn thành <b>${dem.xong}</b></button></div>`; }
+      html += `<div class="chon boc">${cums.map((c) => `<button type="button" data-cum="${esc(c)}" class="${st.cum === c ? 'dang' : ''}">${esc(c)}${dem ? ` <small class="${conCum[c] ? '' : 'het'}">${conCum[c] ? 'còn ' + conCum[c] : '✓'}</small>` : ''}</button>`).join('')}</div>`;
+      const hienLoc = (vs) => !dem || !st.loc || vs.some((v) => loai(v.ma) === st.loc);
       const nhieuMat = villa && trong.length > new Set(trong.map((v) => v.kv)).size;
       if (opt.coMat !== false && nhieuMat) html += `<div class="buoc-nho">Chọn mặt · bấm villa nào thì chọn mặt đó của villa ấy · muốn chọn hết bấm "Chọn cả cụm"</div><div class="chon">${['Cả 3', 'Trước', 'Hông', 'Sau'].map((x) => `<button type="button" data-mat="${x}" class="${(st.mat || 'Cả 3') === x ? 'dang' : ''}">${x}</button>`).join('')}</div>`;
       html += `<div class="nhom-nut" style="margin:4px 0 8px"><button type="button" class="nut nho" id="caCum">Chọn cả cụm</button><button type="button" class="nut nho" id="boCum">Bỏ chọn cụm</button></div>`;
       if (villa) {
         const nhom = {}; trong.forEach((v) => { (nhom[v.kv] = nhom[v.kv] || []).push(v); });
         const mat = st.mat && st.mat !== 'Cả 3' ? st.mat : '';
-        html += `<div class="luoi-villa">${Object.keys(nhom).map((kv) => {
+        html += `<div class="luoi-villa${opt.dem ? ' co-tt' : ''}">${Object.keys(nhom).filter((kv) => hienLoc(nhom[kv])).map((kv) => {
           const vs = nhom[kv]; const tts = vs.map((v) => opt.trangThai(v.ma)); const nChon = vs.filter((v) => st.chon.has(v.ma)).length;
           const xong = tts.filter((t) => t.cls === 'xong').length; const dang = tts.filter((t) => t.cls === 'dang').length;
           const cls = nChon ? 'chon' : xong === vs.length ? 'xong' : dang ? 'dang' : xong ? 'motphan' : '';
-          const sub = nChon ? `chọn ${nChon}` : dang ? (tts.find((t) => t.cls === 'dang').sub || 'đang làm') : '';
+          const sub = nChon ? `chọn ${nChon}` : dang ? '⏳ ' + (tts.find((t) => t.cls === 'dang').sub || 'Đang làm') : !opt.dem ? '' : xong === vs.length ? '✓ Xong' : xong ? `◐ ${xong}/${vs.length} xong` : '○ Chưa làm';
           const nhieu = vs.length > 1;
           const vach = nhieu ? `<span class="mat3n">${vs.map((v) => { const t = opt.trangThai(v.ma).cls; const c = st.chon.has(v.ma) ? 'c' : t; return `<span><i class="${c}"></i>${NGAN[G.mat(v.ten)] || '·'}</span>`; }).join('')}</span>` : '';
           const canh = vs.some((v) => G.hetCachLy(v.ma)) ? '<span class="cl" title="Đang cách ly thuốc">⚠</span>' : '';
@@ -90,10 +96,12 @@
         }).join('')}</div>`;
         st._nhom = nhom; st._mat = mat;
       } else {
-        html += `<div class="ds">${trong.map((v) => { const t = opt.trangThai(v.ma); const c = st.chon.has(v.ma); return `<div class="muc ${c ? 'da-chon' : t.cls === 'xong' ? 'da-lam' : t.cls === 'dang' ? 'dang-lam' : ''}" data-vt="${v.ma}" style="cursor:pointer">${G.hetCachLy(v.ma) ? '<span class="cl">⚠</span>' : ''}<span class="chon-vt">${c || t.cls === 'xong' ? '✓' : t.cls === 'dang' ? '◐' : ''}</span><div class="gian">${esc(v.ten)}${v.kv && v.kv !== v.cum ? `<div class="mo">${esc(v.kv)}</div>` : ''}${t.sub ? `<div class="mo">${esc(t.sub)}</div>` : ''}</div></div>`; }).join('')}</div>`;
+        const thuTu = { dang: 0, chua: 1, xong: 2 }; const trong2 = dem ? trong.filter((v) => hienLoc([v])).sort((a, b) => thuTu[loai(a.ma)] - thuTu[loai(b.ma)]) : trong;
+        html += `<div class="ds">${trong2.map((v) => { const t = opt.trangThai(v.ma); const c = st.chon.has(v.ma); return `<div class="muc ${c ? 'da-chon' : t.cls === 'xong' ? 'da-lam' : t.cls === 'dang' ? 'dang-lam' : ''}" data-vt="${v.ma}" style="cursor:pointer">${G.hetCachLy(v.ma) ? '<span class="cl">⚠</span>' : ''}<span class="chon-vt">${c || t.cls === 'xong' ? '✓' : t.cls === 'dang' ? '◐' : ''}</span><div class="gian">${esc(v.ten)}${v.kv && v.kv !== v.cum ? `<div class="mo">${esc(v.kv)}</div>` : ''}${t.sub ? `<div class="mo">${esc(t.sub)}</div>` : ''}</div>${dem && !c ? `<span class="chip tt-${loai(v.ma)}">${{ chua: '○ Chưa làm', dang: '⏳ Đang làm', xong: '✓ Xong' }[loai(v.ma)]}</span>` : ''}</div>`; }).join('')}</div>`;
       }
       goc.innerHTML = html;
       goc.querySelectorAll('[data-cum]').forEach((b) => { b.onclick = () => { st.cum = b.dataset.cum; ve(); }; });
+      goc.querySelectorAll('[data-loc]').forEach((b) => { b.onclick = () => { st.loc = b.dataset.loc; ve(); }; });
       /* 03/12: chọn mặt chỉ đổi cách chọn (bấm villa nào thì chọn mặt đó của villa ấy), KHÔNG tự chọn cả cụm; muốn chọn hết thì bấm "Chọn cả cụm" */
       goc.querySelectorAll('[data-mat]').forEach((b) => { b.onclick = () => { const mat = b.dataset.mat; st.mat = mat; st._mat = mat === 'Cả 3' ? '' : mat; st._matTu = ''; ve(); }; });
       const hopLe = (v) => !st._mat || !villa || G.mat(v.ten) === st._mat;

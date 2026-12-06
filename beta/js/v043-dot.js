@@ -111,7 +111,7 @@
           dong(); bao(xong ? `✓ Xong ${kh.ten}` : 'Đã lưu'); G.taiLai(); }, e.target);
         o.querySelector('#luu').onclick = luu(false); o.querySelector('#xong').onclick = luu(true);
       }); };
-    G.luoiVT(m.querySelector('#lv'), { ds: t.khu.slice().sort((a, b) => (uuTien.has(b.ma) ? 1 : 0) - (uuTien.has(a.ma) ? 1 : 0)), st, coMat: false, trangThai: tt, doi: () => { const ma = [...st.chon][0]; st.chon.clear(); if (ma && nguoiGhi()) moKhu(ma); } });
+    G.luoiVT(m.querySelector('#lv'), { dem: true, ds: t.khu.slice().sort((a, b) => (uuTien.has(b.ma) ? 1 : 0) - (uuTien.has(a.ma) ? 1 : 0)), st, coMat: false, trangThai: tt, doi: () => { const ma = [...st.chon][0]; st.chon.clear(); if (ma && nguoiGhi()) moKhu(ma); } });
   }
 
   /* ---------- ô ở mục C trong màn Việc ---------- */

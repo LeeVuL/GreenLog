@@ -101,3 +101,45 @@
   if (G.man.tangca) { const tc0 = G.man.tangca.fn; G.man.tangca.fn = async (kyTen, ...a) => { const r = await tc0(kyTen, ...a);
     const t = document.querySelector('#noiDung #tai'); if (t) { t.textContent = '⬇ Xuất Excel bảng công + tăng ca'; t.onclick = () => G.chay(() => G.xuatCong5(kyTu(kyTen)), t); } return r; }; }
 })();
+
+/* NC07 (07/12): "Hỗ trợ vệ sinh bãi biển" của Đội cơ động (CD01) — mục riêng ở A. Hằng ngày, đọc thẳng từ việc giao trong ngày
+   (GiaoViecNgay, Mã nguồn HN:CD01:<ngày>), KHÔNG tạo bản ghi mới, KHÔNG gộp với "Vệ sinh bãi biển" của nhân viên nội bộ.
+   Ngày không có kế hoạch hỗ trợ thì không tính là chưa hoàn thành. */
+(function () {
+  const G = window.GL; const API = window.GL_API; if (!G || !API) return; const { esc } = G; const S = G.S;
+  G.IC.ho_tro_bien = '<svg viewBox="0 0 64 64" role="img" aria-label="Hỗ trợ vệ sinh bãi biển"><rect x="1" y="1" width="62" height="62" rx="14" fill="#EEF2EE"/><path d="M4 30c5-4 9-4 14 0s9 4 14 0 9-4 14 0 9 4 14 0" stroke="#4E8FB8" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M4 38c5-3 9-3 14 0s9 3 14 0 9-3 14 0 9 3 14 0V58H4z" fill="#E9D7A8"/><circle cx="26" cy="21" r="4.2" fill="#3B423D"/><path d="M26 25.5v11M26 29l-6 5M26 29l7 3M26 36.5l-4 9M26 36.5l4 9" stroke="#3B423D" stroke-width="3.4" fill="none" stroke-linecap="round"/><path d="M33 32l9 14M38 46h8" stroke="#8A5A2B" stroke-width="2.6" stroke-linecap="round"/><circle cx="50" cy="16" r="9" fill="#1F5132"/><path d="M50 11.5v9M45.5 16h9" stroke="#CDE87A" stroke-width="3" stroke-linecap="round"/></svg>';
+  const laCD01 = (g) => /^HN:CD01:/.test(String(g['Mã nguồn'] || ''));
+  const soNguoi = (g) => +g['Số người thực'] || String(g['Người'] || '').split(', ').filter(Boolean).length || 0;
+  const tai = async (tu, den) => (await G.doc('GiaoViecNgay', { 'Ngày': { tu, den } }).catch(() => [])).filter(laCD01).sort((a, b) => (a['Ngày'] < b['Ngày'] ? 1 : -1));
+  G.htBien = tai;
+  const st = { k: 'thang' };
+  const khoang = () => { const hn = API.ngay(); if (st.k === 'tuan') { const d = new Date(hn); const t = (d.getDay() + 6) % 7; return [G.congNgay(hn, -t), hn]; } if (st.k === 'tuy') return [st.tu || G.dauThang(), st.den || hn]; return G.khoang(st.k); };
+  G.man.htbien = { ten: 'Hỗ trợ vệ sinh bãi biển', bt: '🏖', an: true, fn: async () => {
+    const m = G.khung('Hỗ trợ vệ sinh bãi biển', 'Đội cơ động · đầu ca sáng · lấy từ kế hoạch và báo xong của tổ trưởng', '#/viec');
+    const [tu, den] = khoang(); const ds = await tai(tu, den);
+    const xong = ds.filter((g) => g['Trạng thái'] === 'Xong'); const nguoi = xong.reduce((t, g) => t + soNguoi(g), 0);
+    const CHIP = { Xong: 'xanh', 'Làm một phần': 'cam', 'Đang làm': 'cam' };
+    m.innerHTML = `<div class="chon">${[['ngay', 'Hôm nay'], ['tuan', 'Tuần này'], ['thang', 'Tháng này'], ['ky', 'Kỳ 20→19'], ['nam', 'Từ đầu năm'], ['tuy', 'Tùy chọn']].map(([k, t]) => `<button data-k="${k}" class="${st.k === k ? 'dang' : ''}">${t}</button>`).join('')}</div>
+      ${st.k === 'tuy' ? `<div class="luoi2" style="margin-bottom:10px"><label class="o"><span>Từ ngày</span><input type="date" id="tu" value="${tu}"></label><label class="o"><span>Đến ngày</span><input type="date" id="den" value="${den}"></label></div>` : ''}
+      <div class="the"><div class="mo">${G.ngayVN(tu)} → ${G.ngayVN(den)}</div><div class="luoi2" style="margin-top:6px"><div><div class="so-lon">${xong.length}/${ds.length}</div><div class="mo">buổi xong / buổi có kế hoạch</div></div><div><div class="so-lon">${nguoi}</div><div class="mo">lượt người tham gia</div></div></div>
+        <p class="mo" style="margin:8px 0 0">Khác với việc Vệ sinh bãi biển của nhân viên nội bộ — hai việc tính riêng. Ngày không có kế hoạch hỗ trợ không bị tính là chưa làm.</p></div>
+      ${ds.length ? `<button class="nut nho" id="xl" style="margin-bottom:8px">⬇ Xuất Excel</button>` : ''}
+      ${ds.length ? ds.map((g) => { const ng = String(g['Người'] || '').split(', ').filter(Boolean); const tt = g['Trạng thái'] || 'Chưa làm';
+        return `<div class="the"><div class="hang"><b class="gian">${esc(G.ngayVN(g['Ngày']))} · ca sáng</b><span class="chip ${CHIP[tt] || 'tt-chua'}">${tt === 'Xong' ? '✓ ' : tt === 'Chưa làm' ? '○ ' : '⏳ '}${esc(tt)}</span></div>
+          <div class="mo">👥 ${soNguoi(g)} người${ng.length ? ': ' + esc(ng.join(', ')) : ''}${g['Giờ cập nhật'] ? ' · báo xong lúc ' + esc(String(g['Giờ cập nhật']).slice(11, 16)) : ''}</div>
+          ${g['Ghi chú'] ? `<div>${esc(g['Ghi chú'])}</div>` : ''}${g['Ảnh'] ? `<div class="anh-luoi">${G.xemAnh(g['Ảnh'])}</div>` : tt === 'Xong' ? '<div class="mo">📷 Chưa có ảnh minh chứng</div>' : ''}</div>`; }).join('') : G.trong('Không có buổi hỗ trợ vệ sinh bãi biển nào trong khoảng này.')}`;
+    m.querySelectorAll('[data-k]').forEach((b) => { b.onclick = () => { st.k = b.dataset.k; G.taiLai(); }; });
+    ['tu', 'den'].forEach((id) => { const i = m.querySelector('#' + id); if (i) i.onchange = () => { st[id] = i.value; G.taiLai(); }; });
+    const xl = m.querySelector('#xl'); if (xl) xl.onclick = () => G.chay(() => G.xlsx(`GreenLog_HoTroVeSinhBaiBien_${tu}_${den}`, [{ ten: 'Hỗ trợ VS bãi biển', hang: [['Ngày', 'Ca', 'Đội', 'Trạng thái', 'Số người', 'Danh sách nhân viên', 'Giờ báo xong', 'Ghi chú', 'Ảnh']].concat(ds.map((g) => [g['Ngày'], 'Sáng', g['Đội'] || 'Đội cơ động', g['Trạng thái'] || 'Chưa làm', soNguoi(g), String(g['Người'] || ''), g['Giờ cập nhật'] || '', g['Ghi chú'] || '', API.dsAnh(g['Ảnh']).map((a) => API.anhUrl(a)).join(' | ')])) }]), xl);
+  } };
+  /* ô ở A. Hằng ngày (màn Việc) — hiện trạng thái hôm nay; chỉ phía nhà thầu + Trưởng bộ phận (nhân viên nội bộ không thấy việc nhà thầu) */
+  const v0 = G.man.viec && G.man.viec.fn;
+  if (v0) G.man.viec.fn = async (...a) => { const r = await v0(...a);
+    try { const h = [...document.querySelectorAll('#noiDung h2.tieu-nhom')].find((x) => /^A\. Hằng ngày/.test(x.textContent)); const luoi = h && h.nextElementSibling;
+      if (luoi && !luoi.querySelector('[href="#/htbien"]')) {
+        const vc = luoi.querySelector('[href="#/vanchuyen"]'); const o = G.h(`<a class="o-viec" href="#/htbien">${G.ic('ho_tro_bien', 52)}<b>Hỗ trợ VS bãi biển</b><small id="htbHn">…</small></a>`);
+        if (vc) vc.insertAdjacentElement('afterend', o); else luoi.appendChild(o);
+        const hn = API.ngay(); const g = (await tai(hn, hn))[0]; const s = o.querySelector('#htbHn');
+        if (s) s.textContent = !g ? 'Hôm nay không có kế hoạch' : g['Trạng thái'] === 'Xong' ? `✓ Xong · ${soNguoi(g)} người` : '○ ' + (g['Trạng thái'] || 'Chưa làm'); } } catch (e) { /* bỏ qua */ }
+    return r; };
+})();

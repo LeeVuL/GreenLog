@@ -180,7 +180,7 @@
       ${d.ViecPhatSinh.length ? `<div class="the"><h2>Phát sinh</h2>${d.ViecPhatSinh.map((x) => `<div class="mo">• ${esc(x['Mô tả'])} · ${esc(x['Trạng thái'])}</div>`).join('')}</div>` : ''}`;
     const cnNg = m.querySelector('#chonNgay'); if (cnNg) cnNg.onchange = () => { if (cnNg.value) location.hash = '#/homnay/' + (cnNg.value >= hn() ? '' : cnNg.value); };
     /* bấm một dòng kế hoạch → mở đúng màn công việc đó (giống Hôm nay của tổ trưởng); không có màn riêng thì hiện chi tiết */
-    const LHN = { DV10: 'cum/DV10', DV11: 'cum/DV11', DV09: 'tuoi', DV17: 'vuonuom', DV12: 'donghonuoc', CN04: 'vanchuyen' };
+    const LHN = { DV10: 'cum/DV10', DV11: 'cum/DV11', DV09: 'tuoi', DV17: 'vuonuom', DV12: 'donghonuoc', CN04: 'vanchuyen', CD01: 'htbien' };
     const lk = {}; d.GiaoViecNgay.forEach((g) => { const n = String(g['Mã nguồn'] || ''); if (/^DK:/.test(n)) lk[g['Mã']] = 'dinhky/' + n.slice(3); else if (/^P:/.test(n)) lk[g['Mã']] = 'phieu/' + n.slice(2); else if (/^HN:/.test(n) && LHN[n.split(':')[1]]) lk[g['Mã']] = LHN[n.split(':')[1]]; });
     m.querySelectorAll('[data-gvd]').forEach((tr) => { tr.onclick = (e) => { if (e.target.closest('[data-ctgv]')) return; const l = lk[tr.dataset.gvd];
       if (l) location.hash = '#/' + l; else { const c = tr.querySelector('[data-ctgv]'); if (c) c.click(); } }; });

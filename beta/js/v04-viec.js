@@ -66,7 +66,7 @@
       <div id="lv"></div>${ghi ? '<div class="buoc" style="margin-top:12px"><span>3</span>Ảnh</div><div id="anh"></div><div style="height:90px"></div><div class="thanh-duoi"><button class="nut chinh" id="luu" disabled>Chọn vị trí rồi lưu</button></div>' : ''}`;
     const nutLuu = m.querySelector('#luu'); let a = null;
     const doi = () => { if (nutLuu) { const n = st.chon.size; nutLuu.disabled = !n || !(a && a.ds().length); nutLuu.textContent = !n ? 'Chọn vị trí rồi lưu' : !(a && a.ds().length) ? `📷 Cần ảnh · ${n} vị trí` : `Lưu ${n} vị trí: ${st.tt}`; } };
-    G.luoiVT(m.querySelector('#lv'), { ds: nVT, st, coMat: true, doi, trangThai: (ma) => (goc[ma] ? { cls: CLS[goc[ma]], sub: goc[ma] === 'Không cần (mưa)' ? 'mưa' : goc[ma] === 'Chưa tưới được' ? 'chưa tưới' : '' } : { cls: '' }) });
+    G.luoiVT(m.querySelector('#lv'), { ds: nVT, st, dem: true, coMat: true, doi, trangThai: (ma) => (goc[ma] ? { cls: CLS[goc[ma]], sub: goc[ma] === 'Không cần (mưa)' ? 'mưa' : goc[ma] === 'Chưa tưới được' ? 'chưa tưới' : '' } : { cls: '' }) });
     if (!ghi) return;
     a = G.oAnh(m.querySelector('#anh'), { toiDa: 4, tuKhoa: true }); new MutationObserver(doi).observe(m.querySelector('#anh .luoi-anh'), { childList: true }); doi();
     m.querySelectorAll('#tt [data-t]').forEach((b) => { b.onclick = () => { st.tt = b.dataset.t; m.querySelectorAll('#tt [data-t]').forEach((x) => x.classList.toggle('dang', x === b)); doi(); }; });
