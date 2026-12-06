@@ -41,7 +41,7 @@ begin
     execute format('delete from gl.%I where nguon = %L', t, 'app'); get diagnostics n = row_count;
     if n > 0 then r := r || jsonb_build_object(t, n); end if;
   end loop;
-  delete from gl.lenh; delete from gl.su_kien;
+  delete from gl.lenh where true; delete from gl.su_kien where true;
   return r;
 end $$;
 
