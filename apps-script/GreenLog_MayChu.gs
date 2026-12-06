@@ -1979,12 +1979,12 @@ function chanDoanTelegram() {
      không gửi thông báo, không đụng dữ liệu thật. Ảnh vẫn lưu Google Drive như cũ.
    - Khóa máy chủ (SB_KHOA) chỉ nằm trong Script Properties; Supabase chỉ giữ mã băm SHA-256. Khóa công khai (publishable) không phải bí mật. */
 const SB_URL = 'https://dnbnxawaoivzqmzscmuu.supabase.co';
+const SB_PUB = 'sb_publishable_zTia01m48Z_PjQQu55TXKg_SUGJkC4R'; // khóa công khai (publishable), không phải bí mật
 let KHO_ = '';
 function sbCo_() { return !!PropertiesService.getScriptProperties().getProperty('SB_KHOA'); }
 function sbGoi_(ham, body, lan) {
-  const pub = prop_('SB_PUB');
   const res = UrlFetchApp.fetch(SB_URL + '/rest/v1/rpc/' + ham, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-    headers: { apikey: pub, Authorization: 'Bearer ' + pub }, payload: JSON.stringify(body) });
+    headers: { apikey: SB_PUB }, payload: JSON.stringify(body) });
   const c = res.getResponseCode(); const t = res.getContentText();
   if ((c === 503 || c === 502 || c === 504 || c === 429) && (lan || 0) < 3) { Utilities.sleep(1500 * ((lan || 0) + 1)); return sbGoi_(ham, body, (lan || 0) + 1); }
   if (c >= 300) { let m = t; try { m = JSON.parse(t).message || t; } catch (e) { /* giữ nguyên */ } throw new Error(m === 'HET_PHIEN' ? 'HET_PHIEN' : 'Supabase: ' + String(m).slice(0, 300)); }
