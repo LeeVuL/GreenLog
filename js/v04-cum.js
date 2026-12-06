@@ -24,7 +24,7 @@
         ${ghi ? `<div class="buoc" style="margin-top:14px"><span>2</span>Ảnh và ghi chú</div><div class="o"><span class="nhan-o">Ảnh hiện trường (bắt buộc, ít nhất 1 ảnh)</span><div id="anh"></div></div>${G.oMoTa('gc', 'Ghi chú')}
         <div class="thanh-duoi"><button class="nut chinh" id="luu" ${st.chon.size ? '' : 'disabled'}>${st.chon.size ? `Lưu · ${st.chon.size} vị trí` : 'Chọn vị trí rồi lưu'}</button></div>` : ''}`;
       const doi = () => { const b = m.querySelector('#luu'); if (b) { b.disabled = !st.chon.size; b.textContent = st.chon.size ? `Lưu · ${st.chon.size} vị trí` : 'Chọn vị trí rồi lưu'; } };
-      G.luoiVT(m.querySelector('#luoi'), { ds: nVT, st, coMat: true, doi, trangThai: (ma) => (xongSet.has(ma) ? { cls: 'xong' } : { cls: '' }) });
+      G.luoiVT(m.querySelector('#luoi'), { ds: nVT, st, dem: true, coMat: true, doi, trangThai: (ma) => (xongSet.has(ma) ? { cls: 'xong' } : { cls: '' }) });
       if (!ghi) return;
       const anh = G.oAnh(m.querySelector('#anh'), { toiDa: 4 }); G.ganMic(m);
       m.querySelector('#luu').onclick = (e) => chay(async () => {

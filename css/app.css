@@ -256,3 +256,13 @@ html[data-chu="rat-to"] body { zoom: 1.25; }
 .bien-ban h1 { font-size: 17px; color: var(--xanh); } .bien-ban h2 { font-size: 14px; margin-top: 12px; } .bien-ban pre { white-space: pre-wrap; font: inherit; margin: 4px 0; }
 .luoi-o a .bt svg { display: block; margin: 0 auto; }
 nav.duoi .bt svg { display: block; margin: 0 auto; }
+/* 07/12 nâng cấp 02: trạng thái vị trí rõ bằng chữ + màu (xám chưa làm · cam đang làm · xanh xong) */
+.dem-tt { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.dem-tt button { border: 1px solid #C9D3CB; background: var(--the); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 14px; min-height: 40px; }
+.dem-tt button b { margin-left: 2px; }
+.dem-tt button.dang { outline: 2px solid var(--xanh); outline-offset: 1px; font-weight: 700; }
+.dem-tt .tt-chua { background: #EEF0EE; } .dem-tt .tt-dang { background: #FBE3B5; } .dem-tt .tt-xong { background: #D6EDCF; }
+.chon button small { font-size: 11px; opacity: .8; } .chon button small.het { color: var(--xanh); }
+.luoi-villa.co-tt .o-villa:not(.xong):not(.dang):not(.motphan):not(.chon) { background: #EEF0EE; border-color: #C9CFC9; }
+.luoi-villa.co-tt .o-villa.motphan { background: #FBE3B5; border-color: #D9A93E; }
+.chip.tt-chua { background: #EEF0EE; color: #4A524C; } .chip.tt-dang { background: #FBE3B5; color: #6B4A00; } .chip.tt-xong { background: #D6EDCF; color: #1F5132; }

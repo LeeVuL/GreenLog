@@ -11,6 +11,14 @@
   const soTuan = (d) => { const x = new Date(d); const j = new Date(x.getFullYear(), 0, 1); return Math.ceil(((x - j) / 864e5 + j.getDay() + 1) / 7); };
   const DOI = ['Đội khu vực', 'Đội cơ động', 'Quản lý nhà thầu'];
   const doiCua = () => (S.u.nhom === 'Quản lý nhà thầu' ? 'Quản lý nhà thầu' : S.u.doi || '');
+  /* 07/12 (nâng cấp 10A): Trưởng bộ phận cập nhật THAY MẶT một đội bằng đúng biểu mẫu của đội; ghi rõ người thực hiện, không mạo danh tổ trưởng */
+  const doiThay = (x) => (G.laAnhVu() && DOI.includes(x) ? x : '');
+  const bangThay = (doi) => (doiThay(doi) ? `<div class="canh-bao" style="background:#FFF4D6;border-color:#E3B341">✍ <b>${esc(S.u.ten)}</b> đang cập nhật <b>thay mặt ${esc(doi)}</b>. App ghi lại người thực hiện và thời gian.</div>` : '');
+  const maHopTuan = () => 'HT' + thu2().replace(/-/g, '').slice(2);
+  const hopKhoa = async () => { const h = (await G.doc('Hop', { 'Mã họp': maHopTuan() }).catch(() => []))[0]; return h && /Đang họp|Đã duyệt kết thúc/.test(h['Trạng thái'] || '') ? h['Trạng thái'] : ''; };
+  const ghiLS = (cu, viec, doi) => { let a = []; try { a = JSON.parse(cu || '[]'); } catch (e) { a = []; } a.push({ luc: API.bayGio(), nguoi: S.u.ten, viec, thayMat: doiThay(doi) || '' }); return JSON.stringify(a.slice(-30)); };
+  G.lsCapNhat = (v) => { try { return JSON.parse(v || '[]'); } catch (e) { return []; } };
+  const XL_HOP = ['Nhắc nhở', 'Giao phiếu', 'Theo dõi', 'Đã trao đổi', 'Không đưa vào họp']; // 07/12 nâng cấp 06: cách xử lý từng nội dung trong họp
   const LY_DO = ['☔ Mưa', 'Thiếu vật tư', 'Máy hỏng', 'Thiếu người', 'Ưu tiên việc khác', 'Khác'];
   const DV_DK = () => S.dm.dauviec.filter((v) => /^DV0[1-8]$/.test(v.ma) || ['DV37', 'DV38', 'DV39', 'DV40'].includes(v.ma));
   const muaNgay = async (d) => (await G.doc('Tuoi', { 'Ngày': d })).some((r) => r['Hôm nay mưa'] === 'Có' || /mưa/i.test(r['Trạng thái']));
@@ -22,6 +30,9 @@
       { bang: 'KeHoachTuan', gioiHan: 3000 }, { bang: 'HoanViec', gioiHan: 3000 }, { bang: 'KhoKhan', loc: { 'Ngày': { tu: t.tu, den: G.congNgay(t.den, 1) } } }, { bang: 'VuonUom', loc: { 'Ngày': { tu: t.tu, den: t.den } } },
       { bang: 'SoTrongCay', gioiHan: 3000 }, { bang: 'NhatKyPhunBon', gioiHan: 2000 }, { bang: 'DichHai', gioiHan: 500 }, { bang: 'ViecPhatSinh', loc: { 'Ngày': { tu: t.tu, den: t.den } } }, { bang: 'BaoCaoTuan', loc: { 'Tuần': t.tu } }]);
     Object.keys(d).forEach((x) => { d[x] = d[x] || []; });
+    /* 07/12 (nâng cấp 06): họp thứ Hai là họp với nhà thầu PQC — bỏ dữ liệu nội bộ Mövenpick ở mọi phần */
+    if (G.locPQC) ['KhoKhan', 'KeHoachTuan', 'HoanViec', 'VanChuyen', 'ViecPhatSinh', 'VuonUom', 'SoTrongCay', 'NhatKyPhunBon', 'DichHai', 'BaoCaoTuan'].forEach((b) => { d[b] = G.locPQC(b, d[b]); });
+    d.VuonUom = d.VuonUom.filter((r) => !/nội thất/i.test(r['Vườn ươm'] || ''));
     // định kỳ: đến tuần trước + tăng trong tuần
     const dk = DV_DK().filter((v) => !['DV39', 'DV40'].includes(v.ma)).map((v) => { const n = G.dsVT(v.ma).length || 1; const xong = d.TickDinhKy.filter((r) => r['Mã việc'] === v.ma && (r['Trạng thái'] || 'Xong') === 'Xong' && String(r['Lần'] || '1') === '1');
       const truoc = xong.filter((r) => r['Ngày'] < t.tu).length; const nay = xong.filter((r) => r['Ngày'] <= t.den).length; return { ma: v.ma, ten: v.ten, n, truoc, nay }; });
@@ -43,7 +54,7 @@
     Object.keys(d).forEach((x) => { d[x] = d[x] || []; });
     const out = [];
     d.DuaVaoHop.forEach((x) => out.push({ nguon: x['Loại'] === 'Pha kỵ' ? '⚠ Pha kỵ' : '📌 Ghi chú', nd: x['Nội dung'], ma: x['Mã'], bang: 'DuaVaoHop', anh: x['Ảnh'], doi: x['Đội'] }));
-    d.NhacNho.filter((x) => !/Đã xong|Bỏ/.test(x['Trạng thái'])).forEach((x) => out.push({ nguon: '📣 Nhắc nhở ' + x['Nguồn'], nd: x['Nội dung'] + ' → ' + x['Giao đội'] + ' (' + x['Trạng thái'] + ')', ma: x['Mã'], bang: 'NhacNho', doi: x['Giao đội'] }));
+    d.NhacNho.filter((x) => (G.nnMo ? G.nnMo(x) : !/Đã xong|Bỏ/.test(x['Trạng thái']))).forEach((x) => out.push({ nguon: '📣 Nhắc nhở' + (x['Nguồn'] ? ' ' + x['Nguồn'] : ''), nd: x['Nội dung'] + ' → ' + x['Giao đội'] + (x['Khu vực'] ? ' · ' + x['Khu vực'] : '') + ' (' + (G.ttNN ? G.ttNN(x) : x['Trạng thái']) + ')', phieu: x['Mã phiếu'] || '', ma: x['Mã'], bang: 'NhacNho', doi: x['Giao đội'] }));
     d.DichHai.filter((x) => !/Đã duyệt/.test(x['Trạng thái (Phát hiện/Đang xử lý/Báo xong/Đã duyệt)'])).forEach((x) => out.push({ nguon: '🐛 Dịch hại mở', nd: `${x['Loại dịch hại']} · ${x['Tên cây'] || ''} · ${G.tenVT(x['Mã vị trí'], x['Vị trí chi tiết'])} (${x['Mức độ']})`, ma: x['Mã DH'], bang: 'DichHai' }));
     d.BatThuong.filter((x) => x['Trạng thái'] !== 'Đã đóng' && x['Mã điểm']).forEach((x) => out.push({ nguon: '🥀 Cây nội thất', nd: `${x['Tên cây']} · ${x['Tình trạng']}`, ma: G.maBT(x), bang: 'BatThuong' }));
     d.Phieu.filter((x) => x['Trạng thái'] !== 'Đã duyệt' && x['Hạn'] && x['Hạn'] < API.bayGio() && x['Trạng thái'] !== 'Báo xong').forEach((x) => out.push({ nguon: '⏰ Phiếu quá hạn', nd: `${x['Mã phiếu']} · ${x['Mô tả'] || x['Loại lỗi']} → ${x['Giao cho']}`, ma: x['Mã phiếu'], bang: 'Phieu' }));
@@ -51,14 +62,17 @@
     const ngay2 = [G.congNgay(hn(), -1), G.congNgay(hn(), -2)]; const khu = S.dm.khu || [];
     Object.keys(G.DINH_BIEN_KHU).filter((c) => G.DINH_BIEN_KHU[c] > 0).forEach((c) => { const ng = khu.filter((r) => r['Cụm'] === c).map((r) => r['Mã CN']); const trong = ngay2.every((n) => { const dd = d.DiemDanh.filter((r) => r['Ngày'] === n); return dd.length && !dd.some((r) => ng.includes(r['Mã CN']) && /Có mặt/.test(r['Trạng thái (Có mặt/Vắng/Về sớm)'])); }); if (trong) out.push({ nguon: '🔴 Khu trống ≥2 ngày', nd: c, ma: c, bang: '' }); });
     const truoc = d.Hop.filter((h) => h['Trạng thái'] === 'Đã duyệt kết thúc').slice(-1)[0];
+    out.forEach((x) => { const goc = x.bang && d[x.bang] ? d[x.bang].find((r) => [r['Mã'], r['Mã DH'], r['Mã phiếu'], G.maBT ? G.maBT(r) : ''].includes(x.ma)) : null;
+      x.pv = x.bang === 'BatThuong' ? 'NB' : x.cu ? 'PQC' : x.bang === 'TickDinhKy' || /Định kỳ|Khu trống/.test(x.nguon) ? 'PQC' : G.phamVi ? G.phamVi(x.bang, Object.assign({ 'Đội': x.doi || '' }, goc || {})) : 'PQC'; });
+    for (let i = out.length - 1; i >= 0; i--) if (out[i].pv === 'NB') out.splice(i, 1);
     if (truoc) { try { JSON.parse(truoc['Lưu ý'] || '[]').filter((x) => x.xl === 'Theo dõi' || x.xl === 'Giao phiếu').forEach((x) => out.push({ nguon: '↺ Từ họp ' + G.ngayVN(String(truoc['Bắt đầu']).slice(0, 10)), nd: x.nd, ma: 'cu-' + x.nd.slice(0, 20), bang: '', cu: true })); } catch (e) { /* bỏ qua */ } }
     return out;
   }
 
   /* ---------- HỌP ---------- */
-  G.man.hop = { ten: 'Họp thứ Hai', ic: 'hop', bt: '👥', nhom: 'Kế hoạch', ph: () => G.qv('DV28') >= 1, fn: async (ma) => {
-    if (ma === 'baocao') return manBaoCaoTuan();
-    if (ma === 'kehoach') return manDangKy();
+  G.man.hop = { ten: 'Họp thứ Hai', ic: 'hop', bt: '👥', nhom: 'Kế hoạch', ph: () => G.qv('DV28') >= 1, fn: async (ma, ma2) => {
+    if (ma === 'baocao') return manBaoCaoTuan(ma2);
+    if (ma === 'kehoach') return manDangKy(ma2);
     const t = tuanTruoc(); const tn = tuanNay(); const maHop = 'HT' + tn.tu.replace(/-/g, '').slice(2);
     let ds = await G.doc('Hop', null, 200); let h = ds.find((x) => x['Mã họp'] === maHop);
     if (!h && G.laAnhVu()) { await API.goi('ghi', { imLang: true, bang: 'Hop', dong: { 'Mã họp': maHop, 'Loại': 'Họp nhà thầu tuần', 'Tiêu đề': `Họp nhà thầu tuần ${soTuan(tn.tu)}`, 'Bắt đầu': tn.tu + ' 09:00', 'Địa điểm': 'Văn phòng cảnh quan', 'Người dự': 'Lê Vũ, Mai Hòa Pháp, Phan Văn Thìn, Phạm Nhật Trường', 'Trạng thái': 'Chuẩn bị', 'Người lập': '' } }); ds = await G.doc('Hop', null, 200); h = ds.find((x) => x['Mã họp'] === maHop); }
@@ -66,7 +80,7 @@
     const sl = await soLieuTuan(t); const bc = sl.BaoCaoTuan;
     const xong = h && h['Trạng thái'] === 'Đã duyệt kết thúc';
     let html = `<div class="the ${xong ? 'the-xanh' : 'the-mo'}"><div class="hang"><div class="gian"><b>${esc(h ? h['Tiêu đề'] : 'Phiên họp tuần này')}</b><div class="mo">${h ? esc(G.gioVN(h['Bắt đầu'])) + ' · ' + esc(h['Địa điểm']) : 'Trưởng bộ phận mở app để tạo phiên họp'}</div></div><span class="chip ${xong ? 'xanh' : 'cam'}">${esc(h ? h['Trạng thái'] : 'Chưa tạo')}</span></div></div>`;
-    html += `<div class="the"><h2>Trước họp: báo cáo tuần và đăng ký kế hoạch</h2><table class="bang"><tr><th>Đội</th><th>Báo cáo tuần</th><th>Kế hoạch tuần tới</th></tr>${DOI.map((dd) => { const b = bc.find((x) => x['Đội'] === dd); const kh = sl.KeHoachTuan.filter((x) => x['Tuần'] === tn.tu && (x['Đội/Người'] === dd || x['Đội'] === dd)); return `<tr><td>${esc(dd)}</td><td>${b && b['Trạng thái'] === 'Đã gửi' ? '<span class="chip xanh">Đã gửi ' + esc(String(b['Giờ gửi']).slice(11, 16)) + '</span>' : '<span class="chip cam">Chưa gửi</span>'}</td><td>${kh.length ? kh.length + ' việc' : '<span class="mo">chưa đăng ký</span>'}</td></tr>`; }).join('')}</table>
+    html += `<div class="the"><h2>Trước họp: báo cáo tuần và đăng ký kế hoạch</h2><table class="bang"><tr><th>Đội</th><th>Báo cáo tuần</th><th>Kế hoạch tuần tới</th></tr>${DOI.map((dd) => { const b = bc.find((x) => x['Đội'] === dd); const kh = sl.KeHoachTuan.filter((x) => x['Tuần'] === tn.tu && (x['Đội/Người'] === dd || x['Đội'] === dd)); return `<tr><td>${esc(dd)}</td><td>${b && b['Trạng thái'] === 'Đã gửi' ? '<span class="chip xanh">Đã gửi ' + esc(String(b['Giờ gửi']).slice(11, 16)) + '</span>' + (b['Thay mặt'] ? '<div class="mo">bởi ' + esc(b['Người gửi']) + ' (thay mặt)</div>' : '') : '<span class="chip cam">Chưa gửi</span>'}${G.laAnhVu() ? ` <a class="nut nho" href="#/hop/baocao/${encodeURIComponent(dd)}">✏️ Cập nhật</a>` : ''}</td><td>${kh.length ? kh.length + ' việc' : '<span class="mo">chưa đăng ký</span>'}${G.laAnhVu() ? ` <a class="nut nho" href="#/hop/kehoach/${encodeURIComponent(dd)}">✏️ Cập nhật</a>` : ''}</td></tr>`; }).join('')}</table>
       ${!G.laAnhVu() ? `<div class="nhom-nut" style="margin-top:10px"><a class="nut chinh" href="#/hop/baocao">Cập nhật báo cáo tuần</a><a class="nut" href="#/hop/kehoach">Đăng ký kế hoạch tuần tới</a></div>` : ''}</div>`;
     html += `<div class="the"><h2>Việc định kỳ kỳ ${esc(S.dm.ky.ten)} <span class="mo" style="font-weight:400;font-size:12px">· xanh đậm: đến tuần trước · xanh chanh: tăng trong tuần</span></h2>${bieuDoDK(sl.dk)}</div>`;
     // hoãn
@@ -74,8 +88,10 @@
     html += `<div class="the"><h2>Việc đã đăng ký nhưng hoãn (${hoan.length})</h2>${hoan.length ? `<p class="mo" style="margin-top:0">${Object.keys(theoLy).map((k) => `${esc(k)}: ${theoLy[k]}`).join(' · ')}</p>${hoan.map((x) => `<div class="hang" style="padding:6px 0;border-bottom:1px solid var(--vien2)"><div class="gian">${esc(x['Nội dung'])}<div class="mo">${esc(x['Đội'])} · ${esc(x['Lý do'])}${x['Ghi chú'] ? ' · ' + esc(x['Ghi chú']) : ''} · bù: ${esc(x['Làm bù'])}</div></div>${G.laAnhVu() && !x['Yêu cầu làm bù'] ? `<button class="nut nho" data-bu="${esc(x['Mã'])}">Yêu cầu làm bù</button>` : x['Yêu cầu làm bù'] ? '<span class="chip cam">Đã yêu cầu bù</span>' : ''}</div>`).join('')}` : '<p class="mo">Không có.</p>'}</div>`;
     if (G.laAnhVu()) {
       const ly = await gomLuuY(t); const daXL = (() => { try { return JSON.parse((h || {})['Lưu ý'] || '[]'); } catch (e) { return []; } })();
-      html += `<div class="the"><div class="hang"><h2 class="gian" style="margin:0">Lưu ý trong họp (${ly.length + daXL.filter((x) => x.moi).length})</h2>${xong ? '' : '<button class="nut nho" id="themLY">＋ Thêm dòng</button>'}</div><p class="mo">App tự gom: ghi chú 📌, nhắc nhở, pha kỵ, dịch hại mở, cây nội thất, phiếu quá hạn, định kỳ đứng yên, khu trống ≥2 ngày, việc họp trước chưa xong.</p>
-        ${ly.concat(daXL.filter((x) => x.moi)).map((x, i) => { const da = daXL.find((y) => y.ma === x.ma && y.nd === x.nd); return `<div class="dong-cham"><div class="gian" style="min-width:200px"><span class="chip">${esc(x.nguon)}</span> ${esc(x.nd)}</div>${xong ? `<span class="chip ${da ? 'xanh' : ''}">${esc(da ? da.xl : '—')}</span>` : `<div class="chon" style="margin:0">${['Giao phiếu', 'Theo dõi', 'Đã xong', 'Bỏ'].map((k) => `<button data-xl="${i}" data-k="${k}" class="${da && da.xl === k ? 'dang' : ''}">${k}</button>`).join('')}</div>`}</div>`; }).join('')}</div>`;
+      html += `<div class="the"><div class="hang"><h2 class="gian" style="margin:0">Lưu ý trong họp (${ly.length + daXL.filter((x) => x.moi).length})</h2>${xong ? '' : '<button class="nut nho" id="themLY">＋ Thêm dòng</button>'}</div><p class="mo">App tự gom nội dung thuộc PQC và phối hợp PQC – Mövenpick: ghi chú 📌, nhắc nhở, pha kỵ, dịch hại mở, phiếu quá hạn, định kỳ đứng yên, khu trống ≥2 ngày, việc họp trước chưa xong. Việc riêng của nhân viên nội bộ không đưa vào.</p>
+        ${ly.concat(daXL.filter((x) => x.moi)).map((x, i) => { const da = daXL.find((y) => y.ma === x.ma && y.nd === x.nd); const chuaRo = x.pv === '?' && !da; /* 07/12 nâng cấp 06: chưa rõ phạm vi → Trưởng bộ phận chọn trước */
+          const nut = chuaRo ? ['Đưa vào họp PQC', 'Không đưa vào họp'] : XL_HOP; const coPhieu = x.bang === 'Phieu' ? x.ma : x.phieu || (da && da.phieu) || '';
+          return `<div class="dong-cham${da && da.xl === 'Không đưa vào họp' ? ' mo' : ''}"><div class="gian" style="min-width:200px"><span class="chip">${esc(x.nguon)}</span>${x.pv === 'PH' ? ' <span class="chip vang">Phối hợp</span>' : ''}${chuaRo ? ' <span class="chip cam">Chưa rõ phạm vi</span>' : ''} ${esc(x.nd)}${coPhieu ? ` <a class="mo" href="#/phieu/${encodeURIComponent(coPhieu)}">🎫 ${esc(coPhieu)}</a>` : ''}</div>${xong ? `<span class="chip ${da ? 'xanh' : ''}">${esc(da ? da.xl : '—')}</span>` : `<div class="chon" style="margin:0">${nut.map((k) => `<button data-xl="${i}" data-k="${k}" class="${da && da.xl === k ? 'dang' : ''}">${k === 'Giao phiếu' && coPhieu ? 'Theo phiếu đã có' : k}</button>`).join('')}</div>`}</div>`; }).join('')}</div>`;
       G._luuY = { ly: ly.concat(daXL.filter((x) => x.moi)), daXL };
       const kk = sl.KhoKhan; html += `<div class="the"><h2>V. Khó khăn (${kk.length})</h2>${kk.map((x) => `<div>⚠ <b>${esc(x['Loại'])}</b>: ${esc(x['Mô tả'])} <span class="mo">· ${esc(x['Người báo'])} · ${G.ngayVN(x['Ngày'])}</span></div>`).join('') || '<p class="mo">Không gặp phải.</p>'}</div>`;
       const khMoi = sl.KeHoachTuan.filter((x) => x['Tuần'] === tn.tu);
@@ -83,13 +99,22 @@
       html += xong ? '<button class="nut chinh rong" id="pdf">⬇ Biên bản họp (PDF)</button>' : '<div class="nhom-nut" style="margin-bottom:30px"><button class="nut" id="pdf">Xem trước biên bản</button><button class="nut chinh" id="ketThuc">Duyệt kết thúc họp</button></div>';
     } else html += `<div class="the"><h2>Biên bản các tuần</h2>${ds.filter((x) => x['Trạng thái'] === 'Đã duyệt kết thúc').reverse().slice(0, 12).map((x) => `<div class="hang" style="padding:6px 0"><span class="gian">${esc(x['Tiêu đề'])}</span><button class="nut nho" data-pdf="${esc(x['Mã họp'])}">PDF</button></div>`).join('') || '<p class="mo">Chưa có.</p>'}</div>`;
     m.innerHTML = html;
+    /* 07/12 (nâng cấp 10A): khóa báo cáo, kế hoạch khi bắt đầu họp; Trưởng bộ phận mở lại khi cần chỉnh */
+    if (G.laAnhVu() && h && !xong) { const the0 = m.querySelector('.the'); const dang = h['Trạng thái'] === 'Đang họp';
+      the0.insertAdjacentHTML('beforeend', `<div class="nhom-nut" style="margin-top:8px">${dang ? '<span class="chip vang">🔒 Đang họp · báo cáo, kế hoạch các đội đã khóa</span><button class="nut nho" id="moKhoa">🔓 Mở lại để chỉnh</button>' : '<button class="nut nho chinh" id="batDau">▶ Bắt đầu họp · khóa báo cáo, kế hoạch</button>'}</div>`);
+      const bd = m.querySelector('#batDau'); if (bd) bd.onclick = () => chay(async () => { await API.goi('sua', { bang: 'Hop', khoa: { 'Mã họp': maHop }, doi: { 'Trạng thái': 'Đang họp', 'Giờ khóa': API.bayGio() } }); bao('Đã bắt đầu họp · các đội không sửa được nữa'); G.taiLai(); });
+      const mk = m.querySelector('#moKhoa'); if (mk) mk.onclick = () => chay(async () => { await API.goi('sua', { bang: 'Hop', khoa: { 'Mã họp': maHop }, doi: { 'Trạng thái': 'Chuẩn bị', 'Giờ mở lại': API.bayGio() } }); bao('Đã mở lại · các đội sửa được báo cáo, kế hoạch'); G.taiLai(); }); }
     m.querySelectorAll('[data-bu]').forEach((b) => { b.onclick = () => chay(async () => { await API.goi('sua', { bang: 'HoanViec', khoa: { 'Mã': b.dataset.bu }, doi: { 'Yêu cầu làm bù': 'Có' } }); bao('Đã yêu cầu làm bù'); G.taiLai(); }); });
     const luuXL = async (moiDS) => API.goi('sua', { bang: 'Hop', khoa: { 'Mã họp': maHop }, doi: { 'Lưu ý': JSON.stringify(moiDS) } });
-    m.querySelectorAll('[data-xl]').forEach((b) => { b.onclick = () => chay(async () => { const x = G._luuY.ly[+b.dataset.xl]; const k = b.dataset.k; const daXL = G._luuY.daXL.filter((y) => !(y.ma === x.ma && y.nd === x.nd));
-      if (k === 'Giao phiếu') { const p = await API.goi('phieu.tao', { loaiPhieu: 'Họp', nguon: 'Họp thứ Hai', nhom: 'Họp', loai: x.nguon.replace(/^[^ ]+ /, ''), muc: 'Trung bình', vtKhac: '', moTa: x.nd, giao: x.doi && DOI.includes(x.doi) ? x.doi : 'Đội khu vực' }); x.phieu = p.ma; }
-      if (x.bang === 'DuaVaoHop') await API.goi('sua', { bang: 'DuaVaoHop', khoa: { 'Mã': x.ma }, doi: { 'Trạng thái': k === 'Theo dõi' ? 'Chờ họp' : 'Đã họp', 'Xử lý': k } });
-      if (x.bang === 'NhacNho' && (k === 'Đã xong' || k === 'Bỏ')) await API.goi('sua', { bang: 'NhacNho', khoa: { 'Mã': x.ma }, doi: { 'Trạng thái': k } });
-      daXL.push({ ma: x.ma, nd: x.nd, nguon: x.nguon, xl: k, phieu: x.phieu || '', moi: x.moi }); await luuXL(daXL); bao(k + (x.phieu ? ' · ' + x.phieu : '')); G.taiLai(); }); });
+    m.querySelectorAll('[data-xl]').forEach((b) => { b.onclick = () => chay(async () => { const x = G._luuY.ly[+b.dataset.xl]; const k = b.dataset.k; const cu = G._luuY.daXL.find((y) => y.ma === x.ma && y.nd === x.nd); const daXL = G._luuY.daXL.filter((y) => !(y.ma === x.ma && y.nd === x.nd));
+      /* không tạo phiếu mới khi đã có phiếu tương ứng; đánh dấu "Đã trao đổi" không đổi trạng thái việc gốc (chỉ nhắc nhở / ghi chú họp tự thân) */
+      if (k === 'Giao phiếu') { const co = x.bang === 'Phieu' ? x.ma : x.phieu || (cu && cu.phieu) || '';
+        if (co) x.phieu = co; else { const p = await API.goi('phieu.tao', { loaiPhieu: 'Họp', nguon: 'Họp thứ Hai', nhom: 'Họp', loai: x.nguon.replace(/^[^ ]+ /, ''), muc: 'Trung bình', vtKhac: '', moTa: x.nd, giao: x.doi && DOI.includes(x.doi) ? x.doi : 'Đội khu vực' }); x.phieu = p.ma;
+          if (x.bang === 'NhacNho') await API.goi('sua', { bang: 'NhacNho', khoa: { 'Mã': x.ma }, doi: { 'Mã phiếu': p.ma } }); } }
+      if (x.bang === 'DuaVaoHop') await API.goi('sua', { bang: 'DuaVaoHop', khoa: { 'Mã': x.ma }, doi: { 'Trạng thái': /Theo dõi|Đưa vào họp PQC/.test(k) ? 'Chờ họp' : 'Đã họp', 'Xử lý': k } });
+      const ttNN = { 'Nhắc nhở': 'Đã trao đổi', 'Đã trao đổi': 'Đã trao đổi', 'Theo dõi': 'Tiếp tục theo dõi', 'Giao phiếu': 'Tiếp tục theo dõi' }[k];
+      if (x.bang === 'NhacNho' && ttNN) await API.goi('sua', { bang: 'NhacNho', khoa: { 'Mã': x.ma }, doi: { 'Trạng thái': ttNN } });
+      daXL.push({ ma: x.ma, nd: x.nd, nguon: x.nguon, xl: k, phieu: x.phieu || '', moi: x.moi, pv: x.pv }); await luuXL(daXL); bao(k + (x.phieu ? ' · ' + x.phieu : '')); G.taiLai(); }); });
     const tl = m.querySelector('#themLY'); if (tl) tl.onclick = async () => { const t2 = await G.hoi('Nội dung lưu ý mới'); if (t2) chay(async () => { G._luuY.daXL.push({ ma: G.ma('LY'), nd: t2, nguon: '✍ Thêm trong họp', xl: 'Theo dõi', moi: true }); await luuXL(G._luuY.daXL); G.taiLai(); }); };
     const kt = m.querySelector('#ketThuc'); if (kt) kt.onclick = async (e) => { if (!(await G.xacNhan('Duyệt kết thúc họp? Kế hoạch tuần tới chuyển "Đang triển khai", biên bản được khóa.', 'Duyệt kết thúc'))) return;
       chay(async () => { const kh = sl.KeHoachTuan.filter((x) => x['Tuần'] === tn.tu && /Đăng ký|Đã giao/.test(x['Trạng thái']));
@@ -101,15 +126,15 @@
   } };
 
   /* ---------- đội cập nhật báo cáo tuần (số liệu tự điền) + giải trình hoãn (mục 35) ---------- */
-  async function manBaoCaoTuan() {
-    const t = tuanTruoc(); const doi = doiCua() || 'Đội khu vực'; const m = G.khung('Báo cáo tuần · ' + doi, `${G.ngayVN(t.tu)} – ${G.ngayVN(t.den)} · số liệu app tự điền`, '#/hop');
+  async function manBaoCaoTuan(ma2) {
+    const t = tuanTruoc(); const doi = doiThay(ma2) || doiCua() || 'Đội khu vực'; const khoa = await hopKhoa(); const m = G.khung('Báo cáo tuần · ' + doi, `${G.ngayVN(t.tu)} – ${G.ngayVN(t.den)} · số liệu app tự điền`, '#/hop');
     const sl = await soLieuTuan(t); const b = sl.BaoCaoTuan.find((x) => x['Đội'] === doi) || {};
     const kh = sl.KeHoachTuan.filter((x) => x['Tuần'] === t.tu && (x['Đội/Người'] === doi || x['Đội'] === doi || doi === 'Quản lý nhà thầu'));
     const hoan = sl.HoanViec.filter((x) => x['Tuần'] === t.tu);
     const chuaXong = kh.filter((x) => !/Hoàn thành/.test(x['Trạng thái']) && !hoan.some((h) => h['Mã KHT'] === x['Mã KHT']));
     const vc = sl.VanChuyen.filter((x) => doi === 'Quản lý nhà thầu' || x['Đội'] === doi); const tc = vc.reduce((a, x) => a + (+x['Số chuyến'] || 0), 0);
     const ps = sl.ViecPhatSinh.filter((x) => doi === 'Quản lý nhà thầu' || x['Đội'] === doi);
-    m.innerHTML = `<div class="the"><h2>II. Kết quả tuần trước (kế hoạch đã đăng ký)</h2>${kh.length ? `<table class="bang"><tr><th>Việc</th><th>Kết quả tuần trước</th><th></th></tr>${kh.map((x) => { const ho = hoan.find((h) => h['Mã KHT'] === x['Mã KHT']); return `<tr><td>${esc(x['Nội dung'])}${x['Cụm'] ? '<div class="mo">' + esc(x['Cụm']) + '</div>' : ''}</td><td>${/Hoàn thành/.test(x['Trạng thái']) ? '<span class="chip xanh">Hoàn thành</span>' : ho ? `<span class="chip cam">Hoãn · ${esc(ho['Lý do'])}</span>` : `<span class="chip do">${esc(x['Trạng thái'])}</span>`}</td>
+    m.innerHTML = bangThay(doi) + (khoa ? `<div class="canh-bao">🔒 Cuộc họp ${khoa === 'Đang họp' ? 'đang diễn ra' : 'đã kết thúc'} · báo cáo đã khóa${G.laAnhVu() ? '. Trưởng bộ phận vẫn sửa được (có ghi lại).' : '. Cần sửa thì báo Trưởng bộ phận mở lại.'}</div>` : '') + `${b['Lịch sử'] ? `<p class="mo">Lịch sử: ${G.lsCapNhat(b['Lịch sử']).slice(-4).map((x) => esc(x.luc.slice(11, 16) + ' ' + x.luc.slice(8, 10) + '/' + x.luc.slice(5, 7) + ' · ' + x.nguoi + (x.thayMat ? ' (thay mặt ' + x.thayMat + ')' : ''))).join(' · ')}</p>` : ''}<div class="the"><h2>II. Kết quả tuần trước (kế hoạch đã đăng ký)</h2>${kh.length ? `<table class="bang"><tr><th>Việc</th><th>Kết quả tuần trước</th><th></th></tr>${kh.map((x) => { const ho = hoan.find((h) => h['Mã KHT'] === x['Mã KHT']); return `<tr><td>${esc(x['Nội dung'])}${x['Cụm'] ? '<div class="mo">' + esc(x['Cụm']) + '</div>' : ''}</td><td>${/Hoàn thành/.test(x['Trạng thái']) ? '<span class="chip xanh">Hoàn thành</span>' : ho ? `<span class="chip cam">Hoãn · ${esc(ho['Lý do'])}</span>` : `<span class="chip do">${esc(x['Trạng thái'])}</span>`}</td>
         <td>${!/Hoàn thành/.test(x['Trạng thái']) && !ho ? `<button class="nut nho chinh" data-ht="${esc(x['Mã KHT'])}">Hoàn thành</button> <button class="nut nho" data-hoan="${esc(x['Mã KHT'])}">Hoãn</button>` : ''}</td></tr>`; }).join('')}</table>` : '<p class="mo">Tuần trước không đăng ký việc.</p>'}</div>
       <div class="the"><h2>Số liệu app tự điền</h2><div class="luoi2"><div><div class="mo">Vận chuyển</div><b>${tc} chuyến</b></div><div><div class="mo">Việc phát sinh</div><b>${ps.length} việc</b></div><div><div class="mo">Công thực tế / hợp đồng</div><b>${G.so(sl.cong.reduce((a, x) => a + x.tt, 0))} / ${sl.cong.reduce((a, x) => a + x.hd, 0)}</b></div><div><div class="mo">Khó khăn đã báo</div><b>${sl.KhoKhan.filter((x) => x['Đội'] === doi || doi === 'Quản lý nhà thầu').length}</b></div></div></div>
       <div class="the"><div id="f"></div></div>
@@ -118,8 +143,9 @@
     const lay = G.form(m.querySelector('#f'), [{ k: 'kq', nhan: 'Kết quả nổi bật, hạng mục ngoài định kỳ', loai: 'mota', gt: b['Kết quả'] || '' }, { k: 'cdb', nhan: 'Chăm sóc cây đặc biệt (khi có phát sinh trong tuần)', loai: 'mota', gt: b['Cây đặc biệt'] || '' }, { k: 'dx', nhan: 'Đề xuất, ý kiến', loai: 'mota', gt: b['Đề xuất'] || '' }]);
     m.querySelectorAll('[data-ht]').forEach((x) => { x.onclick = () => chay(async () => { await API.goi('sua', { bang: 'KeHoachTuan', khoa: { 'Mã KHT': x.dataset.ht }, doi: { 'Trạng thái': 'Hoàn thành', 'Ngày xong': hn() } }); G.taiLai(); }); });
     m.querySelectorAll('[data-hoan]').forEach((x) => { x.onclick = () => G.hoanViec(kh.find((k) => k['Mã KHT'] === x.dataset.hoan), t.tu, doi); });
-    m.querySelector('#gui').onclick = (e) => chay(async () => { const v = lay();
-      await API.goi('ghiNhieu', { bang: 'BaoCaoTuan', thay: ['Tuần', 'Đội'], dong: [{ 'Tuần': t.tu, 'Đội': doi, 'Kết quả': v.kq, 'Cây đặc biệt': v.cdb, 'Đề xuất': v.dx, 'Số liệu': JSON.stringify({ tc, ps: ps.length }), 'Trạng thái': 'Đã gửi', 'Người gửi': S.u.ten, 'Giờ gửi': API.bayGio() }] });
+    m.querySelector('#gui').onclick = (e) => chay(async () => { const v = lay(); if (khoa && !G.laAnhVu()) throw new Error('Báo cáo đã khóa vì cuộc họp đã bắt đầu');
+      if (doiThay(doi) && !(await G.xacNhan(`Gửi báo cáo tuần thay mặt ${doi}? App ghi lại là ${S.u.ten} gửi.`, 'Gửi thay'))) return;
+      await API.goi('ghiNhieu', { bang: 'BaoCaoTuan', thay: ['Tuần', 'Đội'], dong: [{ 'Tuần': t.tu, 'Đội': doi, 'Kết quả': v.kq, 'Cây đặc biệt': v.cdb, 'Đề xuất': v.dx, 'Số liệu': JSON.stringify({ tc, ps: ps.length }), 'Trạng thái': 'Đã gửi', 'Người gửi': S.u.ten, 'Giờ gửi': API.bayGio(), 'Thay mặt': doiThay(doi) || '', 'Lịch sử': ghiLS(b['Lịch sử'], b['Trạng thái'] === 'Đã gửi' ? 'Cập nhật báo cáo' : 'Gửi báo cáo', doi) }] });
       bao('Đã gửi báo cáo tuần'); location.hash = '#/hop'; }, e.target);
   }
   G.hoanViec = (x, tuan, doi) => hop('Hoãn: ' + x['Nội dung'], '<div id="f"></div><button class="nut chinh rong" id="l">Lưu giải trình</button>', async (o, dong) => {
@@ -135,19 +161,20 @@
   });
 
   /* ---------- đăng ký kế hoạch tuần tới: việc định kỳ chỉ tick ---------- */
-  async function manDangKy() {
-    const tn = tuanNay(); const doi = doiCua() || 'Đội khu vực'; const m = G.khung('Kế hoạch tuần ' + G.ngayVN(tn.tu).slice(0, 5) + '–' + G.ngayVN(tn.den).slice(0, 5), doi + ' · việc định kỳ chỉ tick', '#/hop');
+  async function manDangKy(ma2) {
+    const tn = tuanNay(); const doi = doiThay(ma2) || doiCua() || 'Đội khu vực'; const khoa = await hopKhoa(); const m = G.khung('Kế hoạch tuần ' + G.ngayVN(tn.tu).slice(0, 5) + '–' + G.ngayVN(tn.den).slice(0, 5), doi + ' · việc định kỳ chỉ tick', '#/hop');
     const kh = (await G.doc('KeHoachTuan', { 'Tuần': tn.tu })).filter((x) => x['Đội/Người'] === doi);
     const cums = [...new Set(S.dm.vitri.filter((v) => v.ap === 'Có').map((v) => v.cum))];
     const co = (ma, c) => kh.some((x) => x['Mã việc'] === ma && x['Cụm'] === c);
     const dvs = DV_DK().filter((v) => G.qv(v.ma) >= 2 || doi === 'Quản lý nhà thầu');
-    m.innerHTML = `<div class="the cuon-ngang"><table class="bang"><tr><th>Việc định kỳ</th>${cums.map((c) => `<th style="font-size:11px">${esc(c)}</th>`).join('')}</tr>${dvs.map((v) => `<tr><td>${esc(v.ten)}</td>${cums.map((c) => `<td><input type="checkbox" data-dv="${v.ma}" data-c="${esc(c)}" ${co(v.ma, c) ? 'checked' : ''}></td>`).join('')}</tr>`).join('')}</table></div>
+    m.innerHTML = bangThay(doi) + (khoa ? `<div class="canh-bao">🔒 Cuộc họp ${khoa === 'Đang họp' ? 'đang diễn ra' : 'đã kết thúc'} · kế hoạch đã khóa${G.laAnhVu() ? '. Trưởng bộ phận vẫn sửa được (có ghi lại).' : '.'}</div>` : '') + `<div class="the cuon-ngang"><table class="bang"><tr><th>Việc định kỳ</th>${cums.map((c) => `<th style="font-size:11px">${esc(c)}</th>`).join('')}</tr>${dvs.map((v) => `<tr><td>${esc(v.ten)}</td>${cums.map((c) => `<td><input type="checkbox" data-dv="${v.ma}" data-c="${esc(c)}" ${co(v.ma, c) ? 'checked' : ''}></td>`).join('')}</tr>`).join('')}</table></div>
       <p class="mo">Tick ô = đăng ký làm việc đó ở cụm đó trong tuần. Sau khi Trưởng bộ phận duyệt kết thúc họp → "Đang triển khai"; cuối tuần phải chuyển "Hoàn thành" hoặc bấm Hoãn.</p>
       <div class="the"><h2>Hạng mục ngoài định kỳ</h2>${kh.filter((x) => !x['Mã việc']).map((x) => `<div class="mo">• ${esc(x['Nội dung'])} <span class="chip">${esc(x['Trạng thái'])}</span></div>`).join('') || '<p class="mo">Chưa có</p>'}<a class="nut nho" href="#/kehoach" style="margin-top:8px">＋ Thêm hạng mục ở Kế hoạch tuần</a></div>
       <button class="nut chinh rong" id="luu" style="margin-bottom:30px">Lưu đăng ký</button>`;
-    m.querySelector('#luu').onclick = (e) => chay(async () => { const chon = [...m.querySelectorAll('[data-dv]:checked')].map((i) => [i.dataset.dv, i.dataset.c]);
+    m.querySelector('#luu').onclick = (e) => chay(async () => { if (khoa && !G.laAnhVu()) throw new Error('Kế hoạch đã khóa vì cuộc họp đã bắt đầu'); const chon = [...m.querySelectorAll('[data-dv]:checked')].map((i) => [i.dataset.dv, i.dataset.c]);
+      if (doiThay(doi) && !(await G.xacNhan(`Đăng ký kế hoạch thay mặt ${doi}? App ghi lại là ${S.u.ten} đăng ký.`, 'Đăng ký thay'))) return;
       const moi = chon.filter(([d, c]) => !co(d, c));
-      if (moi.length) await API.goi('ghiNhieu', { bang: 'KeHoachTuan', dong: moi.map(([d, c]) => ({ 'Mã KHT': '', 'Tuần': tn.tu, 'Mã việc': d, 'Cụm': c, 'Nội dung': G.dvTen(d) + ' · ' + c, 'Đội/Người': doi, 'Từ ngày': tn.tu, 'Hạn': tn.den, 'Mức độ': 'Trung bình', 'Nguồn': 'Đăng ký họp', 'Trạng thái': 'Đăng ký' })) });
+      if (moi.length) await API.goi('ghiNhieu', { bang: 'KeHoachTuan', dong: moi.map(([d, c]) => ({ 'Mã KHT': '', 'Tuần': tn.tu, 'Mã việc': d, 'Cụm': c, 'Nội dung': G.dvTen(d) + ' · ' + c, 'Đội/Người': doi, 'Người đăng ký': S.u.ten, 'Thay mặt': doiThay(doi) || '', 'Từ ngày': tn.tu, 'Hạn': tn.den, 'Mức độ': 'Trung bình', 'Nguồn': 'Đăng ký họp', 'Trạng thái': 'Đăng ký' })) });
       bao(`Đã đăng ký ${moi.length} việc`); location.hash = '#/hop'; }, e.target);
   }
 
@@ -185,7 +212,7 @@
     const tt = sl.cong.reduce((a, x) => a + x.tt, 0), hd = sl.cong.reduce((a, x) => a + x.hd, 0);
     s += `<h2>III. NHÂN SỰ · Định biên 31 · CN, lễ 20</h2>${tbl([''].concat(sl.cong.map((x) => G.thuNgan(x.ngay))).concat(['Tổng']), [['Thực tế'].concat(sl.cong.map((x) => G.so(x.tt))).concat([G.so(tt)]), ['Hợp đồng'].concat(sl.cong.map((x) => x.hd)).concat([hd]), ['Chênh lệch'].concat(sl.cong.map((x) => G.so(x.tt - x.hd))).concat([G.so(tt - hd)])])}`;
     const tong = {}; hoan.forEach((x) => { tong[x['Lý do']] = (tong[x['Lý do']] || 0) + 1; });
-    s += `<h2>IV. NỘI DUNG CẦN LƯU Ý VÀ ĐIỀU CHỈNH</h2>${tbl(['#', 'Nội dung', 'Xử lý'], (ly.daXL || []).map((x, i) => [i + 1, esc((x.nguon ? x.nguon + ': ' : '') + x.nd), esc(x.xl) + (x.phieu ? ' · ' + esc(x.phieu) : '')]))}${hoan.length ? `<p><b>Tổng hợp hoãn theo lý do:</b> ${Object.keys(tong).map((k) => `${esc(k)} ${tong[k]}`).join(' · ')}</p>` : ''}`;
+    s += `<h2>IV. NỘI DUNG CẦN LƯU Ý VÀ ĐIỀU CHỈNH</h2>${tbl(['#', 'Nội dung', 'Xử lý'], (ly.daXL || []).filter((x) => !/Không đưa vào họp|Đưa vào họp PQC/.test(x.xl)).map((x, i) => [i + 1, esc((x.nguon ? x.nguon + ': ' : '') + x.nd), esc(x.xl) + (x.phieu ? ' · ' + esc(x.phieu) : '')]))}${hoan.length ? `<p><b>Tổng hợp hoãn theo lý do:</b> ${Object.keys(tong).map((k) => `${esc(k)} ${tong[k]}`).join(' · ')}</p>` : ''}`;
     s += `<h2>V. KHÓ KHĂN</h2>${sl.KhoKhan.length ? tbl(['Loại', 'Mô tả', 'Người báo'], sl.KhoKhan.map((x) => [esc(x['Loại']), esc(x['Mô tả']), esc(x['Người báo'])])) : '<p>Không gặp phải.</p>'}`;
     s += `<h2>VI. TIẾN ĐỘ VIỆC ĐỊNH KỲ KỲ ${esc(S.dm.ky.ten)}</h2>${bieuDoDK(sl.dk)}`;
     s += `<div class="ky"><div style="width:45%">Đại diện nhà thầu<div class="o-ky" data-ma="${esc((h || {})['Mã họp'] || '')}" data-vai="NT"></div><b>Mai Hòa Pháp</b><br>Trưởng Phòng Quản Lý Cảnh Quan</div><div style="width:45%">Đại diện khách sạn Mövenpick Resort Waverly Phu Quoc<div class="o-ky" data-ma="${esc((h || {})['Mã họp'] || '')}" data-vai="KS"></div><b>Lê Vũ</b><br>Trưởng bộ phận Cảnh Quan</div></div>`;

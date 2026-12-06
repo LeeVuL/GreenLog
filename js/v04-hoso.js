@@ -22,6 +22,10 @@ table{width:100%;border-collapse:collapse}th{background:#E7EFE3;color:${DK};font
 .grid{display:grid;gap:7px}.box{background:${BG};border-radius:8px;padding:6px 8px}.box .k{font-size:8.3px;color:${MU}}.box .v{font-size:13px;font-weight:800;color:${DK}}
 .ph{border-radius:6px;height:64px;object-fit:cover;width:100%}
 .sig{display:flex;justify-content:space-around;text-align:center;margin-top:8px;font-size:9px}.cho-ky{height:40mm}
+.pg.nk{display:flex;flex-direction:column}.nk-than{flex:1;min-height:0;overflow:hidden}.nk-dau{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid ${DK};padding-bottom:4px;margin-bottom:6px;font-size:9px;color:${MU}}.nk-dau b{color:${DK};font-size:11px}
+.hang-anh{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:6px}.ph2{width:100%;height:46mm;object-fit:cover;border-radius:6px;display:block}.ph2.trong{background:#EEF1EC;display:grid;place-items:center;color:${MU};font-size:9px}
+.cap{font-size:8.4px;margin-top:2px;line-height:1.3;height:22px;overflow:hidden}.tiep{font-size:8.6px;color:${MU};font-style:italic;margin:2px 0 3px}.ky{break-inside:avoid}
+@media screen{.tong-trang{position:sticky;top:0;background:${DK};color:#fff;text-align:center;padding:6px;font:600 13px sans-serif;margin:-10px -10px 10px;z-index:2}}@media print{.tong-trang{display:none}}
 .foot{position:absolute;bottom:6mm;left:11mm;right:11mm;display:flex;justify-content:space-between;color:${MU};font-size:8px;border-top:1px solid #E6ECE4;padding-top:3px}
 .ck{display:inline-block;width:9px;height:9px;border:1.3px solid ${DK};border-radius:2px;margin-right:4px;vertical-align:-1px}.ck.x{background:${DK}}
 .tnr{font-family:'Times New Roman',Tinos,serif;color:#000;font-size:13px}`;
@@ -111,29 +115,38 @@ table{width:100%;border-collapse:collapse}th{background:#E7EFE3;color:${DK};font
     const yk = chot.map((r) => r['Ý kiến giám sát']).filter(Boolean).join(' · ') || '';
     const nguoiLap = [...new Set(nlv.map((r) => r['Người ghi']).filter(Boolean))].join(' · ') || 'Phan Văn Thìn · Phạm Nhật Trường';
     const daChot = chot.length && chot.every((r) => r['Trạng thái'] === 'Đã chốt');
-    return `<div class="pg">${top('NHẬT KÝ THI CÔNG HẰNG NGÀY', `Ngày <b style="color:#14261B">${G.thu(ngay)} ${G.ngayVN(ngay)}</b><br>Trang số ${String(stt).padStart(3, '0')} · kỳ ${G.ngayVN(k.tu).slice(0, 5)}–${G.ngayVN(k.den).slice(0, 5)}<br>${daChot ? `<span class="chip g">Đã chốt · Trưởng bộ phận duyệt</span>` : chot.length ? '<span class="chip o">Tổ trưởng đã chốt · chờ duyệt</span>' : '<span class="chip gr">Chưa chốt ngày</span>'}`)}
-      <div class="grid" style="grid-template-columns:repeat(5,1fr)"><div class="box"><div class="k">Thời tiết</div><div class="v">${mua ? 'Có mưa' : 'Không mưa'}</div><div class="k">${mua ? 'Đã bấm ☔ ở Tưới' : '&nbsp;'}</div></div>
+    /* 07/12 (nâng cấp 08): nhật ký là dòng nội dung, trình duyệt tự chia thành nhiều trang A4 dọc (Trang X/Y), không giới hạn số trang,
+       bảng dài lặp lại hàng tiêu đề, ảnh không bị cắt, khối ý kiến + chữ ký luôn đi cùng nhau ở cuối. Ảnh: điểm danh 2 ca + 1 ảnh đại diện mỗi đầu việc. */
+    const lk = G.anhLienKet ? G.anhLienKet(d, ngay) : { dd: { 'Sáng': [], 'Chiều': [] }, viec: [] };
+    const oAnh = (a, c1, c2) => `<div class="o-anh">${a ? `<img class="ph2" src="${esc(API.anhUrl(a))}">` : '<div class="ph2 trong">📷 Chưa có ảnh minh chứng</div>'}<div class="cap"><b>${esc(c1)}</b>${c2 ? `<br><span class="mu">${esc(c2)}</span>` : ''}</div></div>`;
+    const hangAnh = (ds) => { const o = []; for (let i = 0; i < ds.length; i += 3) o.push(`<div class="khoi hang-anh">${ds.slice(i, i + 3).join('')}</div>`); return o.join(''); };
+    const anhDD = ['Sáng', 'Chiều'].flatMap((b) => (lk.dd[b].length ? lk.dd[b].map((a) => oAnh(a.anh, 'Điểm danh ca ' + b.toLowerCase(), (a.doi || '') + (a.gio ? ' · ' + a.gio : ''))) : [oAnh('', 'Điểm danh ca ' + b.toLowerCase(), 'Chưa có ảnh tập thể')]));
+    const nhomViec = {}; lk.viec.filter((v) => v.tt !== 'Chưa làm').forEach((v) => { const k = v.doi + '|' + v.ten; const x = nhomViec[k] = nhomViec[k] || { ten: v.ten, doi: v.doi, vt: [], anh: '' }; if (v.vt) x.vt.push(v.vt); if (!x.anh && v.anh) x.anh = v.anh; });
+    const anhViec = Object.values(nhomViec).map((x) => oAnh(x.anh, x.ten.replace(/^[^\wÀ-ỹ]+/, ''), [x.doi, gopVT(x.vt)].filter(Boolean).join(' · ')));
+    const maNK = 'NK-' + ngay.replace(/-/g, '');
+    return `<div class="nk-nguon" data-ma="${maNK}" data-ngay="${G.thu(ngay)} ${G.ngayVN(ngay)}">
+      <div class="khoi">${top('NHẬT KÝ THI CÔNG HẰNG NGÀY', `Ngày <b style="color:#14261B">${G.thu(ngay)} ${G.ngayVN(ngay)}</b><br>Trang số ${String(stt).padStart(3, '0')} · kỳ ${G.ngayVN(k.tu).slice(0, 5)}–${G.ngayVN(k.den).slice(0, 5)}<br>${daChot ? `<span class="chip g">Đã chốt · Trưởng bộ phận duyệt</span>` : chot.length ? '<span class="chip o">Tổ trưởng đã chốt · chờ duyệt</span>' : '<span class="chip gr">Chưa chốt ngày</span>'}`)}</div>
+      <div class="khoi"><div class="grid" style="grid-template-columns:repeat(5,1fr)"><div class="box"><div class="k">Thời tiết</div><div class="v">${mua ? 'Có mưa' : 'Không mưa'}</div><div class="k">${mua ? 'Đã bấm ☔ ở Tưới' : '&nbsp;'}</div></div>
         <div class="box"><div class="k">Nhân lực nhà thầu</div><div class="v">${dem('', 'Sáng')}/31</div><div class="k">Sáng ${dem('', 'Sáng')} · chiều ${dem('', 'Chiều')}</div></div>
         <div class="box"><div class="k">Phiếu giao việc</div><div class="v">${phN.length} phiếu</div><div class="k">${phN.filter((p) => /Báo xong|Đã duyệt/.test(p['Trạng thái'])).length} đã xử lý</div></div>
         <div class="box"><div class="k">Vận chuyển</div><div class="v">${vc.reduce((a, r) => a + (+r['Số chuyến'] || 0), 0)} chuyến</div><div class="k">rác cắt tỉa ${vc.filter((r) => r['Nhóm'] === 'Rác cắt tỉa').reduce((a, r) => a + (+r['Số chuyến'] || 0), 0)}</div></div>
-        <div class="box"><div class="k">Tỷ lệ hoàn thành KH</div><div class="v">${xong}/${gv.length} việc</div><div class="k">${gv.length - xong ? gv.length - xong + ' chưa xong / hoãn' : '&nbsp;'}</div></div></div>
+        <div class="box"><div class="k">Tỷ lệ hoàn thành KH</div><div class="v">${xong}/${gv.length} việc</div><div class="k">${gv.length - xong ? gv.length - xong + ' chưa xong / hoãn' : '&nbsp;'}</div></div></div></div>
       <h2>1. Nhân lực<b>${vang.length ? 'Vắng: ' + esc(vang.slice(0, 4).join(' · ')) : 'Đủ người'}</b></h2>
-      <table><tr><th>Đội</th><th class="r">Định biên</th><th class="r">Sáng</th><th class="r">Chiều</th><th class="r">Công</th><th>Ảnh tập thể</th></tr>
+      <table class="chia" data-ten="1. Nhân lực"><tr><th>Đội</th><th class="r">Định biên</th><th class="r">Sáng</th><th class="r">Chiều</th><th class="r">Công</th><th>Ảnh tập thể</th></tr>
         <tr><td>Quản lý</td><td class="r">1</td><td class="r">${dem('Quản lý nhà thầu', 'Sáng')}</td><td class="r">${dem('Quản lý nhà thầu', 'Chiều')}</td><td class="r">${G.so(cong('Quản lý nhà thầu'))}</td><td class="mu">—</td></tr>
         <tr><td>Đội cơ động</td><td class="r">10</td><td class="r">${dem('Đội cơ động', 'Sáng')}</td><td class="r">${dem('Đội cơ động', 'Chiều')}</td><td class="r">${G.so(cong('Đội cơ động'))}</td><td>${anhTT('Đội cơ động')}</td></tr>
         <tr><td>Đội khu vực</td><td class="r">20</td><td class="r">${dem('Đội khu vực', 'Sáng')}</td><td class="r">${dem('Đội khu vực', 'Chiều')}</td><td class="r">${G.so(cong('Đội khu vực'))}</td><td>${anhTT('Đội khu vực')}</td></tr>
         <tr><td class="b">Tổng</td><td class="r b">31</td><td class="r b">${dem('', 'Sáng')}</td><td class="r b">${dem('', 'Chiều')}</td><td class="r b">${G.so(cong())}</td><td class="mu">Định mức ${G.congHD(ngay)} → chênh ${G.so(cong() - G.congHD(ngay))}</td></tr></table>
       <h2>2. Công việc theo kế hoạch ngày<b>${nlv.find((r) => r['Loại'] === 'Bắt đầu ngày') ? 'Kế hoạch gửi ' + esc(String(nlv.find((r) => r['Loại'] === 'Bắt đầu ngày')['Giờ']).slice(11, 16)) : ''}${chot[0] ? ' · chốt ' + esc(String(chot[0]['Giờ']).slice(11, 16)) : ''}</b></h2>
-      <table><tr><th style="width:30%">Công việc</th><th style="width:25%">Vị trí</th><th>Người thực hiện</th><th style="width:20%">Kết quả</th></tr>${wrows}</table>
-      <div class="grid" style="grid-template-columns:1.25fr 1fr;margin-top:2px"><div><h2>3. Vật tư, thuốc, phân<b>bình 16 L</b></h2><table><tr><th>Loại</th><th>Liều / lượng</th><th class="r">Tổng</th><th>Cách ly</th></tr>${vt + vu || '<tr><td colspan="4" class="mu">Không dùng</td></tr>'}</table></div>
-        <div><h2>4. Phát sinh &amp; khó khăn</h2><table>${ps}</table></div></div>
-      <h2>5. Hình ảnh hiện trường<b>${anh.length} ảnh</b></h2><div class="grid" style="grid-template-columns:repeat(6,1fr)">${anh.map((a) => `<img class="ph" src="${esc(API.anhUrl(a))}">`).join('') || '<span class="mu">Chưa có ảnh</span>'}</div>
-      <h2>6. Ý kiến giám sát</h2><div class="box" style="background:#fff;border:1px solid #E1E8DE;min-height:26px">${esc(yk)}</div>
+      <table class="chia" data-ten="2. Công việc"><tr><th style="width:30%">Công việc</th><th style="width:25%">Vị trí</th><th>Người thực hiện</th><th style="width:20%">Kết quả</th></tr>${wrows}</table>
+      <h2>3. Vật tư, thuốc, phân<b>bình 16 L</b></h2><table class="chia" data-ten="3. Vật tư, thuốc, phân"><tr><th>Loại</th><th>Liều / lượng</th><th class="r">Tổng</th><th>Cách ly</th></tr>${vt + vu || '<tr><td colspan="4" class="mu">Không dùng</td></tr>'}</table>
+      <h2>4. Phát sinh &amp; khó khăn</h2><table class="chia" data-ten="4. Phát sinh &amp; khó khăn"><tr><th>Nội dung</th></tr>${ps}</table>
+      <h2>5. Ảnh điểm danh ca sáng, ca chiều<b>${anhDD.length} ảnh</b></h2>${hangAnh(anhDD)}
+      <h2>6. Ảnh từng đầu việc<b>${anhViec.length} việc</b></h2>${anhViec.length ? hangAnh(anhViec) : '<div class="khoi mu">Không có việc đã làm trong ngày.</div>'}
+      <div class="khoi ky"><h2>7. Ý kiến giám sát</h2><div class="box" style="background:#fff;border:1px solid #E1E8DE;min-height:26px">${esc(yk)}</div>
       <div class="meta" style="margin-top:5px">Người lập: ${esc(nguoiLap)} – chốt trên app</div>
-      <div class="sig"><div style="width:42%">ĐẠI DIỆN NHÀ THẦU<br>${CT.nt.toUpperCase()}<div class="cho-ky"></div>${KY_NT}</div><div style="width:42%">ĐẠI DIỆN KHÁCH SẠN<br>MÖVENPICK RESORT WAVERLY PHU QUOC<div class="cho-ky"></div>${KY_KS}</div></div>
-      <div class="foot"><span>Tự tạo khi Chốt ngày · cuối kỳ xuất gộp thành một quyển</span><span>NK-${ngay.replace(/-/g, '')}</span></div></div>`;
+      <div class="sig"><div style="width:42%">ĐẠI DIỆN NHÀ THẦU<br>${CT.nt.toUpperCase()}<div class="cho-ky"></div>${KY_NT}</div><div style="width:42%">ĐẠI DIỆN KHÁCH SẠN<br>MÖVENPICK RESORT WAVERLY PHU QUOC<div class="cho-ky"></div>${KY_KS}</div></div></div></div>`;
   }
-
   /* ---- số liệu kỳ dùng chung cho YCNT, BBNT, phụ lục ---- */
   async function soKyNT(d, k) {
     const dvs = S.dm.dauviec.filter((v) => /^DV0[1-8]$/.test(v.ma) || v.ma === 'DV37' || v.ma === 'DV38');
@@ -209,8 +222,20 @@ table{width:100%;border-collapse:collapse}th{background:#E7EFE3;color:${DK};font
     <div class="sig" style="margin-top:0"><div style="width:45%">Đại diện nhà thầu<br>&nbsp;<div class="cho-ky"></div>${KY_NT}</div><div style="width:45%">Đại diện khách sạn<br><span style="white-space:nowrap">Mövenpick Resort Waverly Phu Quoc</span><div class="cho-ky"></div>${KY_KS}</div></div></div>
     <div class="foot"><span>GreenLog xuất cùng nhật ký và biên bản nghiệm thu khi đóng kỳ</span><span>BC-${maKy(k)}</span></div></div>`; };
 
+  /* 07/12 (nâng cấp 08): chia trang A4 tự động cho nhật ký (chạy trong cửa sổ in và khung xem trước) */
+  const PHAN_TRANG = `<script>(function(){function chia(){document.querySelectorAll('.nk-nguon').forEach(function(src){var ma=src.dataset.ma,ngay=src.dataset.ngay,ds=[],than,pg;
+function moi(){pg=document.createElement('div');pg.className='pg nk';pg.innerHTML=(ds.length?'<div class="nk-dau"><b>NHẬT KÝ THI CÔNG · '+ngay+'</b><span>GreenLog · '+ma+'</span></div>':'')+'<div class="nk-than"></div><div class="foot"><span>GreenLog · Nhật ký thi công '+ngay+' · '+ma+'</span><span class="so"></span></div>';src.parentNode.insertBefore(pg,src);than=pg.querySelector('.nk-than');ds.push(pg);}
+function tran(){return than.scrollHeight>than.clientHeight+1;}
+function sangTrang(el){var truoc=than.lastElementChild;var keo=truoc&&/^H[23]$/.test(truoc.tagName)?truoc:null;if(keo)than.removeChild(keo);moi();if(keo)than.appendChild(keo);if(el)than.appendChild(el);}
+moi();var items=[].slice.call(src.children);
+items.forEach(function(el){if(el.matches('table.chia')){var rows=[].slice.call(el.rows),dau=rows[0],t=el.cloneNode(false);t.appendChild(dau.cloneNode(true));than.appendChild(t);var co=0;
+rows.slice(1).forEach(function(r){t.appendChild(r);if(tran()){t.removeChild(r);if(!co){than.removeChild(t);sangTrang(null);}else{moi();var c=document.createElement('div');c.className='tiep';c.textContent=(el.dataset.ten||'')+' (tiếp)';than.appendChild(c);}t=el.cloneNode(false);t.appendChild(dau.cloneNode(true));than.appendChild(t);t.appendChild(r);}co++;});}
+else{than.appendChild(el);if(tran()&&than.children.length>1){than.removeChild(el);sangTrang(el);}}});
+src.parentNode.removeChild(src);ds.forEach(function(p,k){p.querySelector('.so').textContent='Trang '+(k+1)+'/'+ds.length;});});
+var tt=document.querySelector('.tong-trang');if(tt)tt.textContent='Xem trước bản in A4 · tổng '+document.querySelectorAll('.pg').length+' trang';}
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(chia);else window.addEventListener('load',chia);})();<\/script>`;
   const inHoSo = (tieuDe, body) => { const w = window.open('', '_blank'); if (!w) throw new Error('Trình duyệt chặn cửa sổ in. Cho phép cửa sổ bật lên rồi thử lại.');
-    w.document.write(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>${esc(tieuDe)}</title><style>*{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{size:A4;margin:0}@page ngang{size:A4 landscape}.pg.ngang{page:ngang}${BASE}@media screen{body{background:#ddd}.pg{margin:0 auto 12px;box-shadow:0 2px 8px rgba(0,0,0,.15)}}</style></head><body>${body}<script>setTimeout(()=>print(),900)<\/script></body></html>`); w.document.close(); };
+    w.document.write(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>${esc(tieuDe)}</title><style>*{-webkit-print-color-adjust:exact;print-color-adjust:exact}@page{size:A4;margin:0}@page ngang{size:A4 landscape}.pg.ngang{page:ngang}${BASE}@media screen{body{background:#ddd}.pg{margin:0 auto 12px;box-shadow:0 2px 8px rgba(0,0,0,.15)}}</style></head><body>${body}${PHAN_TRANG}<script>setTimeout(()=>print(),1800)<\/script></body></html>`); w.document.close(); };
   G.hoSoHTML = { bia, trangNK, ycnt, bbnt, phuLuc, bangCong, BASE, taiKy, soKyNT };
 
   /* ---------- màn Hồ sơ cuối kỳ ---------- */
@@ -244,7 +269,7 @@ table{width:100%;border-collapse:collapse}th{background:#E7EFE3;color:${DK};font
   /* xem một trang nhật ký (sau khi chốt ngày) */
   G.man.nhatky = { an: true, fn: async (ngay) => { ngay = ngay || hn(); const k = API.ky(ngay); const d = await taiKy(k); const m = G.khung('Nhật ký thi công ' + G.ngayVN(ngay), 'Trang tự tạo khi chốt ngày', '#/');
     const trang = trangNK(d, ngay, k, Math.round((new Date(ngay) - new Date(k.tu)) / 864e5) + 1);
-    m.innerHTML = `<button class="nut chinh rong" id="in" style="margin-bottom:10px">⬇ In / PDF</button><iframe style="width:100%;height:80vh;border:0;border-radius:12px;background:#ddd" srcdoc="${esc('<!doctype html><html><head><meta charset=utf-8><style>' + BASE + 'body{background:#ddd;padding:10px}.pg{margin:auto}</style></head><body>' + trang + '</body></html>')}"></iframe>`;
+    m.innerHTML = `<button class="nut chinh rong" id="in" style="margin-bottom:10px">⬇ In / PDF</button><iframe style="width:100%;height:80vh;border:0;border-radius:12px;background:#ddd" srcdoc="${esc('<!doctype html><html><head><meta charset=utf-8><style>' + BASE + 'body{background:#ddd;padding:10px}.pg{margin:0 auto 12px}</style></head><body><div class="tong-trang"></div>' + trang + PHAN_TRANG + '</body></html>')}"></iframe>`;
     m.querySelector('#in').onclick = () => chay(async () => inHoSo('Nhật ký ' + ngay, trangNK(d, ngay, k, Math.round((new Date(ngay) - new Date(k.tu)) / 864e5) + 1))); } };
 
   /* ============ 03/12 · NHẬT KÝ NỘI BỘ (Hiệp, Nghị): xem từng ngày, in / PDF một ngày hoặc cả khoảng, tải Excel ============ */

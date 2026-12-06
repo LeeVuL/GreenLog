@@ -153,7 +153,7 @@
     d.DuAn.filter((x) => x['Trạng thái'] === 'Đang làm').forEach((x) => dangDR.push(['Dự án', x['Tên'], (x['Tiến độ (%)'] || '') + (x['Tiến độ (%)'] ? '%' : 'đang làm'), 'xanh', 'duan/' + encodeURIComponent(x['Mã DA'])]));
     pMo.filter((x) => x['Mức độ'] === 'Khẩn cấp' || pQH.includes(x)).forEach((x) => dangDR.push(['Phiếu', x['Mô tả'] || x['Loại lỗi'], pQH.includes(x) ? 'quá hạn' : 'khẩn', 'do', 'phieu']));
     ps.filter((x) => x['Trạng thái'] === 'Đang làm').forEach((x) => dangDR.push(['Phát sinh', x['Mô tả'], (x['Số người'] || 1) + ' người', 'chanh', 'phatsinh']));
-    const nnMo = d.NhacNho.filter((x) => !/Đã xong|Bỏ/.test(x['Trạng thái'])); const kkMo = d.KhoKhan.filter((x) => x['Trạng thái'] !== 'Đã xử lý');
+    const nnMo = d.NhacNho.filter((x) => G.nnMo(x)); const kkMo = d.KhoKhan.filter((x) => x['Trạng thái'] !== 'Đã xử lý');
     html += `<div class="luoi-tq">
       <div class="the"><div class="hang"><h2 class="gian" style="margin:0">Việc định kỳ kỳ ${esc(k.ten)}</h2><span class="chip xanh">mốc kỳ: ${Math.round(moc * 100)}%</span></div><p class="mo" style="margin:4px 0 10px">Xanh đúng tiến độ · vàng hơi chậm · đỏ chậm. Định kỳ chỉ 1 biểu đồ tổng.</p>${dkHtml}</div>
       <div class="the"><div class="hang"><h2 class="gian" style="margin:0">Nhân sự hôm nay</h2>${db.trong.length ? `<span class="chip do">${db.trong.length} khu trống</span>` : ''}</div>
@@ -167,7 +167,7 @@
       <div class="the rong2"><div class="hang"><h2 class="gian" style="margin:0">Đang diễn ra</h2><a class="mo" href="#/lich">xem tất cả</a></div>
         <table class="bang-tq"><tr><th>Loại</th><th>Nội dung</th><th>Trạng thái</th></tr>${dangDR.slice(0, 10).map((x) => `<tr><td><span class="chip ${x[3]}">${esc(x[0])}</span></td><td><a href="#/${x[4]}" style="color:inherit">${esc(x[1])}</a></td><td><span class="chip ${x[3]}">${esc(x[2])}</span></td></tr>`).join('') || '<tr><td colspan="3" class="mo">Không có</td></tr>'}</table></div>
       <div class="the"><div class="hang"><h2 class="gian" style="margin:0">📣 Nhắc nhở · ⚠ Khó khăn</h2><button class="nut nho" id="nnMoi">＋ Nhắc nhở</button></div>
-        ${nnMo.slice(0, 5).map((x) => `<a href="#/nhacnho" style="display:block;color:inherit;margin-top:8px"><b>${esc(x['Nội dung'])}</b><div class="mo">${esc(x['Nguồn'])} → ${esc(x['Giao đội'])} · ${esc(x['Trạng thái'])}</div></a>`).join('') || '<p class="mo">Không có nhắc nhở đang mở.</p>'}
+        ${nnMo.slice(0, 5).map((x) => `<a href="#/nhacnho" style="display:block;color:inherit;margin-top:8px"><b>${esc(x['Nội dung'])}</b><div class="mo">${esc(x['Nguồn'])} → ${esc(x['Giao đội'])} · ${esc(G.ttNN(x))}</div></a>`).join('') || '<p class="mo">Không có nhắc nhở đang mở.</p>'}
         ${kkMo.slice(0, 5).map((x) => `<div style="margin-top:8px">⚠ <b>${esc(x['Loại'])}</b>: ${esc(x['Mô tả'])}<div class="mo">${esc(x['Người báo'])} · ${G.ngayVN(x['Ngày'])}</div></div>`).join('')}
         <p class="mo" style="margin-top:10px">📌 ${d.DuaVaoHop.length} mục đang chờ đưa vào họp tuần · <a href="#/hop">mở họp</a></p></div>
       <div class="the"><div class="hang"><h2 class="gian" style="margin:0">🥀 Cây nội thất bất thường</h2><span class="chip ${btMo.length ? 'cam' : 'xanh'}">${btMo.length}</span></div>

@@ -182,7 +182,7 @@
       const luotToi = anh ? (!cuoi || cuoi['Người'] !== S.u.ten) : (cuoi && cuoi['Người'] !== S.u.ten && /Trưởng bộ phận/.test(cuoi['Vai'] || ''));
       if (luotToi) out.push({ ten: '🥀 ' + (x['Tên cây'] || 'Cây nội thất') + ' · ' + G.tenVT(x['Mã vị trí'] || x['Mã điểm']), phu: x['Tình trạng'], link: 'batthuong/' + encodeURIComponent(G.maBT(x)) });
     });
-    if (!anh) (d.NhacNho || []).filter((x) => x['Giao đội'] && (x['Giao đội'] === S.u.doi || x['Giao đội'] === S.u.ten || (S.u.nhom === 'Nhân viên nội bộ' && x['Giao đội'] === 'Nội bộ'))).forEach((x) => out.push({ ten: '📣 Nhắc nhở: ' + x['Nội dung'], phu: x['Nguồn'], link: 'nhacnho' }));
+    if (!anh) (d.NhacNho || []).filter((x) => G.nnMo(x) && x['Giao đội'] && (x['Giao đội'] === S.u.doi || x['Giao đội'] === S.u.ten || (S.u.nhom === 'Nhân viên nội bộ' && x['Giao đội'] === 'Nội bộ'))).forEach((x) => out.push({ ten: '📣 Nhắc nhở: ' + x['Nội dung'], phu: x['Nguồn'], link: 'nhacnho' }));
     if (anh) {
       (d.Phieu || []).filter((x) => x['Trạng thái'] === 'Báo xong').forEach((x) => out.push({ ten: '🎫 ' + x['Mã phiếu'] + ' báo xong', phu: x['Loại lỗi'], link: 'phieu' }));
       (d.DaoTao || []).filter((x) => /Chờ duyệt/.test(x['Trạng thái'] || '')).forEach((x) => out.push({ ten: '🎓 ' + x['Nội dung'], phu: x['Trạng thái'], link: 'daotao/' + encodeURIComponent(x['Mã ĐT']) }));
@@ -256,34 +256,53 @@
   const phongGoc = G.phongAnh;
   if (phongGoc) G.phongAnh = (src) => { phongGoc(src); if (!G.laAnhVu()) return; setTimeout(() => { const l = [...document.querySelectorAll('.xem-anh, .lop-phu')].pop(); if (!l || l.querySelector('.ghim-anh')) return; const b = G.h('<button class="nut chanh ghim-anh" style="position:fixed;bottom:24px;right:24px;z-index:99">📌 Đưa vào họp</button>'); b.onclick = (e) => { e.stopPropagation(); G.ghimHop({ loai: 'Ảnh', tieuDe: 'Ảnh hiện trường', anh: [src] }); }; l.appendChild(b); }, 50); };
 
-  /* ---------- Nhắc nhở (anh nhập từ Zalo bộ phận khác; đội được giao thấy và cập nhật) ---------- */
-  G.moNhacNho = (cu) => G.hop(cu ? 'Sửa nhắc nhở' : '📣 Nhắc nhở mới', '<div id="f"></div><button class="nut chinh rong" id="l">Lưu và giao</button>', (o, dong) => {
-    const lay = G.form(o.querySelector('#f'), [{ k: 'nguon', nhan: 'Nguồn (bộ phận nhắc)', loai: 'chips', ds: (S.dm.boPhan || []).concat(['GM', 'Khách', 'Khác']), bb: true },
-      { k: 'nd', nhan: 'Nội dung nhắc nhở', loai: 'mota', bb: true }, { k: 'anh', nhan: 'Ảnh (không bắt buộc)', loai: 'anh', toiDa: 3 }, { k: 'doi', nhan: 'Giao đội', loai: 'chips', ds: ['Đội cơ động', 'Đội khu vực', 'Nội bộ', 'Mai Hòa Pháp'], bb: true },
-      { k: 'han', nhan: 'Hạn xử lý', loai: 'ngay', gt: G.congNgay(hn(), 1) }]);
+  /* ---------- Nhắc nhở (07/12 · nâng cấp 03): ghi nhận để TRAO ĐỔI trong họp thứ Hai, KHÔNG phải phiếu giao việc ----------
+     Không hạn, không người xử lý, không báo kết quả / ảnh sau xử lý. Trạng thái: Chưa trao đổi · Đã trao đổi · Tiếp tục theo dõi · Lưu trữ.
+     Trưởng bộ phận có thể chủ động "Chuyển thành phiếu" (nhắc nhở giữ liên kết Mã phiếu, không tạo trùng).
+     Dòng cũ (Mới/Đang xử lý/Đã xong/Bỏ) đọc theo nghĩa mới, không sửa dữ liệu cũ. Loại "Cỏ cao" giữ cách cũ. */
+  const TT_NN = ['Chưa trao đổi', 'Đã trao đổi', 'Tiếp tục theo dõi', 'Lưu trữ'];
+  G.ttNN = (x) => { const t = x['Trạng thái'] || ''; return TT_NN.includes(t) ? t : /Đã xong|Bỏ/.test(t) ? 'Lưu trữ' : 'Chưa trao đổi'; };
+  G.nnMo = (x) => x['Loại'] !== 'Cỏ cao' && ['Chưa trao đổi', 'Tiếp tục theo dõi'].includes(G.ttNN(x));
+  const DOI_NN = ['Đội cơ động', 'Đội khu vực', 'Quản lý nhà thầu', 'PQC (chung)', 'Phối hợp PQC – Mövenpick', 'Nội bộ', 'Khác'];
+  G.moNhacNho = (cu) => G.hop(cu ? 'Sửa nhắc nhở' : '📣 Nhắc nhở mới', '<p class="mo" style="margin-top:0">Ghi lại để trao đổi, chấn chỉnh trong họp thứ Hai. Không cần hạn hay báo kết quả.</p><div id="f"></div><button class="nut chinh rong" id="l">Lưu nhắc nhở</button>', (o, dong) => {
+    cu = cu || {};
+    const lay = G.form(o.querySelector('#f'), [{ k: 'nd', nhan: 'Nội dung nhắc nhở', loai: 'mota', bb: true, gt: cu['Nội dung'] || '' },
+      { k: 'doi', nhan: 'Nhắc ai / đội nào', loai: 'chips', ds: DOI_NN, bb: true, gt: cu['Giao đội'] || '' },
+      { k: 'kv', nhan: 'Khu vực liên quan (nếu có)', loai: 'chu', gt: cu['Khu vực'] || '' },
+      { k: 'anh', nhan: 'Ảnh minh họa (nếu có)', loai: 'anh', toiDa: 3, tuyChon: true },
+      { k: 'nguon', nhan: 'Nguồn thông tin (nếu có)', loai: 'chips', ds: (S.dm.boPhan || []).concat(['Trưởng bộ phận tự thấy', 'GM', 'Khách', 'Khác']), gt: cu['Nguồn'] || '' },
+      { k: 'ngay', nhan: 'Ngày ghi nhận', loai: 'ngay', gt: cu['Ngày'] || hn() }, { k: 'gc', nhan: 'Ghi chú (nếu cần)', loai: 'mota', gt: cu['Ghi chú'] || '' }]);
     o.querySelector('#l').onclick = (e) => chay(async () => {
-      const v = lay(); await API.goi('ghi', { bang: 'NhacNho', dong: { 'Mã': G.ma('NN'), 'Ngày': '', 'Nguồn': v.nguon, 'Nội dung': v.nd, 'Ảnh': v.anh, 'Giao đội': v.doi, 'Hạn': v.han, 'Trạng thái': 'Mới', 'Xử lý': '', 'Ảnh xử lý': '', 'Người ghi': '', 'Giờ ghi': '' } });
-      dong(); bao('Đã giao · đội ' + v.doi + ' thấy ngay trên app'); if (location.hash.startsWith('#/nhacnho')) G.taiLai();
+      const v = lay(); const dong_ = { 'Ngày': v.ngay || hn(), 'Nguồn': v.nguon || '', 'Nội dung': v.nd, 'Giao đội': v.doi, 'Khu vực': v.kv || '', 'Ghi chú': v.gc || '', 'Phạm vi': /Nội bộ/.test(v.doi) ? 'Nội bộ' : /Phối hợp/.test(v.doi) ? 'Phối hợp' : v.doi === 'Khác' ? '' : 'PQC' };
+      if (cu['Mã']) await API.goi('sua', { bang: 'NhacNho', khoa: { 'Mã': cu['Mã'] }, doi: Object.assign(dong_, (v.anh || []).length ? { 'Ảnh': v.anh.join(' | ') } : {}) });
+      else await API.goi('ghi', { bang: 'NhacNho', dong: Object.assign({ 'Mã': G.ma('NN'), 'Ảnh': v.anh, 'Trạng thái': 'Chưa trao đổi', 'Người ghi': '', 'Giờ ghi': '' }, dong_) });
+      dong(); bao(cu['Mã'] ? 'Đã sửa nhắc nhở' : 'Đã lưu · sẽ tự vào họp thứ Hai'); if (location.hash.startsWith('#/nhacnho')) G.taiLai();
     }, e.target);
   });
+  /* chuyển thành phiếu: chỉ Trưởng bộ phận chủ động; đã có phiếu thì mở phiếu đó, không tạo thêm */
+  G.nnThanhPhieu = (x) => { if (x['Mã phiếu']) { location.hash = '#/phieu/' + encodeURIComponent(x['Mã phiếu']); return; }
+    G.taoPhieu({ tieuDe: 'Chuyển nhắc nhở thành phiếu', nguon: x['Nguồn'] || '', giao: ['Đội cơ động', 'Đội khu vực'].includes(x['Giao đội']) ? x['Giao đội'] : '',
+      sau: async (r) => { await API.goi('sua', { bang: 'NhacNho', khoa: { 'Mã': x['Mã'] }, doi: { 'Mã phiếu': r.ma, 'Trạng thái': 'Tiếp tục theo dõi' } }); if (location.hash.startsWith('#/nhacnho')) G.taiLai(); } });
+    setTimeout(() => { const mt = [...document.querySelectorAll('.lop-phu #mt')].pop(); if (mt && !mt.value) mt.value = x['Nội dung'] + (x['Khu vực'] ? ' · ' + x['Khu vực'] : '') + ' (từ nhắc nhở ' + x['Mã'] + ')'; }, 60); };
   G.man.nhacnho = { ten: 'Nhắc nhở', ic: 'bao', bt: '📣', nhom: 'Kế hoạch', ph: 'homnay', fn: async () => {
-    const m = G.khung('Nhắc nhở', 'Từ bộ phận khác (Zalo) · đội được giao cập nhật', '#/');
-    const ds = (await G.doc('NhacNho', null, 500)).reverse(); const anh = G.laAnhVu();
-    const cuaToi = (x) => anh || x['Giao đội'] === S.u.doi || x['Giao đội'] === S.u.ten || (S.u.nhom === 'Nhân viên nội bộ' && x['Giao đội'] === 'Nội bộ') || S.u.nhom === 'Quản lý nhà thầu';
-    const mo = ds.filter((x) => cuaToi(x) && !/Đã xong|Bỏ/.test(x['Trạng thái'])); const xong = ds.filter((x) => cuaToi(x) && /Đã xong|Bỏ/.test(x['Trạng thái']));
-    const the = (x) => `<div class="the ${x['Hạn'] && x['Hạn'] < hn() && !/Đã xong/.test(x['Trạng thái']) ? 'the-do' : 'the-mo'}"><div class="hang"><div class="gian"><b>${esc(x['Nội dung'])}</b><div class="mo">${esc(x['Nguồn'])} · ${G.ngayVN(x['Ngày'])} → ${esc(x['Giao đội'])}${x['Hạn'] ? ' · hạn ' + G.ngayVN(x['Hạn']).slice(0, 5) : ''}</div></div><span class="chip ${/Đã xong/.test(x['Trạng thái']) ? 'xanh' : 'cam'}">${esc(x['Trạng thái'])}</span></div>
-      ${x['Ảnh'] ? `<div>${G.xemAnh(x['Ảnh'])}</div>` : ''}${x['Xử lý'] ? `<p class="mo" style="margin:6px 0 0">Xử lý: ${esc(x['Xử lý'])}</p>${G.xemAnh(x['Ảnh xử lý'])}` : ''}
-      ${!/Đã xong|Bỏ/.test(x['Trạng thái']) && (anh || q('homnay') >= 2) ? `<div class="nhom-nut" style="margin-top:8px">${!anh ? `<button class="nut nho" data-dang="${esc(x['Mã'])}">Đang xử lý</button><button class="nut nho chinh" data-xong="${esc(x['Mã'])}">Báo đã xong</button>` : `<button class="nut nho" data-bo="${esc(x['Mã'])}">Bỏ</button><button class="nut nho chinh" data-xong="${esc(x['Mã'])}">Đã xong</button>`}</div>` : ''}</div>`;
-    m.innerHTML = (anh ? '<button class="nut chinh rong" id="moi" style="margin-bottom:12px">＋ Nhắc nhở mới</button>' : '') + `<h3 class="tieu-nhom">Đang mở (${mo.length})</h3>` + (mo.map(the).join('') || G.trong('Không có nhắc nhở đang mở.'))
-      + (xong.length ? `<h3 class="tieu-nhom">Đã xử lý</h3>${xong.slice(0, 30).map(the).join('')}` : '');
+    const m = G.khung('Nhắc nhở', 'Ghi nhận để trao đổi trong họp thứ Hai', '#/');
+    const ds = (await G.doc('NhacNho', null, 800)).filter((x) => x['Loại'] !== 'Cỏ cao').reverse(); const anh = G.laAnhVu();
+    const laNBu = S.u.nhom === 'Nhân viên nội bộ'; const laPhap = S.u.nhom === 'Quản lý nhà thầu';
+    const cuaToi = (x) => anh || (laNBu ? /Nội bộ/.test(x['Giao đội'] || '') || x['Giao đội'] === S.u.ten : !/Nội bộ/.test(x['Giao đội'] || '') && (laPhap || x['Giao đội'] === S.u.doi || /PQC|Phối hợp/.test(x['Giao đội'] || '')));
+    const nhom = {}; TT_NN.forEach((t) => { nhom[t] = []; }); ds.filter(cuaToi).forEach((x) => nhom[G.ttNN(x)].push(x));
+    const st = G.man.nhacnho.st = G.man.nhacnho.st || { tt: 'Chưa trao đổi' };
+    const CHIP = { 'Chưa trao đổi': 'cam', 'Đã trao đổi': 'xanh', 'Tiếp tục theo dõi': 'vang', 'Lưu trữ': '' };
+    const the = (x) => `<div class="the the-mo"><div class="hang"><div class="gian"><b>${esc(x['Nội dung'])}</b><div class="mo">${G.ngayVN(x['Ngày'])} · nhắc <b>${esc(x['Giao đội'] || '—')}</b>${x['Khu vực'] ? ' · 📍 ' + esc(x['Khu vực']) : ''}${x['Nguồn'] ? ' · nguồn: ' + esc(x['Nguồn']) : ''}${x['Người ghi'] ? ' · ghi: ' + esc(x['Người ghi']) : ''}</div>${x['Ghi chú'] ? `<div class="mo">${esc(x['Ghi chú'])}</div>` : ''}</div><span class="chip ${CHIP[G.ttNN(x)]}">${esc(G.ttNN(x))}</span></div>
+      ${x['Ảnh'] ? `<div>${G.xemAnh(x['Ảnh'])}</div>` : ''}${x['Mã phiếu'] ? `<div class="mo">🎫 Đã chuyển thành phiếu <a href="#/phieu/${encodeURIComponent(x['Mã phiếu'])}">${esc(x['Mã phiếu'])}</a></div>` : ''}
+      ${anh ? `<div class="chon" style="margin-top:8px">${TT_NN.map((t) => `<button data-nn="${esc(x['Mã'])}" data-t="${t}" class="${G.ttNN(x) === t ? 'dang' : ''}">${t}</button>`).join('')}</div><div class="nhom-nut"><button class="nut nho" data-sua="${esc(x['Mã'])}">✏️ Sửa</button><button class="nut nho" data-phieu="${esc(x['Mã'])}">${x['Mã phiếu'] ? '🎫 Mở phiếu' : '🎫 Chuyển thành phiếu'}</button></div>` : ''}</div>`;
+    m.innerHTML = (anh ? '<button class="nut chinh rong" id="moi" style="margin-bottom:12px">＋ Nhắc nhở mới</button>' : '<p class="mo" style="margin-top:0">Đây là các nội dung Trưởng bộ phận ghi nhận để trao đổi trong họp. Không cần báo kết quả.</p>')
+      + `<div class="chon">${TT_NN.map((t) => `<button data-loc="${t}" class="${st.tt === t ? 'dang' : ''}">${t} <b>${nhom[t].length}</b></button>`).join('')}</div>`
+      + (nhom[st.tt].map(the).join('') || G.trong('Không có nhắc nhở ở mục này.'));
     const nm = m.querySelector('#moi'); if (nm) nm.onclick = () => G.moNhacNho();
-    const doi = (ma, tt) => G.hop(tt, '<div id="f"></div><button class="nut chinh rong" id="l">Lưu</button>', (o, dong) => {
-      const lay = G.form(o.querySelector('#f'), [{ k: 'xl', nhan: 'Đã làm gì', loai: 'mota', bb: tt !== 'Đang xử lý' }, { k: 'anh', nhan: 'Ảnh', loai: 'anh', toiDa: 3 }]);
-      o.querySelector('#l').onclick = (e) => chay(async () => { const v = lay(); await API.goi('sua', { bang: 'NhacNho', khoa: { 'Mã': ma }, doi: { 'Trạng thái': tt, 'Xử lý': v.xl, 'Ảnh xử lý': (v.anh || []).join(' | '), 'Người xử lý': S.u.ten, 'Giờ xử lý': API.bayGio() } }); dong(); bao('Đã cập nhật'); G.taiLai(); }, e.target);
-    });
-    m.querySelectorAll('[data-dang]').forEach((b) => { b.onclick = () => doi(b.dataset.dang, 'Đang xử lý'); });
-    m.querySelectorAll('[data-xong]').forEach((b) => { b.onclick = () => doi(b.dataset.xong, 'Đã xong'); });
-    m.querySelectorAll('[data-bo]').forEach((b) => { b.onclick = () => chay(async () => { await API.goi('sua', { bang: 'NhacNho', khoa: { 'Mã': b.dataset.bo }, doi: { 'Trạng thái': 'Bỏ' } }); G.taiLai(); }); });
+    m.querySelectorAll('[data-loc]').forEach((b) => { b.onclick = () => { st.tt = b.dataset.loc; G.taiLai(); }; });
+    m.querySelectorAll('[data-nn]').forEach((b) => { b.onclick = () => chay(async () => { await API.goi('sua', { bang: 'NhacNho', khoa: { 'Mã': b.dataset.nn }, doi: { 'Trạng thái': b.dataset.t } }); bao(b.dataset.t); G.taiLai(); }); });
+    m.querySelectorAll('[data-sua]').forEach((b) => { b.onclick = () => G.moNhacNho(ds.find((x) => x['Mã'] === b.dataset.sua)); });
+    m.querySelectorAll('[data-phieu]').forEach((b) => { b.onclick = () => G.nnThanhPhieu(ds.find((x) => x['Mã'] === b.dataset.phieu)); });
   } };
 
   /* ---------- phân quyền theo đầu việc (anh sửa) ---------- */

@@ -140,7 +140,8 @@
       for (const x of dd) { const k = x.ten || 'DiemDanh'; const loc = Object.assign({}, x.loc || {}); delete loc['Trạng thái (Có mặt/Vắng/Về sớm)']; delete loc['Trạng thái'];
         const tc = ((await goi0('docNhieu', { ds: [{ bang: 'TangCa', loc }] }).catch(() => ({}))).TangCa || []).filter((t) => t['Trạng thái duyệt'] === 'Đã duyệt' && +t['Số giờ'] > 0);
         if (!tc.length || !out[k]) continue;
-        out[k] = out[k].concat(tc.map((t) => ({ 'Ngày': t['Ngày'], 'Mã CN': t['Mã CN'], 'Đội': t['Đội'], 'Buổi': 'Tăng ca', 'Trạng thái (Có mặt/Vắng/Về sớm)': 'Có mặt', 'Trạng thái': 'Có mặt', 'Công': Math.round(+t['Số giờ'] / GIO_CONG * 1000) / 1000, 'Ghi chú': 'Tăng ca ' + t['Số giờ'] + ' giờ' + (t['Lý do'] ? ' · ' + t['Lý do'] : ''), 'Tăng ca': true }))); } } catch (e) { /* bỏ qua */ }
+        const dsCN = ((window.GL && window.GL.S && window.GL.S.dm && window.GL.S.dm.congnhan) || []); const tenCN = (ma) => (dsCN.find((c) => c.ma === ma) || {}).ten || ''; /* 07/12 (nâng cấp 09): dòng tăng ca có đủ họ tên, người ghi, duyệt */
+        out[k] = out[k].concat(tc.map((t) => ({ 'Ngày': t['Ngày'], 'Mã CN': t['Mã CN'], 'Họ tên': tenCN(t['Mã CN']), 'Đội': t['Đội'], 'Buổi': 'Tăng ca', 'Buổi tăng ca': t['Buổi'] || '', 'Số giờ tăng ca': +t['Số giờ'] || 0, 'Người ghi': t['Người ghi'] || '', 'Giờ ghi': t['Giờ ghi'] || '', 'Trạng thái duyệt': t['Trạng thái duyệt'] || '', 'Người duyệt': t['Người duyệt'] || '', 'Giờ duyệt': t['Giờ duyệt'] || '', 'Trạng thái (Có mặt/Vắng/Về sớm)': 'Có mặt', 'Trạng thái': 'Có mặt', 'Công': Math.round(+t['Số giờ'] / GIO_CONG * 1000) / 1000, 'Ghi chú': 'Tăng ca ' + t['Số giờ'] + ' giờ' + (t['Lý do'] ? ' · ' + t['Lý do'] : ''), 'Tăng ca': true }))); } } catch (e) { /* bỏ qua */ }
     return out; };
 })();
 
