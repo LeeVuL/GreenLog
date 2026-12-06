@@ -1157,10 +1157,17 @@ function nhoLay_(k) { try { const c = CacheService.getScriptCache(); const n = +
 function nhoLuu_(k, o) { try { const s = JSON.stringify(o); if (s.length > 800000) return; const c = CacheService.getScriptCache(); const kh = {}; const n = Math.ceil(s.length / 25000) || 1;
   for (let i = 0; i < n; i++) kh[k + '#' + i] = s.slice(i * 25000, (i + 1) * 25000); kh[k + '#n'] = String(n); c.putAll(kh, 900); } catch (e) { /* bỏ qua */ } }
 function xoaNhoDanhMuc() { const nen = nen_(); nen.getSheets().forEach(function (sh) { quenBang_(nen, sh.getName()); }); Logger.log('Đã xóa bộ nhớ đệm danh mục'); }
+/* 07/12: trang tự tạo khi ghi lần đầu */
+const TU_TAO = {
+  SuaChuaMay: ['Mã SC', 'Máy', 'Loại nghiệp vụ', 'Ngày hỏng', 'Ngày sửa', 'Mã hỏng gốc', 'Tình trạng hư hỏng', 'Nguyên nhân', 'Nội dung sửa', 'Đơn vị thực hiện', 'Giờ máy', 'Hạng mục bảo trì đã làm',
+    'Chi phí linh kiện', 'Chi phí nhân công', 'Chi phí vận chuyển', 'Chi phí khác', 'Tổng chi phí', 'Ảnh trước', 'Ảnh sau', 'Chứng từ', 'Kết quả chạy thử', 'Tình trạng sau sửa', 'Số ngày ngừng', 'Ghi chú', 'Người ghi', 'Giờ ghi'],
+  LinhKienMay: ['Mã LK', 'Mã SC', 'Máy', 'Tên linh kiện', 'Mã phụ tùng', 'Số lượng', 'ĐVT', 'Đơn giá', 'Thành tiền', 'Nhà cung cấp', 'Ngày thay', 'Giờ máy khi thay', 'Bảo hành (tháng)', 'Hết bảo hành', 'Lấy từ kho', 'Mã GD kho', 'Ảnh', 'Người ghi', 'Giờ ghi'] };
 function ghi_(ss, ten, obj) { ghiLo_(ss, ten, [obj]); }
 function ghiLo_(ss, ten, ds) {
   if (!ds.length) return;
-  const sh = ss.getSheetByName(ten); if (!sh) throw new Error('Thiếu trang ' + ten + ' (chạy lại khoiTao)');
+  let sh = ss.getSheetByName(ten);
+  if (!sh && TU_TAO[ten]) { sh = ss.insertSheet(ten); sh.getRange(1, 1, 1, TU_TAO[ten].length).setValues([TU_TAO[ten]]).setFontWeight('bold'); sh.setFrozenRows(1); } // trang mới tự tạo, không cần chạy lại khoiTao
+  if (!sh) throw new Error('Thiếu trang ' + ten + ' (chạy lại khoiTao)');
   const h = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
   // cột mới chưa có trên trang thì tự thêm vào cuối, không mất dữ liệu
   ds.forEach(function (o) { Object.keys(o).forEach(function (k) { if (k && k.charAt(0) !== '_' && h.indexOf(k) < 0) { h.push(k); sh.getRange(1, h.length).setValue(k).setFontWeight('bold'); } }); });
@@ -1222,6 +1229,7 @@ Object.assign(BANG, {
   KhuPhuTrach: ['congnhan', 3], PhunLai: ['phunbon', 2], AnhDanhMuc: ['homnay', 2], AnhDaiDien: ['homnay', 1], LinkViec: ['homnay', 2], LinkViecKetQua: ['homnay', 1],
   NghiNoiBo: ['homnay', 2], KubotaLuot: ['homnay', 2], KubotaChuyen: ['homnay', 2], DotMua: ['homnay', 2], DotMuaGhi: ['homnay', 2], // 0.4.3
   KhoVatTu: ['noibo', 2], KhoGiaoDich: ['noibo', 2], DungCu: ['noibo', 2], DungCuMuon: ['noibo', 2], KiemTraDC: ['noibo', 2], BaoTriPH: ['noibo', 2], MayHong: ['noibo', 2], // 0.4.6 Kho & tài sản
+  SuaChuaMay: ['noibo', 2], LinhKienMay: ['noibo', 2], // 07/12 nâng cấp 05: hồ sơ sửa chữa, linh kiện máy
   GopY: ['phieu', 2], DungCuLichSu: ['noibo', 2], TienDoViec: ['homnay', 2], CongKyLichSu: ['homnay', 3], ChotNam: ['homnay', 3], // 0.4.7
   CayDacBiet: ['dinhky', 3], CayDacBietCS: ['dinhky', 2], // 0.4.9
   TangCa: ['diemdanh', 2], DieuNguoiTam: ['congnhan', 3], LichSuKhu: ['congnhan', 3], ChuKy: ['homnay', 1], // 0.4.10

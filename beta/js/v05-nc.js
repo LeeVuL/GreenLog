@@ -301,3 +301,111 @@
       const c = o.querySelector('#chu'); if (c) c.onclick = () => G.guiZalo(chu, ''); });
   };
 })();
+
+/* NC05 (07/12): hồ sơ lý lịch máy — sửa chữa, thay linh kiện, đại tu, chạy thử, chi phí, bảo hành, giờ máy, dòng thời gian.
+   Ghi bổ sung được việc đã sửa trong quá khứ (không cần phiếu báo hỏng); có báo hỏng thì liên kết. Tổng giờ máy KHÔNG bao giờ về 0;
+   chỉ mốc bảo trì nào thật sự làm trong lần sửa mới được tính lại từ đầu. Thiếu dữ liệu thì ghi "chưa có dữ liệu", không tự tạo số. */
+(function () {
+  const G = window.GL; const API = window.GL_API; if (!G || !API) return; const { esc } = G; const S = G.S;
+  Object.assign(API.BANG, { SuaChuaMay: ['noibo', 2], LinhKienMay: ['noibo', 2] });
+  const num = (x) => { if (typeof x === 'number') return x; let t = String(x == null ? '' : x).trim(); if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) t = t.replace(/\./g, ''); const n = Number(t.replace(',', '.')); return isFinite(n) ? n : 0; };
+  const tien = (n) => (n ? Math.round(n).toLocaleString('vi-VN') + ' đ' : '—');
+  const so = (n) => G.so(Math.round((+n || 0) * 10) / 10, 1);
+  const MAYS = () => G.MAY_MOC || [];
+  const mayTheoTen = (t) => MAYS().find((m) => m.ten === t || String(t || '').startsWith(m.ten));
+  const LOAI = ['Sửa chữa', 'Thay linh kiện', 'Bảo trì định kỳ', 'Đại tu', 'Kiểm tra – chạy thử'];
+  async function taiHoSo(m) {
+    const [gioM, d] = await Promise.all([G.gioMayTong ? G.gioMayTong() : {}, G.docNhieu([{ bang: 'SuaChuaMay', gioiHan: 3000 }, { bang: 'LinhKienMay', gioiHan: 5000 }, { bang: 'MayHong', gioiHan: 2000 }, { bang: 'BaoTriPH', gioiHan: 3000 },
+      { bang: 'MaySangCat', gioiHan: 20000 }, { bang: 'KubotaLuot', gioiHan: 20000 }, { bang: 'KhoGiaoDich', gioiHan: 5000 }])]);
+    const cua = (b) => (d[b] || []).filter((x) => mayTheoTen(x['Máy']) === m);
+    return { gio: gioM[m.ma] || 0, sc: cua('SuaChuaMay'), lk: cua('LinhKienMay'), hong: cua('MayHong'), bt: cua('BaoTriPH'), sang: d.MaySangCat || [], kl: d.KubotaLuot || [], kho: d.KhoGiaoDich || [] };
+  }
+  /* ---- form ghi sửa chữa / thay linh kiện ---- */
+  G.formSuaMay = async (tenMay, maHong) => {
+    const m = mayTheoTen(tenMay); if (!m) throw new Error('Không thấy máy ' + tenMay); const gioM = G.gioMayTong ? await G.gioMayTong() : {};
+    const hong = maHong ? ((await G.doc('MayHong').catch(() => [])).find((x) => x['Mã'] === maHong) || {}) : {};
+    G.hop('🛠 Ghi sửa chữa · ' + m.ten, `<p class="mo" style="margin-top:0">Ghi được cả lần sửa đã làm trước đây. Chỉ cần điền mục có dấu *; còn lại có thì ghi.</p>${maHong ? `<div class="the the-mo">Liên kết báo hỏng <b>${esc(maHong)}</b>: ${esc(hong['Lỗi'] || '')}</div>` : ''}
+      <div id="f"></div><h3 class="tieu-nhom">Linh kiện thay (nếu có)</h3><div id="lk"></div><button type="button" class="nut nho" id="themLK" style="margin-bottom:10px">＋ Thêm linh kiện</button>
+      <h3 class="tieu-nhom">Hạng mục bảo trì đã làm trong lần này</h3><p class="mo" style="margin-top:0">Chỉ chọn mục thật sự đã làm — app tính lại mốc bảo trì của riêng mục đó, tổng giờ máy giữ nguyên.</p>
+      <div class="ds">${m.moc.map((c) => `<label class="muc"><input type="checkbox" data-moc="${esc(c.k)}"> <span class="gian">${esc(c.ten)}<div class="mo">${esc(c.ds.join(', '))}</div></span></label>`).join('')}</div>
+      <div id="f2"></div><button class="nut chinh rong" id="l">Lưu hồ sơ sửa chữa</button>`, (o, dong) => {
+      const lay = G.form(o.querySelector('#f'), [{ k: 'loai', nhan: 'Loại nghiệp vụ', loai: 'chips', ds: LOAI, bb: true, gt: maHong ? 'Sửa chữa' : '' },
+        { k: 'ngay', nhan: 'Ngày sửa thực tế', loai: 'ngay', bb: true, gt: API.ngay() }, { k: 'ngayHong', nhan: 'Ngày phát sinh hư hỏng (nếu biết)', loai: 'ngay', gt: hong['Ngày báo'] || '' },
+        { k: 'tt', nhan: 'Tình trạng hư hỏng', loai: 'mota', gt: hong['Lỗi'] || '' }, { k: 'ng', nhan: 'Nguyên nhân (nếu xác định được)', loai: 'mota' },
+        { k: 'nd', nhan: 'Nội dung sửa chữa', loai: 'mota', bb: true }, { k: 'dv', nhan: 'Đơn vị / người thực hiện', loai: 'chips', ds: ['ENG khách sạn', 'Thợ ngoài', 'Nhân viên nội bộ', 'Hãng / đại lý'], gt: hong['Thợ ngoài'] ? 'Thợ ngoài' : '' },
+        { k: 'dvTen', nhan: 'Tên thợ / đơn vị (nếu có)', loai: 'chu', gt: hong['Thợ ngoài'] || '' }, { k: 'gio', nhan: `Giờ máy lúc sửa (hiện ${so(gioM[m.ma] || 0)} giờ; bỏ trống nếu không biết)`, loai: 'so', gt: '' }]);
+      const lay2 = G.form(o.querySelector('#f2'), [{ k: 'cpNC', nhan: 'Chi phí nhân công (đ)', loai: 'so' }, { k: 'cpVC', nhan: 'Chi phí vận chuyển (đ)', loai: 'so' }, { k: 'cpK', nhan: 'Chi phí khác (đ)', loai: 'so' },
+        { k: 'anhT', nhan: 'Ảnh trước sửa', loai: 'anh', toiDa: 4, tuyChon: true }, { k: 'anhS', nhan: 'Ảnh sau sửa', loai: 'anh', toiDa: 4, tuyChon: true }, { k: 'ct', nhan: 'Báo giá, hóa đơn, biên bản (chụp ảnh)', loai: 'anh', toiDa: 6, tuyChon: true },
+        { k: 'kq', nhan: 'Kết quả kiểm tra, chạy thử', loai: 'chips', ds: ['Đạt', 'Chưa đạt', 'Chưa chạy thử'] }, { k: 'sau', nhan: 'Tình trạng máy sau sửa', loai: 'chips', ds: ['Hoạt động tốt', 'Hoạt động hạn chế', 'Chờ linh kiện', 'Ngừng hoạt động'], bb: true, gt: 'Hoạt động tốt' },
+        { k: 'gc', nhan: 'Ghi chú', loai: 'mota' }]);
+      const lkGoc = o.querySelector('#lk'); const themLK = () => { lkGoc.insertAdjacentHTML('beforeend', `<div class="the lk-dong" style="padding:10px"><div class="luoi2"><input data-k="ten" placeholder="Tên linh kiện *"><input data-k="ma" placeholder="Mã phụ tùng"></div>
+        <div class="luoi2" style="margin-top:6px"><input data-k="sl" type="number" inputmode="decimal" placeholder="Số lượng" value="1"><input data-k="dvt" placeholder="ĐVT" value="cái"></div><div class="luoi2" style="margin-top:6px"><input data-k="gia" type="number" inputmode="numeric" placeholder="Đơn giá (đ)"><input data-k="ncc" placeholder="Nhà cung cấp"></div>
+        <div class="luoi2" style="margin-top:6px"><input data-k="bh" type="number" inputmode="numeric" placeholder="Bảo hành (tháng)"><input data-k="gd" placeholder="Mã phiếu xuất kho (nếu lấy từ kho)"></div>
+        <label class="hang" style="gap:8px;margin-top:6px"><input type="checkbox" data-k="kho"> Lấy từ kho nội bộ (tiền đã tính lúc nhập kho, không cộng lại)</label></div>`); };
+      o.querySelector('#themLK').onclick = themLK; if (/linh kiện|Đại tu/i.test(hong['Lỗi'] || '')) themLK();
+      o.querySelector('#l').onclick = (e) => G.chay(async () => { const v = lay(); const v2 = lay2();
+        const lk = [...o.querySelectorAll('.lk-dong')].map((r) => { const g = (k) => r.querySelector(`[data-k="${k}"]`); return { ten: g('ten').value.trim(), ma: g('ma').value.trim(), sl: num(g('sl').value) || 1, dvt: g('dvt').value.trim(), gia: num(g('gia').value), ncc: g('ncc').value.trim(), bh: num(g('bh').value), gd: g('gd').value.trim(), kho: g('kho').checked }; }).filter((x) => x.ten);
+        const cpLK = lk.filter((x) => !x.kho).reduce((t, x) => t + x.sl * x.gia, 0); const tong = cpLK + num(v2.cpNC) + num(v2.cpVC) + num(v2.cpK);
+        const moc = [...o.querySelectorAll('[data-moc]:checked')].map((c) => c.dataset.moc); const gio = v.gio !== '' && v.gio != null ? num(v.gio) : '';
+        if (gio !== '' && gio > (gioM[m.ma] || 0) + 0.5) throw new Error(`Giờ máy lúc sửa (${gio}) lớn hơn tổng giờ hiện tại của máy (${so(gioM[m.ma] || 0)}). Kiểm tra lại.`); if (v.ngay > API.ngay()) throw new Error('Ngày sửa không được sau hôm nay');
+        const ngung = v.ngayHong ? Math.max(0, Math.round((new Date(v.ngay) - new Date(v.ngayHong)) / 864e5)) : '';
+        const ma = G.ma('SC'); const hetBH = (x) => { if (!x.bh) return ''; const d = new Date(v.ngay); d.setMonth(d.getMonth() + x.bh); return API.ngay(d); };
+        await API.goi('ghi', { bang: 'SuaChuaMay', dong: { 'Mã SC': ma, 'Máy': m.ten, 'Loại nghiệp vụ': v.loai, 'Ngày hỏng': v.ngayHong || '', 'Ngày sửa': v.ngay, 'Mã hỏng gốc': maHong || '', 'Tình trạng hư hỏng': v.tt || '', 'Nguyên nhân': v.ng || '', 'Nội dung sửa': v.nd,
+          'Đơn vị thực hiện': [v.dv, v.dvTen].filter(Boolean).join(' · '), 'Giờ máy': gio, 'Hạng mục bảo trì đã làm': moc.join(','), 'Chi phí linh kiện': cpLK || '', 'Chi phí nhân công': num(v2.cpNC) || '', 'Chi phí vận chuyển': num(v2.cpVC) || '', 'Chi phí khác': num(v2.cpK) || '', 'Tổng chi phí': tong || '',
+          'Ảnh trước': v2.anhT || [], 'Ảnh sau': v2.anhS || [], 'Chứng từ': v2.ct || [], 'Kết quả chạy thử': v2.kq || '', 'Tình trạng sau sửa': v2.sau, 'Số ngày ngừng': ngung, 'Ghi chú': v2.gc || '', 'Người ghi': '', 'Giờ ghi': '' } });
+        if (lk.length) await API.goi('ghiNhieu', { bang: 'LinhKienMay', dong: lk.map((x, i) => ({ 'Mã LK': ma + '-' + (i + 1), 'Mã SC': ma, 'Máy': m.ten, 'Tên linh kiện': x.ten, 'Mã phụ tùng': x.ma, 'Số lượng': x.sl, 'ĐVT': x.dvt, 'Đơn giá': x.gia || '', 'Thành tiền': x.gia ? x.sl * x.gia : '',
+          'Nhà cung cấp': x.ncc, 'Ngày thay': v.ngay, 'Giờ máy khi thay': gio, 'Bảo hành (tháng)': x.bh || '', 'Hết bảo hành': hetBH(x), 'Lấy từ kho': x.kho ? 'Có' : '', 'Mã GD kho': x.gd, 'Người ghi': '', 'Giờ ghi': '' })) });
+        if (moc.length && gio !== '') await API.goi('ghi', { bang: 'BaoTriPH', dong: { 'Mã BT': '', 'Ngày tạo': v.ngay, 'Máy': m.ten, 'Mã mốc': moc.join(','), 'Mốc': moc.map((k) => (m.moc.find((c) => c.k === k) || {}).ten).join(' + '), 'Giờ máy': gio, 'Trạng thái': 'Đã xong', 'Ngày xong': v.ngay, 'Đã làm': moc.map((k) => (m.moc.find((c) => c.k === k) || {}).ds.join(', ')).join(' | '), 'Ghi chú': 'Làm trong hồ sơ sửa chữa ' + ma } });
+        if (maHong && v2.sau === 'Hoạt động tốt') await API.goi('sua', { bang: 'MayHong', khoa: { 'Mã': maHong }, doi: { 'Trạng thái': 'Đã sửa xong', 'Ngày xong': v.ngay, 'Chi phí': tong || '', 'Số ngày nằm': ngung !== '' ? ngung : Math.max(0, Math.round((new Date(v.ngay) - new Date(hong['Ngày báo'])) / 864e5)) } });
+        dong(); G.bao('Đã lưu hồ sơ sửa chữa ' + ma + (moc.length && gio === '' ? ' · chưa có giờ máy nên mốc bảo trì chưa tính lại' : '')); G.taiLai(); }, e.target);
+    });
+  };
+  /* ---- màn hồ sơ lý lịch một máy ---- */
+  G.man.hosomay = { ten: 'Hồ sơ máy', bt: '📜', an: true, fn: async (maMay) => {
+    const m = MAYS().find((x) => x.ma === maMay) || MAYS()[0]; if (!m) { location.hash = '#/kho/may'; return; }
+    const k = G.khung('Hồ sơ máy · ' + m.ten, 'Lý lịch: vận hành, hỏng, sửa chữa, linh kiện, bảo trì, chi phí', '#/kho/may');
+    const h = await taiHoSo(m); const hn = API.ngay();
+    const cpSua = h.sc.reduce((t, x) => t + num(x['Tổng chi phí']), 0) + h.hong.filter((x) => !h.sc.some((s) => s['Mã hỏng gốc'] === x['Mã'])).reduce((t, x) => t + num(x['Chi phí']), 0);
+    const cpLK = h.lk.filter((x) => x['Lấy từ kho'] !== 'Có').reduce((t, x) => t + num(x['Thành tiền']), 0); const lkKho = h.lk.filter((x) => x['Lấy từ kho'] === 'Có').length;
+    const ngung = h.sc.reduce((t, x) => t + num(x['Số ngày ngừng']), 0) + h.hong.filter((x) => !h.sc.some((s) => s['Mã hỏng gốc'] === x['Mã'] && s['Số ngày ngừng'] !== '')).reduce((t, x) => t + num(x['Số ngày nằm']), 0);
+    // nhiên liệu: lít đã ghi; đơn giá lấy từ lần nhập kho gần nhất (nếu có)
+    const lit = m.ma === 'KB' ? h.kl.reduce((t, x) => t + num(x['Dầu (lít)']), 0) : m.ma === 'SM' ? h.sang.filter((x) => x['Máy'] === 'Sand Man' && /^Đổ (xăng|dầu)/.test(x['Bảo trì'] || '')).reduce((t, x) => t + num(x['Nhiên liệu (lít)']), 0) : 0;
+    const reNL = m.ma === 'KB' ? /diesel|dầu\s*do/i : /xăng/i; const nhapNL = h.kho.filter((x) => x['Loại'] === 'Nhập' && reNL.test(x['Tên VT'] || x['Tên'] || '') && num(x['Đơn giá'])).slice(-1)[0];
+    const cpNL = nhapNL ? lit * num(nhapNL['Đơn giá']) : 0;
+    const tongCP = cpSua + cpNL; const cpGio = h.gio > 0 && tongCP > 0 ? tongCP / h.gio : 0;
+    // mốc bảo trì kế tiếp (giữ nguyên cách tính hiện có: theo giờ của từng hạng mục)
+    const g0 = h.bt.find((x) => x['Trạng thái'] === 'Khởi điểm'); const goc = g0 ? num(g0['Giờ máy']) : h.gio;
+    const moc = m.moc.filter((c) => !c.dau).map((c) => { const xx = h.bt.filter((x) => x['Trạng thái'] === 'Đã xong' && String(x['Mã mốc']).split(',').includes(c.k)).map((x) => num(x['Giờ máy'])); const base = xx.length ? Math.max(...xx) : goc; return { c, tu: h.gio - base, con: c.h - (h.gio - base) }; }).sort((a, b) => a.con - b.con);
+    const sapHet = h.lk.filter((x) => x['Hết bảo hành'] && x['Hết bảo hành'] >= hn && x['Hết bảo hành'] <= G.congNgay(hn, 30));
+    const tl = [].concat(h.hong.map((x) => ({ n: x['Ngày báo'], t: '⚠ Báo hỏng', nd: x['Lỗi'] + ' · ' + (x['Trạng thái'] || ''), anh: x['Ảnh'] })),
+      h.sc.map((x) => ({ n: x['Ngày sửa'], t: '🛠 ' + x['Loại nghiệp vụ'], nd: [x['Nội dung sửa'], x['Đơn vị thực hiện'], x['Giờ máy'] ? x['Giờ máy'] + ' giờ máy' : '', x['Tổng chi phí'] ? tien(num(x['Tổng chi phí'])) : '', x['Kết quả chạy thử'] ? 'chạy thử: ' + x['Kết quả chạy thử'] : '', x['Tình trạng sau sửa']].filter(Boolean).join(' · '), anh: x['Ảnh sau'] || x['Ảnh trước'] })),
+      h.lk.map((x) => ({ n: x['Ngày thay'], t: '🔩 Thay linh kiện', nd: `${x['Tên linh kiện']}${x['Mã phụ tùng'] ? ' (' + x['Mã phụ tùng'] + ')' : ''} × ${x['Số lượng']} ${x['ĐVT'] || ''}${x['Thành tiền'] ? ' · ' + tien(num(x['Thành tiền'])) : ''}${x['Lấy từ kho'] === 'Có' ? ' · lấy từ kho' : ''}${x['Hết bảo hành'] ? ' · BH đến ' + G.ngayVN(x['Hết bảo hành']) : ''}` })),
+      h.bt.filter((x) => x['Trạng thái'] === 'Đã xong').map((x) => ({ n: x['Ngày xong'], t: '🔧 Bảo trì', nd: x['Mốc'] + ' · ' + so(x['Giờ máy']) + ' giờ' }))).filter((x) => x.n).sort((a, b) => (a.n < b.n ? 1 : -1));
+    const o = (a, b) => `<div><div class="so-lon">${a}</div><div class="mo">${b}</div></div>`;
+    k.innerHTML = `<div class="the"><div class="hang">${G.anhMay ? G.anhMay(m.ma, 'lon') : ''}<h2 class="gian" style="margin:0">${esc(m.ten)}</h2></div>
+        <div class="luoi2" style="margin-top:8px">${o(so(h.gio) + ' giờ', 'tổng giờ vận hành tích lũy')}${o(h.hong.length, 'lần báo hỏng')}${o(h.sc.length, 'lần sửa chữa, bảo dưỡng ghi hồ sơ')}${o(ngung ? ngung + ' ngày' : '—', 'máy ngừng hoạt động')}</div>
+        <div class="luoi2" style="margin-top:8px">${o(tien(cpSua), 'chi phí sửa chữa')}${o(tien(cpLK), 'linh kiện mua ngoài' + (lkKho ? ` · ${lkKho} món lấy từ kho` : ''))}${o(lit ? so(lit) + ' lít' : '—', m.ma === 'HB' ? 'máy kéo theo Kubota, không đổ nhiên liệu riêng' : 'nhiên liệu đã ghi' + (cpNL ? ' · ' + tien(cpNL) : lit ? ' · chưa có đơn giá nhập kho' : ''))}${o(cpGio ? tien(cpGio) : '—', cpGio ? 'chi phí / giờ vận hành' : 'chi phí/giờ: chưa đủ dữ liệu')}</div>
+        ${G.laAnhVu() || S.u.nhom === 'Nhân viên nội bộ' ? `<div class="nhom-nut" style="margin-top:10px"><button class="nut chinh" id="ghiSC">🛠 Ghi sửa chữa / thay linh kiện</button><button class="nut" id="xl">⬇ Xuất Excel</button></div>` : ''}</div>
+      <div class="the"><h2 style="margin-top:0">Bảo trì theo giờ</h2>${moc.map((x) => `<div class="hang" style="padding:4px 0;border-bottom:1px solid var(--vien2)"><span class="gian">${esc(x.c.ten)}<div class="mo">${so(x.tu)} giờ kể từ lần làm gần nhất</div></span><span class="chip ${x.con <= 0 ? 'do' : x.con <= 5 ? 'cam' : 'xanh'}">${x.con <= 0 ? 'Đến hạn' : 'còn ' + so(x.con) + ' giờ'}</span></div>`).join('')}</div>
+      <div class="the"><h2 style="margin-top:0">Linh kiện đã thay (${h.lk.length})</h2>${h.lk.length ? h.lk.slice().reverse().map((x) => `<div style="padding:4px 0;border-bottom:1px solid var(--vien2)"><b>${esc(x['Tên linh kiện'])}</b>${x['Mã phụ tùng'] ? ' <span class="mo">' + esc(x['Mã phụ tùng']) + '</span>' : ''}<div class="mo">thay ${G.ngayVN(x['Ngày thay'])}${x['Giờ máy khi thay'] !== '' && x['Giờ máy khi thay'] != null ? ` · đã chạy ${so(h.gio - num(x['Giờ máy khi thay']))} giờ từ khi thay` : ' · chưa có giờ máy lúc thay'}${x['Hết bảo hành'] ? ' · bảo hành đến ' + G.ngayVN(x['Hết bảo hành']) : ''}</div></div>`).join('') : '<p class="mo">Chưa có dữ liệu.</p>'}
+        ${sapHet.length ? `<div class="canh-bao">🛡 ${sapHet.length} linh kiện sắp hết bảo hành trong 30 ngày: ${sapHet.map((x) => esc(x['Tên linh kiện'])).join(', ')}</div>` : ''}</div>
+      <div class="the"><h2 style="margin-top:0">Dòng thời gian</h2>${tl.length ? tl.map((x) => `<div style="padding:6px 0;border-bottom:1px solid var(--vien2)"><div class="mo">${G.ngayVN(x.n)}</div><b>${esc(x.t)}</b> <span>${esc(x.nd)}</span>${x.anh ? `<div>${G.xemAnh(x.anh)}</div>` : ''}</div>`).join('') : '<p class="mo">Chưa có dữ liệu lịch sử. Bấm "Ghi sửa chữa" để bổ sung các lần sửa trước đây.</p>'}</div>`;
+    const b = k.querySelector('#ghiSC'); if (b) b.onclick = () => G.chay(() => G.formSuaMay(m.ten));
+    const xl = k.querySelector('#xl'); if (xl) xl.onclick = () => G.chay(() => G.xlsx(`GreenLog_HoSoMay_${m.ma}_${hn}`, [
+      { ten: 'Tóm tắt', hang: [['Chỉ tiêu', 'Giá trị'], ['Máy', m.ten], ['Tổng giờ vận hành', h.gio], ['Số lần hỏng', h.hong.length], ['Số lần sửa chữa', h.sc.length], ['Tổng chi phí sửa chữa (đ)', cpSua], ['Chi phí linh kiện mua ngoài (đ)', cpLK], ['Nhiên liệu (lít)', lit], ['Chi phí nhiên liệu (đ)', cpNL || ''], ['Ngày ngừng hoạt động', ngung], ['Chi phí trên mỗi giờ (đ)', cpGio ? Math.round(cpGio) : 'Chưa đủ dữ liệu']], tong: false },
+      { ten: 'Dòng thời gian', hang: [['Ngày', 'Loại', 'Nội dung']].concat(tl.map((x) => [x.n, x.t.replace(/^\S+\s/, ''), x.nd])), tong: false },
+      { ten: 'Sửa chữa', hang: [['Mã SC', 'Ngày sửa', 'Loại nghiệp vụ', 'Tình trạng hư hỏng', 'Nguyên nhân', 'Nội dung sửa', 'Đơn vị thực hiện', 'Giờ máy', 'Chi phí linh kiện', 'Chi phí nhân công', 'Chi phí vận chuyển', 'Chi phí khác', 'Tổng chi phí', 'Kết quả chạy thử', 'Tình trạng sau sửa', 'Số ngày ngừng', 'Người ghi']].concat(h.sc.map((x) => ['Mã SC', 'Ngày sửa', 'Loại nghiệp vụ', 'Tình trạng hư hỏng', 'Nguyên nhân', 'Nội dung sửa', 'Đơn vị thực hiện', 'Giờ máy', 'Chi phí linh kiện', 'Chi phí nhân công', 'Chi phí vận chuyển', 'Chi phí khác', 'Tổng chi phí', 'Kết quả chạy thử', 'Tình trạng sau sửa', 'Số ngày ngừng', 'Người ghi'].map((c) => x[c] || ''))) },
+      { ten: 'Linh kiện', hang: [['Mã LK', 'Ngày thay', 'Tên linh kiện', 'Mã phụ tùng', 'Số lượng', 'ĐVT', 'Đơn giá', 'Thành tiền', 'Nhà cung cấp', 'Giờ máy khi thay', 'Bảo hành (tháng)', 'Hết bảo hành', 'Lấy từ kho', 'Mã GD kho']].concat(h.lk.map((x) => ['Mã LK', 'Ngày thay', 'Tên linh kiện', 'Mã phụ tùng', 'Số lượng', 'ĐVT', 'Đơn giá', 'Thành tiền', 'Nhà cung cấp', 'Giờ máy khi thay', 'Bảo hành (tháng)', 'Hết bảo hành', 'Lấy từ kho', 'Mã GD kho'].map((c) => x[c] || ''))) }]), xl);
+  } };
+  /* nút trên thẻ máy ở Kho & tài sản → Máy móc */
+  const k0 = G.man.kho && G.man.kho.fn;
+  if (k0) G.man.kho.fn = async (tab, ...a) => { const r = await k0(tab, ...a);
+    document.querySelectorAll('#noiDung .may-the2').forEach((the) => { const ten = (the.querySelector('h2') || {}).textContent || ''; const m = mayTheoTen(ten.trim()); if (!m || the.querySelector('.nut-hsm')) return;
+      const nn = the.querySelector('[data-baohong]'); if (nn) nn.insertAdjacentHTML('afterend', `<button class="nut nho nut-hsm" data-hsm="${m.ma}">📜 Hồ sơ máy</button><button class="nut nho" data-ghisc="${esc(m.ten)}">🛠 Ghi sửa chữa</button>`); });
+    document.querySelectorAll('#noiDung [data-suaxong]').forEach((b) => { if (b.nextElementSibling && b.nextElementSibling.dataset.scmh) return; const the = b.closest('.may-the2'); const ten = the && (the.querySelector('h2') || {}).textContent;
+      b.insertAdjacentHTML('afterend', ` <button class="nut nho chinh" data-scmh="${esc(b.dataset.suaxong)}" data-may="${esc(ten || '')}">🛠 Ghi hồ sơ sửa</button>`); });
+    document.querySelectorAll('#noiDung [data-hsm]').forEach((b) => { b.onclick = () => { location.hash = '#/hosomay/' + b.dataset.hsm; }; });
+    document.querySelectorAll('#noiDung [data-ghisc]').forEach((b) => { b.onclick = () => G.chay(() => G.formSuaMay(b.dataset.ghisc)); });
+    document.querySelectorAll('#noiDung [data-scmh]').forEach((b) => { b.onclick = () => G.chay(() => G.formSuaMay(b.dataset.may.trim(), b.dataset.scmh)); });
+    return r; };
+})();
