@@ -186,3 +186,118 @@
     return r; };
   const cd0 = G.theCaiDat; G.theCaiDat = () => (cd0 ? cd0() : '') + (G.laAnhVu && G.laAnhVu() && !API.thu() ? '<a class="the" href="#/vaitro" style="display:block;color:inherit;text-decoration:none"><h2 style="margin:0">👁 Trải nghiệm theo vai trò ›</h2><p class="mo" style="margin:4px 0 0">Xem giao diện tổ trưởng, quản lý nhà thầu, nhân viên nội bộ để hướng dẫn</p></a>' : '');
 })();
+
+/* NC04 + NC08 (07/12): MỘT cơ chế chung gắn ảnh với đúng đầu việc — dùng cho ảnh báo cáo cuối ngày và nhật ký thi công.
+   Ảnh của một việc lấy theo nguồn của chính việc đó (Mã nguồn): việc hằng ngày → ViecHangNgay/Tưới/Vận chuyển/Vườn ươm/Đồng hồ nước của đúng mã việc;
+   định kỳ → TickDinhKy của đúng mã việc trong ngày; phiếu → ảnh sau của đúng phiếu; phát sinh → ảnh của dòng đó. Không lấy ảnh việc khác.
+   Ưu tiên ảnh kết quả (ảnh cuối cùng của lần báo xong). Ảnh điểm danh tách ca sáng / ca chiều, từng đội. */
+(function () {
+  const G = window.GL; const API = window.GL_API; if (!G || !API) return;
+  const ds = (v) => API.dsAnh(v || '').filter(Boolean);
+  const NGAY = (r) => String(r['Ngày xong'] || r['Ngày'] || r['Ngày giờ'] || '').slice(0, 10);
+  G.anhLienKet = (d, ngay, doi) => {
+    const daDung = new Set(); const chon = (list) => { const l = list.filter(Boolean); const moi = l.filter((a) => !daDung.has(a)); const a = (moi.length ? moi : l).slice(-1)[0] || ''; if (a) daDung.add(a); return a; };
+    const cua = (bang) => (d[bang] || []).filter((r) => NGAY(r) === ngay);
+    const theoDoi = (r) => !doi || !r['Đội'] || r['Đội'] === doi;
+    // điểm danh: ảnh tập thể từng đội, từng ca
+    const dd = { 'Sáng': [], 'Chiều': [] };
+    cua('DuyetCong').filter(theoDoi).forEach((r) => { const b = /chiều/i.test(r['Buổi'] || '') ? 'Chiều' : /sáng/i.test(r['Buổi'] || '') ? 'Sáng' : ''; if (!b) return; ds(r['Ảnh tập thể']).forEach((a) => { daDung.add(a); dd[b].push({ doi: r['Đội'] || '', anh: a, gio: String(r['Giờ gửi'] || r['Giờ ghi'] || '').slice(11, 16) }); }); });
+    // ảnh theo nguồn của từng việc
+    const nguon = (g) => { const n = String(g['Mã nguồn'] || ''); const [loai, ma] = n.split(':'); const rieng = ds(g['Ảnh']);
+      if (loai === 'HN') { const them = { DV09: cua('Tuoi'), CN04: cua('VanChuyen').filter(theoDoi), DV17: cua('VuonUom'), DV12: cua('DongHoNuoc') }[ma] || cua('ViecHangNgay').filter((r) => r['Mã việc'] === ma && theoDoi(r)); return them.flatMap((r) => ds(r['Ảnh'] || r['Ảnh sau'])).concat(rieng); }
+      if (loai === 'DK') { const vt = String(g['Mã vị trí'] || '').split(/[|,]\s*/).filter(Boolean); const t = cua('TickDinhKy').filter((r) => r['Mã việc'] === ma && (!vt.length || vt.includes(r['Mã vị trí']))); return t.flatMap((r) => ds(r['Ảnh'])).concat(rieng); }
+      if (loai === 'P') { const p = (d.Phieu || []).find((x) => x['Mã phiếu'] === ma); return p ? ds(p['Ảnh sau']).concat(ds(p['Ảnh xong']), rieng) : rieng; }
+      return rieng; };
+    const gv = cua('GiaoViecNgay').filter(theoDoi);
+    const viec = gv.map((g) => { const tt = g['Trạng thái'] || 'Chưa làm'; return { ten: g['Nội dung'] || '', vt: g['Vị trí'] || '', tt, doi: g['Đội'] || '', anh: tt === 'Chưa làm' ? '' : chon(nguon(g)) }; });
+    // phiếu không nằm trong kế hoạch ngày, việc phát sinh
+    (d.Phieu || []).filter((p) => (!doi || p['Giao cho'] === doi) && [String(p['Giờ xong'] || p['Giờ báo xong'] || '').slice(0, 10)].includes(ngay) && !gv.some((g) => g['Mã nguồn'] === 'P:' + p['Mã phiếu']))
+      .forEach((p) => viec.push({ ten: '📋 ' + (p['Mô tả'] || p['Loại lỗi'] || 'Phiếu'), vt: G.tenVT ? G.tenVT(p['Mã vị trí'], p['Vị trí khác']) : '', tt: 'Xong', doi: p['Giao cho'] || '', anh: chon(ds(p['Ảnh sau']).concat(ds(p['Ảnh xong']))) }));
+    cua('ViecPhatSinh').filter(theoDoi).forEach((r) => viec.push({ ten: '➕ ' + (r['Mô tả'] || r['Loại việc'] || 'Việc phát sinh'), vt: G.tenVT ? G.tenVT(r['Mã vị trí'], r['Vị trí khác']) : '', tt: 'Xong', doi: r['Đội'] || '', anh: chon(ds(r['Ảnh sau']).concat(ds(r['Ảnh']), ds(r['Ảnh trước']))) }));
+    return { dd, viec };
+  };
+})();
+
+/* NC04: ảnh báo cáo cuối ngày gửi Zalo — đủ ảnh điểm danh 2 ca, mỗi đầu việc một ảnh đại diện có chú thích, không giới hạn cứng số ảnh;
+   dài quá thì tự chia thành nhiều ảnh (Trang 1/2…), không bỏ nội dung. Ảnh kế hoạch đầu ngày giữ như cũ. */
+(function () {
+  const G = window.GL; const API = window.GL_API; if (!G || !API || !G.anhNgay) return; const S = G.S;
+  const TT_DD = 'Trạng thái (Có mặt/Vắng/Về sớm)'; const hn = () => API.ngay(); const gio = () => API.bayGio().slice(11, 16);
+  const F = (s, b) => `${b ? 700 : 500} ${s}px "Be Vietnam Pro", system-ui, sans-serif`;
+  const catDong = (x, t, w) => { const tu = String(t || '').split(/\s+/); const out = []; let l = ''; tu.forEach((a) => { const th = l ? l + ' ' + a : a; if (x.measureText(th).width > w && l) { out.push(l); l = a; } else l = th; }); if (l) out.push(l); return out.length ? out : ['']; };
+  const tai1 = (src) => new Promise((ok) => { if (!src) return ok(null); const i = new Image(); i.crossOrigin = 'anonymous'; let xong = false; const t = setTimeout(() => { if (!xong) { xong = true; ok(null); } }, 9000);
+    i.onload = () => { if (!xong) { xong = true; clearTimeout(t); ok(i); } }; i.onerror = () => { if (!xong) { xong = true; clearTimeout(t); ok(null); } }; i.src = src; });
+  const taiAnh = async (a) => { const s = String(a || '').trim(); if (!s) return null; const u = /^(data:|blob:|img\/|icons\/)/.test(s) ? s : API.anhCanvas ? API.anhCanvas(s) : 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(s) + '=w800';
+    return (await tai1(u)) || (u !== API.anhUrl(s) ? tai1(API.anhUrl(s)) : null); };
+  const docM = async (bang, loc, gh) => { try { return (await API.goi('docNhieu', { ds: [{ bang, loc, gioiHan: gh, moi: true }] }))[bang] || []; } catch (e) { return G.doc(bang, loc, gh).catch(() => []); } };
+  G.duLieuNgay = async (ngay, doi) => { const L = { 'Ngày': ngay }; const [GiaoViecNgay, DiemDanh, DuyetCong, Phieu, ViecPhatSinh, TickDinhKy, ViecHangNgay, Tuoi, VanChuyen, VuonUom, DongHoNuoc, NgayLamViec, KhoKhan] = await Promise.all([
+    docM('GiaoViecNgay', Object.assign({ 'Đội': doi }, L)), docM('DiemDanh', L), docM('DuyetCong', L), docM('Phieu', {}, 2000), docM('ViecPhatSinh', L), docM('TickDinhKy', { 'Kỳ': API.ky(ngay).ten }), docM('ViecHangNgay', L), docM('Tuoi', L), docM('VanChuyen', L), docM('VuonUom', L), docM('DongHoNuoc', L), docM('NgayLamViec', L), docM('KhoKhan', L)]);
+    return { GiaoViecNgay, DiemDanh, DuyetCong, Phieu, ViecPhatSinh, TickDinhKy, ViecHangNgay, Tuoi, VanChuyen, VuonUom, DongHoNuoc, NgayLamViec, KhoKhan }; };
+
+  async function veCuoiNgay(doi, coAnh) {
+    const ngay = hn(); const d = await G.duLieuNgay(ngay, doi); const lk = G.anhLienKet(d, ngay, doi);
+    const dem = (b) => d.DiemDanh.filter((r) => r['Đội'] === doi && r['Buổi'] === b && /Có mặt/.test(r[TT_DD] || '')).length;
+    const viec = lk.viec; const xong = viec.filter((v) => v.tt === 'Xong').length;
+    const ghiChu = d.NgayLamViec.filter((r) => r['Đội'] === doi && r['Loại'] === 'Chốt ngày' && r['Ghi chú']).map((r) => r['Ghi chú'])
+      .concat(d.KhoKhan.filter((r) => !r['Đội'] || r['Đội'] === doi).map((r) => '⚠ ' + (r['Loại'] ? r['Loại'] + ': ' : '') + (r['Mô tả'] || '')));
+    const W = 1080, P = 48; const nhap = document.createElement('canvas').getContext('2d');
+    /* khối: { h, ve(x, y) } — ảnh nạp trước để biết khối nào có ảnh */
+    const anhDD = coAnh === false ? [] : await Promise.all(['Sáng', 'Chiều'].map(async (b) => ({ b, ds: await Promise.all(lk.dd[b].map(async (a) => Object.assign({ im: await taiAnh(a.anh) }, a))) })));
+    const anhViec = coAnh === false ? viec.map(() => null) : await Promise.all(viec.map((v) => (v.anh ? taiAnh(v.anh) : null)));
+    const khoi = [];
+    khoi.push({ h: 120, ve: (x, y) => { const o4 = [[`${xong}/${viec.length}`, 'việc xong'], [String(dem('Sáng') || '—'), 'có mặt sáng'], [String(dem('Chiều') || '—'), 'có mặt chiều']];
+      o4.forEach(([a, b], i) => { const w = (W - P * 2 - 40) / 3; const x0 = P + i * (w + 20); x.fillStyle = '#FFFFFF'; x.beginPath(); x.roundRect(x0, y, w, 90, 18); x.fill(); x.fillStyle = '#14351F'; x.font = F(40, true); x.fillText(a, x0 + 22, y + 52); x.fillStyle = '#5E6F63'; x.font = F(22); x.fillText(b, x0 + 22, y + 80); }); } });
+    const tieuMuc = (t) => ({ h: 64, ve: (x, y) => { x.fillStyle = '#14351F'; x.font = F(30, true); x.fillText(t, P, y + 44); } });
+    khoi.push(tieuMuc('Kết quả công việc'));
+    if (!viec.length) khoi.push({ h: 70, ve: (x, y) => { x.fillStyle = '#5E6F63'; x.font = F(28); x.fillText('Chưa có việc nào được giao.', P, y + 40); } });
+    viec.forEach((v) => { nhap.font = F(28, true); const l1 = catDong(nhap, v.ten, W - P * 2 - 260); nhap.font = F(22); const l2 = v.vt ? catDong(nhap, v.vt, W - P * 2 - 80) : [];
+      const h = 30 + l1.length * 38 + l2.length * 30 + 16;
+      khoi.push({ h: h + 10, ve: (x, y) => { const ok = v.tt === 'Xong'; const mot = /một phần|Đang/.test(v.tt); x.fillStyle = '#FFFFFF'; x.beginPath(); x.roundRect(P, y, W - P * 2, h, 16); x.fill();
+        x.fillStyle = ok ? '#2E7D4F' : mot ? '#C98B1E' : '#B3412F'; x.font = F(30, true); x.fillText(ok ? '✓' : mot ? '◐' : '✕', P + 18, y + 44);
+        x.fillStyle = '#14261B'; l1.forEach((l, k) => { x.font = F(28, true); x.fillText(l, P + 60, y + 44 + k * 38); });
+        x.fillStyle = '#5E6F63'; x.font = F(22); l2.forEach((l, k) => x.fillText(l, P + 60, y + 44 + l1.length * 38 + k * 30 - 4));
+        const nhan = ok ? 'Xong' : mot ? 'Một phần' : 'Chưa làm'; x.font = F(22, true); const tw = x.measureText(nhan).width; x.fillStyle = ok ? '#E3F1E6' : mot ? '#FBEFD5' : '#F6E0DC'; x.beginPath(); x.roundRect(W - P - tw - 40, y + 16, tw + 24, 38, 19); x.fill();
+        x.fillStyle = ok ? '#2E7D4F' : mot ? '#9A6A12' : '#B3412F'; x.fillText(nhan, W - P - tw - 28, y + 43); } }); });
+    const veAnh = (x, im, x0, y0, w, h) => { x.save(); x.beginPath(); x.roundRect(x0, y0, w, h, 14); x.clip(); if (im) { const r = Math.max(w / im.width, h / im.height); const sw = w / r, sh = h / r; x.drawImage(im, (im.width - sw) / 2, (im.height - sh) / 2, sw, sh, x0, y0, w, h); } else { x.fillStyle = '#E9EDE7'; x.fillRect(x0, y0, w, h); x.fillStyle = '#7A8A7E'; x.font = F(24, true); x.fillText('📷 Chưa có ảnh minh chứng', x0 + 24, y0 + h / 2 + 8); } x.restore(); };
+    const luoi = (o) => { // o: [{ im, cap1, cap2 }] → hàng 2 ảnh
+      for (let i = 0; i < o.length; i += 2) { const hang = o.slice(i, i + 2); const w = (W - P * 2 - 20) / 2;
+        khoi.push({ h: 300 + 86, ve: (x, y) => hang.forEach((a, k) => { const x0 = P + k * (w + 20); veAnh(x, a.im, x0, y, w, 290); x.fillStyle = '#14261B'; x.font = F(22, true); catDong(x, a.cap1, w - 8).slice(0, 1).forEach((l) => x.fillText(l, x0 + 4, y + 322));
+          x.fillStyle = '#5E6F63'; x.font = F(20); catDong(x, a.cap2, w - 8).slice(0, 1).forEach((l) => x.fillText(l, x0 + 4, y + 350)); }) }); } };
+    if (coAnh !== false) {
+      khoi.push(tieuMuc('Ảnh điểm danh ca sáng và ca chiều'));
+      luoi(anhDD.flatMap(({ b, ds }) => (ds.length ? ds.map((a) => ({ im: a.im, cap1: 'Điểm danh ca ' + b.toLowerCase(), cap2: (a.doi || doi) + (a.gio ? ' · gửi ' + a.gio : '') })) : [{ im: null, cap1: 'Điểm danh ca ' + b.toLowerCase(), cap2: 'Chưa có ảnh tập thể ca ' + b.toLowerCase() }])));
+      const coViec = viec.map((v, i) => ({ v, im: anhViec[i] })).filter((a) => a.v.tt !== 'Chưa làm');
+      if (coViec.length) { khoi.push(tieuMuc('Ảnh từng đầu việc')); luoi(coViec.map((a) => ({ im: a.im, cap1: a.v.ten.replace(/^[^\wÀ-ỹ]+/, ''), cap2: (a.v.vt || doi) + (a.v.anh ? '' : ' · chưa có ảnh') }))); }
+    }
+    if (ghiChu.length) { khoi.push(tieuMuc('Ghi chú, khó khăn')); ghiChu.forEach((g) => { nhap.font = F(24); const l = catDong(nhap, g, W - P * 2 - 30); khoi.push({ h: l.length * 34 + 16, ve: (x, y) => { x.fillStyle = '#14261B'; x.font = F(24); l.forEach((t, k) => x.fillText(t, P + 10, y + 30 + k * 34)); } }); }); }
+    /* chia trang: tối đa ~4600px mỗi ảnh (điện thoại mở nhẹ, Zalo không nén hỏng) */
+    const DAU1 = 230, DAU2 = 150, CHAN = 80, TOI_DA = 4600; const trang = []; let cur = { khoi: [], h: DAU1 };
+    khoi.forEach((k, i) => { const tieuCuoi = k.h === 64 && i + 1 < khoi.length; const can = k.h + (tieuCuoi ? khoi[i + 1].h : 0);
+      if (cur.khoi.length && cur.h + can + CHAN > TOI_DA) { trang.push(cur); cur = { khoi: [], h: DAU2 }; } cur.khoi.push(k); cur.h += k.h; });
+    trang.push(cur);
+    return trang.map((t, ti) => { const cv = document.createElement('canvas'); const H = t.h + CHAN + 20; cv.width = W; cv.height = H; const x = cv.getContext('2d');
+      x.fillStyle = '#F3F5F1'; x.fillRect(0, 0, W, H); const dauH = ti ? DAU2 - 20 : DAU1 - 10; x.fillStyle = '#14351F'; x.fillRect(0, 0, W, dauH);
+      x.fillStyle = '#C8E05A'; x.font = F(ti ? 24 : 30, true); x.fillText('🌱 GreenLog · Cảnh quan Mövenpick Resort Waverly Phu Quoc', P, ti ? 44 : 64);
+      x.fillStyle = '#FFFFFF'; x.font = F(ti ? 36 : 52, true); x.fillText('KẾT QUẢ ' + String(doi).toUpperCase() + (trang.length > 1 ? ` · ${ti + 1}/${trang.length}` : ''), P, ti ? 96 : 140);
+      if (!ti) { x.font = F(30); x.fillStyle = '#DDE8D8'; x.fillText(`${G.thu(ngay)}, ${G.ngayVN(ngay)} · gửi lúc ${gio()}`, P, 190); }
+      let y = ti ? DAU2 : DAU1 + 20; t.khoi.forEach((k) => { k.ve(x, y); y += k.h; });
+      x.fillStyle = '#8A9A8E'; x.font = F(22); x.fillText(`Gửi từ GreenLog · số liệu đến lúc gửi${trang.length > 1 ? ` · trang ${ti + 1}/${trang.length}` : ''}`, P, H - 34); return cv; });
+  }
+  G.veCuoiNgay = veCuoiNgay;
+  const goc = G.anhNgay; G.anhNgay = async (loai, doi, coAnh) => (loai === 'cuoi' ? (await veCuoiNgay(doi, coAnh))[0] : goc(loai, doi, coAnh));
+  const blobCua = (cv) => new Promise((ok, no) => { try { cv.toBlob((b) => (b ? ok(b) : no(new Error('rỗng'))), 'image/png'); } catch (e) { no(e); } });
+  const gui0 = G.guiAnhNgay;
+  G.guiAnhNgay = async (loai, doi, chu) => {
+    if (loai !== 'cuoi') return gui0(loai, doi, chu);
+    let cvs = await veCuoiNgay(doi); let blobs;
+    try { blobs = await Promise.all(cvs.map(blobCua)); } catch (e) { cvs = await veCuoiNgay(doi, false); blobs = await Promise.all(cvs.map(blobCua)); }
+    const files = blobs.map((b, i) => new File([b], `GreenLog_KetQua_${String(doi).replace(/\s+/g, '')}_${hn()}${blobs.length > 1 ? '_' + (i + 1) : ''}.png`, { type: 'image/png' }));
+    if (navigator.canShare && navigator.canShare({ files }) && /Android|iPhone|iPad/i.test(navigator.userAgent)) { try { await navigator.share({ files, title: 'GreenLog' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    const urls = blobs.map((b) => URL.createObjectURL(b));
+    G.hop('📤 Gửi ảnh vào nhóm Zalo', `${urls.length > 1 ? `<p class="mo" style="margin-top:0">Báo cáo dài nên chia thành <b>${urls.length} ảnh</b>, gửi đủ cả ${urls.length}.</p>` : ''}${urls.map((u, i) => `<img src="${u}" alt="" style="width:100%;border-radius:12px;border:1px solid var(--vien);margin-bottom:8px">
+      <div class="nhom-nut" style="margin-bottom:12px"><button class="nut chinh" data-cp="${i}">📋 Sao chép ảnh ${urls.length > 1 ? i + 1 : ''}</button><a class="nut" href="${u}" download="${G.esc(files[i].name)}">⬇ Tải ảnh ${urls.length > 1 ? i + 1 : ''}</a></div>`).join('')}
+      ${chu ? '<button class="nut rong" id="chu">Gửi dạng chữ</button>' : ''}`, (o) => {
+      o.querySelectorAll('[data-cp]').forEach((b) => { b.onclick = () => G.chay(async () => { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blobs[+b.dataset.cp] })]); G.bao('Đã chép ảnh · dán vào Zalo'); }, b); });
+      const c = o.querySelector('#chu'); if (c) c.onclick = () => G.guiZalo(chu, ''); });
+  };
+})();
