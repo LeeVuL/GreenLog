@@ -38,10 +38,19 @@
       return traVe({ ok: true, data: d });
     } catch (e) { if (!e.sb) throw e; return traVe({ ok: false, loi: e.message }); } // lỗi mạng: để app tự thử lại như cũ
   }
+  /* An toàn: chỉ chạy khi máy chủ đã có chế độ Supabase (lệnh sb.phien). Máy chủ cũ không hiểu kho:'sb' sẽ ghi vào Sheet thật →
+     khi đó chặn MỌI lệnh, không gửi gì đi. */
+  let SAN = null; const CHUA_BAT = 'Bản thử Supabase chưa bật trên máy chủ (đang chờ duyệt cập nhật). Bản thử không gửi gì để bảo vệ dữ liệu thật.';
+  const kiemMayChu = (api, token) => SAN || (SAN = f0(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'sb.phien', token, kho: 'sb' }) })
+    .then((r) => r.json()).then((j) => { if (!j.ok && /Không có chức năng|chưa được cài/.test(j.loi || '')) { baoChan(); return false; } return true; }, (e) => { SAN = null; throw e; }));
+  function baoChan() { const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(30,10,60,.92);color:#fff;display:flex;align-items:center;justify-content:center;padding:24px;font:600 16px system-ui;text-align:center';
+    d.textContent = CHUA_BAT; (document.body || document.documentElement).appendChild(d); }
   window.fetch = async function (url, o) {
     const api = window.GL_CONFIG && window.GL_CONFIG.API_URL;
     if (api && url === api && o && String(o.method).toUpperCase() === 'POST' && typeof o.body === 'string') {
       let b; try { b = JSON.parse(o.body); } catch (e) { return f0(url, o); }
+      if (b.action !== 'dangNhap' && b.token && !(await kiemMayChu(api, b.token))) return traVe({ ok: false, loi: CHUA_BAT });
+      if (b.action !== 'dangNhap' && !b.token) return traVe({ ok: false, loi: CHUA_BAT });
       b.kho = 'sb'; const t = performance.now();
       if (b.action === 'docNhieu') { const r = await docSB(api, b); ghiDo('doc:' + (b.ds || []).map((x) => x.bang).join('+'), performance.now() - t); return r; }
       const r = await f0(url, Object.assign({}, o, { body: JSON.stringify(b) })); ghiDo('may-chu:' + b.action, performance.now() - t); return r;
