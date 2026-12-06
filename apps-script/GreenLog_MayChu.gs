@@ -505,7 +505,7 @@ function doGet() { return json_({ ok: true, ten: 'GreenLog API', luc: bayGio_() 
 function doPost(e) {
   let req;
   try { req = JSON.parse(e.postData.contents); } catch (err) { return json_({ ok: false, loi: 'Yêu cầu không hợp lệ' }); }
-  KHO_ = req.kho === 'sb' && sbCo_() ? 'sb' : ''; // GĐ2: bản thử /sb/ đọc ghi Supabase, không đụng Sheet vận hành
+  KHO_ = sbChinhThuc_() || (req.kho === 'sb' && sbCo_()) ? 'sb' : ''; // GĐ2: chính thức → luôn Supabase; bản thử /sb/ → Supabase, không đụng Sheet
   try {
     if (req.action === 'dangNhap') return json_({ ok: true, data: dangNhap_(req.idToken) });
     // mục 82: link việc cho nhân viên — không đăng nhập, chỉ thao tác trong đúng 1 việc, hết hạn 18:00
@@ -520,7 +520,7 @@ function doPost(e) {
     if (!fn) return json_({ ok: false, loi: 'Không có chức năng ' + req.action });
     // mất sóng gửi lại: cùng mã lệnh (cid) chỉ làm một lần
     const c = CacheService.getScriptCache();
-    if (req.cid && KHO_) req.cid = 'SB' + req.cid;
+    if (req.cid && KHO_ && !sbChinhThuc_()) req.cid = 'SB' + req.cid;
     if (req.cid) { const cu = c.get('CID_' + req.cid); if (cu) return json_(JSON.parse(cu)); }
     HOAN_ = null;
     if (u.khach && ['khoiDong', 'docNhieu', 'thoiTiet'].indexOf(req.action) < 0) throw new Error('Tài khoản khách chỉ được xem');
@@ -546,7 +546,7 @@ const API = {
   'diemDanh.tuDiem': ddTuDiem_, 'diemDanh.huyTuDiem': ddHuyTuDiem_, 'diemDanh.duyet': ddDuyet_,
   'dinhKy.luu': dkLuu_, 'phieu.tao': phieuTao_, 'phieu.chuyen': phieuChuyen_,
   'congNhan.duyet': cnDuyet_, 'congNhan.sua': cnSua_, 'vanChuyen.gui': vcGui_, 'hoanTac': hoanTac_, 'thoiTiet': function () { return thoiTiet_(); },
-  'ai.cay': aiCay_, 'ai.trieuChung': aiTrieuChung_, 'ai.troLy': aiTroLy_, 'ai.suKien': aiSuKien_, 'thuNghiem.tt': function (u) { return thuNghiemTT_(); }, 'sb.phien': sbPhien_, 'push.dangKy': dangKyDay_, 'push.huy': huyDay_, 'push.caiDat': caiDatDay_, 'push.lichSu': lichSuDay_, 'push.thu': thuDay_, 'thuNghiem.chot': chotThuNghiem_, 'thuNghiem.dauKy': dauKyKho_,
+  'ai.cay': aiCay_, 'ai.trieuChung': aiTrieuChung_, 'ai.troLy': aiTroLy_, 'ai.suKien': aiSuKien_, 'thuNghiem.tt': function (u) { return thuNghiemTT_(); }, 'sb.phien': sbPhien_, 'anh.luu': anhLuu_, 'push.dangKy': dangKyDay_, 'push.huy': huyDay_, 'push.caiDat': caiDatDay_, 'push.lichSu': lichSuDay_, 'push.thu': thuDay_, 'thuNghiem.chot': chotThuNghiem_, 'thuNghiem.dauKy': dauKyKho_,
 };
 
 /* ================= Đăng nhập, quyền ================= */
@@ -1333,7 +1333,7 @@ const LINK_API = {
  */
 
 /* ---------- gửi tin ---------- */
-function guiTin_(chat, text, khan, loai, chiApp) { if (KHO_) return; // bản thử Supabase: không gửi thông báo thật // chiApp: chỉ reo trên app, không gửi Zalo/Telegram
+function guiTin_(chat, text, khan, loai, chiApp) { if (KHO_ && !sbChinhThuc_()) return; // bản thử Supabase: không gửi thông báo thật // chiApp: chỉ reo trên app, không gửi Zalo/Telegram
   const gio = +Utilities.formatDate(new Date(), TZ, 'H');
   if (!khan && (gio >= 21 || gio < 6)) return;
   // 05/12: chống gửi trùng — cùng người, cùng nội dung trong 10 phút (tin khẩn: 100 giây, để nhắc lại mỗi 2 phút vẫn đi)
@@ -1407,6 +1407,7 @@ function moiPhut() {
   const now = new Date(); const H = +Utilities.formatDate(now, TZ, 'H'); const M = +Utilities.formatDate(now, TZ, 'm');
   const phut = H * 60 + M; const thu = +Utilities.formatDate(now, TZ, 'u'); const ngay = +Utilities.formatDate(now, TZ, 'd');
   try { nhacKhan_(); } catch (e) { console.error(e); }
+  if (sbChinhThuc_()) try { xuLySuKienSB_(); } catch (e) { console.error(e); } // GĐ2: thông báo cho dữ liệu ghi thẳng vào Supabase
   if (M % 10 === 0) try { hamNong_(); } catch (e) { console.error(e); }
   const luc = function (h, m) { return phut >= h * 60 + m && phut < h * 60 + m + 10; };
   try {
@@ -1548,6 +1549,7 @@ function saoLuuDem_() {
 /* 02/01: chuyển dữ liệu năm trước của các trang lớn sang file riêng GreenLog_VanHanh_<năm>, file chính nhẹ lại */
 const TRANG_TACH = ['TickDinhKy', 'AnhNgay', 'Tuoi', 'ViecHangNgay', 'DiemDanh', 'DuyetCong', 'VanChuyen', 'VeSinhBien', 'KiemTraBien', 'VuonRau', 'CayNoiThat', 'RacHuuCo', 'DongHoNuoc', 'PhieuLichSu', 'NhatKyThayDoi'];
 function tachNam_() {
+  if (KHO_) { Logger.log('Supabase: dữ liệu nhiều năm nằm chung, không cần tách file'); return; }
   const nam = String(new Date().getFullYear() - 1); const vh = vh_();
   const f = DriveApp.getFileById(prop_('VANHANH_ID')); const cha = f.getParents().hasNext() ? f.getParents().next() : DriveApp.getRootFolder();
   const ten = 'GreenLog_VanHanh_' + nam; const it = cha.getFilesByName(ten); const daCo = it.hasNext();
@@ -1666,6 +1668,9 @@ function caiDatDay_(u, r) {
     may: tbMay_(u.ten).map(function (x) { return { may: x['Mã máy'], nenTang: x['Nền tảng'], trinhDuyet: x['Trình duyệt'], tu: x['Đăng ký lúc'], cuoi: x['Lần cuối'] }; }) };
 }
 function lichSuDay_(u, r) { // chỉ tin của chính người hỏi, 30 ngày, tối đa 60 tin; đọc phần cuối trang cho nhanh
+  if (KHO_) { const tu0 = Utilities.formatDate(new Date(Date.now() - 30 * 864e5), TZ, 'yyyy-MM-dd');
+    return bang_(vh_(), 'ThongBaoLog').filter(function (x) { return x['Người nhận'] === u.ten && String(x['Thời điểm']) >= tu0 && !/^Bỏ/.test(x['Kết quả'] || ''); }).reverse().slice(0, 60)
+      .map(function (x) { return { ma: x['Mã tin'] || '', luc: x['Thời điểm'], loai: x['Loại'] || '', khan: x['Loại tin'] === 'Khẩn', noiDung: x['Nội dung'], link: x['Link'] || '' }; }); }
   const sh = vh_().getSheetByName('ThongBaoLog'); if (!sh || sh.getLastRow() < 2) return [];
   const h = sh.getRange(1, 1, 1, sh.getLastColumn()).getDisplayValues()[0]; const n = Math.min(3000, sh.getLastRow() - 1);
   const v = sh.getRange(sh.getLastRow() - n + 1, 1, n, h.length).getDisplayValues(); const tu = Utilities.formatDate(new Date(Date.now() - 30 * 864e5), TZ, 'yyyy-MM-dd');
@@ -1851,6 +1856,7 @@ function thuNghiemTT_() { const p = PropertiesService.getScriptProperties();
 function laTBP_(u) { return u && !u.khach && u.nhom === 'Trưởng bộ phận'; }
 function chotThuNghiem_(u, r) {
   if (!laTBP_(u)) throw new Error('Chỉ Trưởng bộ phận được chốt thử nghiệm');
+  if (KHO_) return chotThuNghiemSB_(u, r);
   if (r.chiXem) { return { bang: vh_().getSheets().map(function (sh) { return { ten: sh.getName(), dong: Math.max(0, sh.getLastRow() - 1), giu: GIU_KHI_CHOT.indexOf(sh.getName()) >= 0, khoa: KHONG_BAO_GIO_XOA.indexOf(sh.getName()) >= 0 }; }), tt: thuNghiemTT_() }; }
   if (String(r.xacNhan || '').trim().toUpperCase() !== 'CHỐT') throw new Error('Gõ đúng chữ CHỐT để xác nhận');
   return voiKhoa_(function () {
@@ -1902,6 +1908,7 @@ function dongBoDanhMuc() {
   const daSao = {};
   goi.bang.forEach(function (b) {
     const id = file[b.file]; if (!id) { log.push('Bỏ qua ' + b.sheet + ' (chưa có file ' + b.file + ')'); return; }
+    if (b.file === 'vh' && KHO_) { log.push('Bỏ qua ' + b.sheet + ' (dữ liệu vận hành đã ở Supabase)'); return; }
     if (!daSao[id]) { const f = DriveApp.getFileById(id); f.makeCopy(f.getName() + ' – trước đồng bộ ' + tg, saoLuu); daSao[id] = 1; }
     const ss = SpreadsheetApp.openById(id); let sh = ss.getSheetByName(b.sheet); const hdr = b.hdr || 1;
     if (!sh) { sh = ss.insertSheet(b.sheet); sh.getRange(hdr, 1, 1, b.cot.length).setValues([b.cot]).setFontWeight('bold'); }
@@ -1980,7 +1987,9 @@ function chanDoanTelegram() {
    - Khóa máy chủ (SB_KHOA) chỉ nằm trong Script Properties; Supabase chỉ giữ mã băm SHA-256. Khóa công khai (publishable) không phải bí mật. */
 const SB_URL = 'https://dnbnxawaoivzqmzscmuu.supabase.co';
 const SB_PUB = 'sb_publishable_zTia01m48Z_PjQQu55TXKg_SUGJkC4R'; // khóa công khai (publishable), không phải bí mật
-let KHO_ = '';
+/* SB_CHINH_THUC = '1': GreenLog đã chuyển chính thức sang Supabase → mọi yêu cầu và mọi trigger đọc ghi Supabase, có gửi thông báo. */
+function sbChinhThuc_() { try { return PropertiesService.getScriptProperties().getProperty('SB_CHINH_THUC') === '1'; } catch (e) { return false; } }
+let KHO_ = sbChinhThuc_() ? 'sb' : '';
 function sbCo_() { return !!PropertiesService.getScriptProperties().getProperty('SB_KHOA'); }
 function sbGoi_(ham, body, lan) {
   const res = UrlFetchApp.fetch(SB_URL + '/rest/v1/rpc/' + ham, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
@@ -2027,20 +2036,21 @@ function sbXoa_(ten, dk, toiDa) {
 /* bản thử: đăng ký phiên đăng nhập hiện tại sang Supabase để app đọc thẳng (mã phiên chỉ gửi dạng băm) */
 function sbPhien_(u, req) {
   if (!sbCo_()) throw new Error('Supabase chưa được cài khóa máy chủ');
-  const het = new Date(Date.now() + 12 * 3600e3).toISOString();
+  const het = new Date(Date.now() + 4 * 3600e3).toISOString();
   sbM_('gl_may_tao_phien', { p_bam: sha256Hex_(req.token), p_user: { gmail: u.gmail, ten: u.ten, nhom: u.nhom, vaiTro: u.vaiTro, doi: u.doi, quyen: u.quyen, khach: !!u.khach }, p_het: het });
-  return { het: het };
+  return { het: het, chinhThuc: sbChinhThuc_() };
 }
 /* ---- chuyển dữ liệu Sheet → Supabase: chạy lại an toàn, tự nối tiếp nếu quá 5 phút ---- */
-function chuyenSupabase() {
+function chuyenSupabase(moc, khongHen) {
   const p = PropertiesService.getScriptProperties(); const bd = Date.now();
+  if (sbChinhThuc_() && !moc) { Logger.log('Đã chuyển chính thức: không đồng bộ từ Sheet nữa'); return; }
   let cur = JSON.parse(p.getProperty('SB_CHUYEN') || 'null');
   const nguon = [['vh', prop_('VANHANH_ID')], ['nen', CFG.DULIEU_NEN]];
   if (!cur) cur = { lan: 'L' + Utilities.formatDate(new Date(), TZ, 'yyyyMMdd-HHmmss'), i: 0, j: 0, bao: [] };
   for (; cur.i < nguon.length; cur.i++, cur.j = 0) {
     const ss = SpreadsheetApp.openById(nguon[cur.i][1]); const sheets = ss.getSheets();
     for (; cur.j < sheets.length; cur.j++) {
-      if (Date.now() - bd > 270000) { p.setProperty('SB_CHUYEN', JSON.stringify(cur)); hen_('chuyenSupabase', 60000); Logger.log('Tạm dừng, tự chạy tiếp sau 1 phút. ' + cur.bao.length + ' trang xong'); return; }
+      if (Date.now() - bd > 270000) { if (khongHen) throw new Error('Đồng bộ quá lâu, dừng để an toàn'); p.setProperty('SB_CHUYEN', JSON.stringify(cur)); hen_('chuyenSupabase', 60000); Logger.log('Tạm dừng, tự chạy tiếp sau 1 phút. ' + cur.bao.length + ' trang xong'); return; }
       const sh = sheets[cur.j]; const ten = (nguon[cur.i][0] === 'nen' ? 'nen_' : '') + sh.getName().replace(/[^A-Za-z0-9_]/g, '_');
       if (!/^[A-Za-z]/.test(ten) || sh.getLastRow() < 1) { cur.bao.push([ten, 0, 'bỏ qua']); continue; }
       const v = sh.getDataRange().getDisplayValues(); const laNen = nguon[cur.i][0] === 'nen'; const h = v[0]; const dong = [];
@@ -2054,7 +2064,7 @@ function chuyenSupabase() {
       const bam = bamChuan_(dong.map(function (x) { return x[1]; }));
       for (let k = 0; k < dong.length || k === 0; k += 400) {
         const lo = dong.slice(k, k + 400); const cuoi = k + 400 >= dong.length;
-        sbM_('gl_may_dong_bo', { p_bang: ten, p_lan: cur.lan, p_dong: lo, p_cuoi: cuoi, p_bam: cuoi ? bam : null });
+        sbM_('gl_may_dong_bo', { p_bang: ten, p_lan: cur.lan, p_dong: lo, p_cuoi: cuoi, p_bam: cuoi ? bam : null, p_moc: moc || null });
         if (!dong.length) break;
       }
       cur.bao.push([ten, dong.length, bam]);
@@ -2102,8 +2112,85 @@ function thuKhoiPhucSupabase() {
   Logger.log(JSON.stringify(kq)); return kq;
 }
 /* 6 giờ/lần: đồng bộ bổ sung dữ liệu mới từ Sheet → Supabase rồi sao lưu */
-function dinhKySupabase() { if (!sbCo_()) return; try { chuyenSupabase(); } catch (e) { console.error(e); } try { saoLuuSupabase(); } catch (e) { console.error(e); } }
+function dinhKySupabase() { if (!sbCo_()) return; if (!sbChinhThuc_()) try { chuyenSupabase(); } catch (e) { console.error(e); } try { saoLuuSupabase(); } catch (e) { console.error(e); } }
 function caiLichSupabase() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'dinhKySupabase') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('dinhKySupabase').timeBased().everyHours(6).create(); Logger.log('Đã đặt lịch 6 giờ/lần');
+}
+
+/* ---- ảnh: điện thoại gửi riêng từng ảnh (song song), máy chủ lưu Google Drive, trả mã ảnh ---- */
+function anhLuu_(u, r) {
+  if (u.khach) throw new Error('Tài khoản khách chỉ được xem');
+  return [].concat(r.anh || []).slice(0, 12).map(function (x) { return /^data:image/.test(x) ? luuAnh_(x, String(r.loai || 'anh').replace(/[^\w-]/g, '').slice(0, 30) || 'anh') : x; });
+}
+/* ---- thông báo cho dòng ghi thẳng vào Supabase: Supabase xếp hàng sự kiện, trigger mỗi phút lấy về và gửi bằng đúng quy tắc cũ ---- */
+function xuLySuKienSB_() {
+  const ds = sbM_('gl_may_lay_su_kien', { p_so: 50 }) || [];
+  ds.forEach(function (e) {
+    try { if (e.loai === 'ghi') sauGhi_({ ten: e.nguoi }, e.bang, e.du_lieu); else if (e.loai === 'sua') sauSua_({ ten: e.nguoi }, e.bang, e.khoa, e.du_lieu); }
+    catch (er) { console.error(er); }
+  });
+  return ds.length;
+}
+/* ---- chốt thử nghiệm khi dữ liệu ở Supabase: sao lưu trước, xóa mềm (vẫn khôi phục được) ---- */
+function chotThuNghiemSB_(u, r) {
+  const dc = sbM_('gl_may_doi_chieu', {});
+  const bang = Object.keys(dc).filter(function (t) { return t.indexOf('nen_') !== 0; });
+  if (r.chiXem) return { bang: bang.map(function (t) { return { ten: t, dong: (dc[t].sheet || 0) + (dc[t].app || 0), giu: GIU_KHI_CHOT.indexOf(t) >= 0, khoa: KHONG_BAO_GIO_XOA.indexOf(t) >= 0 }; }), tt: thuNghiemTT_() };
+  if (String(r.xacNhan || '').trim().toUpperCase() !== 'CHỐT') throw new Error('Gõ đúng chữ CHỐT để xác nhận');
+  const sl = saoLuuSupabase(); let soDong = 0; const da = [];
+  [].concat(r.xoa || []).forEach(function (t) { if (KHONG_BAO_GIO_XOA.indexOf(t) >= 0 || bang.indexOf(t) < 0) return; const n = sbM_('gl_may_xoa_bang', { p_bang: t, p_nguoi: u.ten }); if (n) { soDong += n; da.push(t); } });
+  const p = PropertiesService.getScriptProperties(); const url = 'https://drive.google.com/file/d/' + sl.tep;
+  p.setProperty('THU_NGHIEM_CHOT', bayGio_()); p.setProperty('THU_NGHIEM_SAO_LUU', url);
+  ghi_(vh_(), 'NhatKyThayDoi', { 'Thời điểm': bayGio_(), 'Người': u.ten, 'Trang': '(nhiều trang)', 'Mã bản ghi': 'CHOT_THU_NGHIEM', 'Trường': da.join(', '), 'Giá trị cũ': soDong + ' dòng', 'Giá trị mới': 'Đã xóa (Supabase, xóa mềm)', 'Lý do': 'Chốt thử nghiệm' });
+  return { saoLuu: url, soDong: soDong, bang: da, tt: thuNghiemTT_() };
+}
+/* ================= CHUYỂN CHÍNH THỨC (chạy 1 lần trong trình soạn) =================
+   1) dọn dữ liệu chạy thử của bản /sb/  2) đồng bộ đủ Sheet → Supabase  3) bật chính thức (từ giây này mọi ghi vào Supabase)
+   4) đồng bộ lần cuối những gì ghi vào Sheet trong lúc chuyển, KHÔNG đè dòng đã sửa trên Supabase sau mốc  5) đối chiếu + sao lưu.
+   Lỗi ở bước 1–2 thì dừng, bản chính thức vẫn chạy Sheet như cũ. */
+function chuyenChinhThuc() {
+  const p = PropertiesService.getScriptProperties();
+  if (sbChinhThuc_()) throw new Error('Đã chuyển chính thức rồi');
+  if (!sbCo_()) throw new Error('Chưa có khóa máy chủ Supabase');
+  const log = function (x) { Logger.log(x); p.setProperty('SB_CHINH_THUC_NHAT_KY', (p.getProperty('SB_CHINH_THUC_NHAT_KY') || '') + bayGio_() + ' ' + x + '\n'); };
+  p.deleteProperty('SB_CHUYEN'); p.deleteProperty('SB_CHINH_THUC_NHAT_KY');
+  const don = sbM_('gl_may_don_thu', {}); log('Dọn dữ liệu chạy thử: ' + JSON.stringify(don));
+  chuyenSupabase(null, true); log('Đồng bộ lần 1 xong');
+  const moc = new Date().toISOString();
+  p.setProperty('SB_CHINH_THUC', '1'); p.setProperty('SB_CHINH_THUC_LUC', moc); KHO_ = 'sb';
+  sbM_('gl_may_dat_chinh_thuc', { p_bat: true }); log('ĐÃ BẬT CHÍNH THỨC lúc ' + moc + ' → chạy tiếp dongBoSauMoc');
+}
+/* chạy ngay sau chuyenChinhThuc: lấy nốt dòng ghi vào Sheet trong lúc chuyển (không đè dòng đã sửa trên Supabase sau mốc), rồi đối chiếu */
+function dongBoSauMoc() {
+  const p = PropertiesService.getScriptProperties(); const moc = p.getProperty('SB_CHINH_THUC_LUC');
+  if (!sbChinhThuc_() || !moc) throw new Error('Chưa bật chính thức');
+  const log = function (x) { Logger.log(x); p.setProperty('SB_CHINH_THUC_NHAT_KY', (p.getProperty('SB_CHINH_THUC_NHAT_KY') || '') + bayGio_() + ' ' + x + '\n'); };
+  p.deleteProperty('SB_CHUYEN'); chuyenSupabase(moc, true); log('Đồng bộ sau mốc xong');
+  const dc = doiChieuSupabase(); log('Đối chiếu: ' + dc.trang + ' trang, ' + dc.dong + ' dòng, lệch ' + dc.lech.length + (dc.lech.length ? ': ' + dc.lech.join('; ') : ''));
+  return dc;
+}
+/* ================= QUAY LẠI GOOGLE SHEET (phương án dự phòng) =================
+   Tạo file Sheet MỚI từ toàn bộ dữ liệu Supabase (giữ thứ tự cột cũ), trỏ máy chủ sang file mới, tắt chính thức.
+   File Sheet cũ không bị đụng tới. */
+function quayVeSheet() {
+  const p = PropertiesService.getScriptProperties(); const cu = vh_();
+  const moi = SpreadsheetApp.create('GreenLog_DuLieuVanHanh_tuSupabase_' + Utilities.formatDate(new Date(), TZ, 'yyyyMMdd-HHmm'));
+  try { const f = DriveApp.getFileById(moi.getId()); const cha = DriveApp.getFileById(cu.getId()).getParents(); if (cha.hasNext()) f.moveTo(cha.next()); } catch (e) { /* để ở thư mục gốc */ }
+  const dc = sbM_('gl_may_doi_chieu', {}); let n = 0; const ds = [];
+  Object.keys(dc).filter(function (t) { return t.indexOf('nen_') !== 0; }).forEach(function (t) {
+    let rows = []; let tu = 0;
+    for (let i = 0; i < 50; i++) { const lo = sbM_('gl_may_doc', { p_bang: t, p_tu: tu, p_so: 5000 }) || []; rows = rows.concat(lo); if (lo.length < 5000) break; tu = lo[lo.length - 1][2]; }
+    const shCu = cu.getSheetByName(t);
+    let h = shCu && shCu.getLastColumn() ? shCu.getRange(1, 1, 1, shCu.getLastColumn()).getDisplayValues()[0].filter(String) : [];
+    rows.forEach(function (x) { Object.keys(x[1]).forEach(function (k) { if (h.indexOf(k) < 0) h.push(k); }); });
+    if (!h.length) return;
+    const sh = moi.insertSheet(t); sh.getRange(1, 1, 1, h.length).setValues([h]).setFontWeight('bold'); sh.setFrozenRows(1);
+    if (rows.length) sh.getRange(2, 1, rows.length, h.length).setNumberFormat('@').setValues(rows.map(function (x) { return h.map(function (k) { return x[1][k] == null ? '' : String(x[1][k]); }); }));
+    n += rows.length; ds.push(t);
+  });
+  const s1 = moi.getSheetByName('Sheet1') || moi.getSheetByName('Trang tính1'); if (s1 && moi.getSheets().length > 1) moi.deleteSheet(s1);
+  p.setProperty('VANHANH_ID_TRUOC_QUAY_VE', cu.getId()); p.setProperty('VANHANH_ID', moi.getId()); p.setProperty('SB_CHINH_THUC', '0');
+  try { sbM_('gl_may_dat_chinh_thuc', { p_bat: false }); } catch (e) { /* bỏ qua */ }
+  Logger.log('Đã quay về Google Sheet: ' + ds.length + ' trang, ' + n + ' dòng → ' + moi.getUrl()); return { url: moi.getUrl(), trang: ds.length, dong: n };
 }

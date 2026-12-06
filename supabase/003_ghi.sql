@@ -6,6 +6,13 @@ alter table gl.cau_hinh enable row level security;
 insert into gl.cau_hinh (k, v) select key, value from jsonb_each('{"cot_nguoi":["Người thêm","Người ghi","Người tạo","Người tick","Người phun","Người báo","Người chấm","Người đọc","Người đăng ký","Người đề xuất","Người lập","Người phát hiện","Người tuần tra","Người kích hoạt","Người"],"cot_gio":["Giờ thêm","Giờ ghi","Giờ tạo","Giờ tick","Giờ đăng ký","Thời điểm","Ngày giờ","Kích hoạt lúc","Cập nhật gần nhất"],"ma_so":{"ViecPhatSinh":["Mã PS","PS"],"Hop":["Mã họp","H"],"DaoTao":["Mã ĐT","ĐT"],"ThuVienSOP":["Mã SOP","SOP"],"Phieu":["Mã phiếu","P"],"DichHai":["Mã DH","DH"],"NhatKyPhunBon":["Mã NK","NK"],"SuKien":["Mã SK","SK"],"DuAn":["Mã DA","DA"],"TuanTra":["Mã tuần tra","TT"],"ViecLapLai":["Mã LL","LL"],"CongNhanDangKy":["Mã ĐK","ĐK"],"DeXuatThuoc":["Mã ĐX","ĐX"],"KeHoachTuan":["Mã KHT","KT"],"KeHoachDinhKy":["Mã KH","KH"],"CongThucPha":["Mã CT","CT"],"PhieuSuaCong":["Mã phiếu","SC"],"CanhBaoBao":["Mã đợt","BAO"]},"cot_anh":{"Tuoi":"Ảnh","ViecHangNgay":"Ảnh","VeSinhBien":"Ảnh","KiemTraBien":"Ảnh","CayNoiThat":"Ảnh","PhanCompost":"Ảnh","VuonUom":"Ảnh","VuonUomNoiThat":"Ảnh","DongHoNuoc":"Ảnh","ThuHoach":"Ảnh cân","NhatKyPhunBon":"Ảnh","SoTrongCay":"Ảnh","TuiThuocDua":"Ảnh","BaoTriMay":"Ảnh","DichHai":"Ảnh","BatThuong":"Ảnh"},"nha_thau_ghi":["BaoCaoTuan","KeHoachTuan","KhoKhan","DaoTaoDeXuat","DaoTao","DaoTaoDiemDanh","KetQuaThi","SOPDoc"]}'::jsonb)
 on conflict (k) do update set v = excluded.v;
 
+create table if not exists gl.su_kien (id bigserial primary key, luc timestamptz not null default now(), loai text not null, bang text not null,
+  khoa jsonb, du_lieu jsonb, nguoi text);
+alter table gl.su_kien enable row level security;
+-- bảng có thông báo sau khi ghi/sửa (giống sauGhi_ / sauSua_ của máy chủ)
+create or replace function gl.bang_thong_bao(p text) returns text[] language sql immutable as $$
+  select case p when 'ghi' then array['CongNhanDangKy','DeXuatThuoc','DichHai','NhatKyPhunBon','BatThuong','VuonRau'] else array['BatThuong','DichHai'] end $$;
+
 create or replace function gl.cfg(p text) returns jsonb language sql stable as $$ select v from gl.cau_hinh where k = p $$;
 create or replace function gl.bay_gio() returns text language sql stable as $$ select to_char(now() at time zone 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD HH24:MI:SS') $$;
 create or replace function gl.hom_nay() returns text language sql stable as $$ select to_char(now() at time zone 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD') $$;
@@ -110,6 +117,9 @@ begin
   execute format($f$ with ins as (insert into gl.%I (khoa, stt, du_lieu, nguon, sua_boi)
       select gen_random_uuid()::text, nextval('gl.stt_moi'), x, 'app', $2 from jsonb_array_elements($1) with ordinality e(x, i) order by i returning khoa, stt)
     select array_agg(khoa order by stt) from ins $f$, p_bang) into khoa_moi using moi, u.ten;
+  if p_bang = any (gl.bang_thong_bao('ghi')) then
+    insert into gl.su_kien (loai, bang, du_lieu, nguoi) select 'ghi', p_bang, x, u.ten from jsonb_array_elements(moi) x;
+  end if;
   kq := jsonb_build_object('data', case when p_nhieu then moi else moi->0 end);
   if p_cid is not null then
     insert into gl.lenh (cid, ket_qua) values (p_cid, kq || jsonb_build_object('hoan', 'SB:' || p_cid)) on conflict do nothing;
@@ -130,6 +140,7 @@ begin
   if to_regclass(format('gl.%I', p_bang)) is null then n := 0; else
     execute format('update gl.%I set du_lieu = du_lieu || $1, sua_luc = now(), sua_boi = $2, phien_ban = phien_ban + 1 where %s', p_bang, gl.dieu_kien(p_khoa)) using doi, u.ten;
     get diagnostics n = row_count; end if;
+  if n > 0 and p_bang = any (gl.bang_thong_bao('sua')) then insert into gl.su_kien (loai, bang, khoa, du_lieu, nguoi) values ('sua', p_bang, p_khoa, doi, u.ten); end if;
   if p_ly_do is not null and p_ly_do <> '' then
     perform gl.tao_bang('NhatKyThayDoi');
     insert into gl."NhatKyThayDoi" (khoa, stt, du_lieu, nguon, sua_boi) values (gen_random_uuid()::text, nextval('gl.stt_moi'),

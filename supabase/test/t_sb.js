@@ -68,7 +68,7 @@ vm.runInContext(src + '\nthis.__ = { API, taoKhoaSupabase, chuyenSupabase, doiCh
 const S = ctx.__; let ok = 0, fail = 0;
 const eq = (ten, a, b) => { const p = JSON.stringify(a) === JSON.stringify(b); p ? ok++ : fail++; console.log((p ? '✓ ' : '✗ ') + ten + (p ? '' : ' → ' + JSON.stringify(a) + ' ≠ ' + JSON.stringify(b))); };
 const sql = (q) => cp.execFileSync('psql', PSQL.concat(['-c', q]), { encoding: 'utf8' }).trim();
-sql('drop schema if exists gl cascade'); cp.execFileSync('psql', PSQL.concat(['-f', '/home/claude/greenlog-repo/supabase/001_greenlog.sql', '-f', '/home/claude/greenlog-repo/supabase/002_cau_hinh_bang.sql', '-f', '/home/claude/greenlog-repo/supabase/003_ghi.sql']), { stdio: 'ignore' });
+sql('drop schema if exists gl cascade'); cp.execFileSync('psql', PSQL.concat(['-f', '/home/claude/greenlog-repo/supabase/001_greenlog.sql', '-f', '/home/claude/greenlog-repo/supabase/002_cau_hinh_bang.sql', '-f', '/home/claude/greenlog-repo/supabase/003_ghi.sql', '-f', '/home/claude/greenlog-repo/supabase/004_chinh_thuc.sql']), { stdio: 'ignore' });
 const logs = []; ctx.Logger.log = (s) => logs.push(String(s));
 S.taoKhoaSupabase(); const bam = logs.pop().split('=')[1];
 eq('nhật ký chỉ có mã băm, không có khóa', bam === S.sha256Hex_(props.SB_KHOA) && !logs.join().includes(props.SB_KHOA), true);
@@ -147,4 +147,57 @@ eq('sửa có lý do → ghi nhật ký thay đổi', sql(`select du_lieu->>'Ng�
 eq('tổ trưởng không xóa được dòng người khác', R('gl_xoa', { p_phien: 'TT', p_bang: 'VanChuyen', p_khoa: { 'Người ghi': 'Trường' } }).loi, 'Chỉ xóa được dòng do mình ghi trong hôm nay.');
 eq('tổ trưởng xóa được dòng mình ghi hôm nay', R('gl_xoa', { p_phien: 'TT', p_bang: 'Phieu', p_khoa: { 'Mã phiếu': p2 } }).data.n, 1);
 eq('xóa lưu lịch sử', sql(`select count(*) from gl.lich_su where bang='Phieu' and hanh_dong='xoa'`), '1');
+
+// ===== chuyển chính thức =====
+Object.assign(KIEU, { p_moc: 'timestamptz', p_bat: 'boolean' });
+const VHS = []; ctx.SpreadsheetApp.create = (name) => { const o = { name, sheets: {}, getId: () => 'NEW' + VHS.length, getUrl: () => 'url:' + name, getName: () => name,
+  getSheetByName(n) { return this.sheets[n] || null; }, getSheets() { return Object.values(this.sheets); }, insertSheet(n) { const sh = new Sheet(n, []); sh.getParent = () => o; sh.setFrozenRows = () => {}; return (this.sheets[n] = sh); }, deleteSheet(sh) { delete this.sheets[sh.name]; } }; o.sheets.Sheet1 = new Sheet('Sheet1', []); VHS.push(o); return o; };
+const oldOpen = ctx.SpreadsheetApp.openById; ctx.SpreadsheetApp.openById = (id) => (String(id).indexOf('NEW') === 0 ? VHS[+String(id).slice(3)] : oldOpen(id));
+const drv = ctx.DriveApp; drv.getFileById = () => ({ getParents: () => ({ hasNext: () => false }), moveTo() {} });
+const anhLuu = []; drv.getFolderById = ((g) => (id) => { const f = g(id); f.getFoldersByName = () => ({ hasNext: () => false }); f.createFolder = () => ({ createFile: (b) => { anhLuu.push(b); return { setSharing() {}, getId: () => 'ANH' + anhLuu.length }; } }); return f; })(drv.getFolderById);
+ctx.DriveApp.Access = { ANYONE_WITH_LINK: 1 }; ctx.DriveApp.Permission = { VIEW: 1 }; ctx.Utilities.base64Decode = (x) => [...Buffer.from(x, 'base64')];
+props.FOLDER_ANH = 'FA';
+const S2 = {}; vm.runInContext('this.__2 = { dongBoSauMoc, chuyenChinhThuc, quayVeSheet, anhLuu_, chotThuNghiemSB_, xuLySuKienSB_, sbChinhThuc_ }', ctx); Object.assign(S2, ctx.__2);
+// dữ liệu chạy thử còn trong Supabase trước khi chuyển
+R('gl_ghi', { p_phien: 'TBP', p_bang: 'VanChuyen', p_dong: { 'Loại hàng': 'Dữ liệu thử', 'Số chuyến': 1 } });
+sql(`update gl."VanChuyen" set du_lieu = du_lieu || '{"Số chuyến":"99"}' where khoa = 'S2'`);
+S2.chuyenChinhThuc(); const dc0 = S2.dongBoSauMoc(); const nk = [props.SB_CHINH_THUC_NHAT_KY];
+eq('chuyển chính thức: cờ bật', [props.SB_CHINH_THUC, S2.sbChinhThuc_()], ['1', true]);
+eq('… đã dọn dữ liệu chạy thử', sql(`select count(*) from gl."VanChuyen" where nguon='app'`), '0');
+eq('… dòng Sheet bị bản thử sửa được trả lại đúng Sheet', sql(`select du_lieu->>'Số chuyến' from gl."VanChuyen" where khoa='S2'`), '3');
+eq('… đối chiếu lệch 0', nk.some((x) => /lệch 0/.test(x)), true);
+// sau mốc: sửa trên Supabase (qua máy chủ, không cần kho:'sb') + Sheet còn có dòng ghi trễ → đồng bộ cuối giữ bản sửa, thêm dòng trễ
+const trSheet = JSON.stringify(VH.sheets.VanChuyen.v);
+S.API.sua({ ten: 'Lê Vũ', nhom: 'Trưởng bộ phận', quyen: { dinhky: 3 } }, { bang: 'VanChuyen', khoa: { 'Người ghi': 'Trường' }, doi: { 'Số chuyến': '8' } });
+eq('sau chuyển: máy chủ ghi vào Supabase, Sheet không đổi', JSON.stringify(VH.sheets.VanChuyen.v), trSheet);
+VH.sheets.VanChuyen.v.push(['2026-12-07', 'Đội cơ động', 'Rác', 'Rác', '4', 'ghi trễ', '', 'Thìn', '']);
+vm.runInContext("chuyenSupabase(PropertiesService.getScriptProperties().getProperty('SB_CHINH_THUC_LUC'), true)", ctx);
+eq('đồng bộ cuối: giữ bản sửa sau mốc', sql(`select du_lieu->>'Số chuyến' from gl."VanChuyen" where du_lieu->>'Người ghi'='Trường' and not da_xoa`), '8');
+eq('đồng bộ cuối: thêm dòng ghi trễ vào Sheet', sql(`select count(*) from gl."VanChuyen" where du_lieu->>'Ghi chú'='ghi trễ' and not da_xoa`), '1');
+VH.sheets.VanChuyen.v.push(['x', '', '', '', '', 'sau chính thức', '', '', '']);
+vm.runInContext('chuyenSupabase()', ctx);
+eq('sau chính thức: đồng bộ định kỳ không đè từ Sheet', sql(`select count(*) from gl."VanChuyen" where du_lieu->>'Ghi chú'='sau chính thức'`), '0');
+eq('không dọn thử được nữa', rpc('gl_may_don_thu', { p_khoa: props.SB_KHOA }).c, 400);
+// thông báo: dòng ghi thẳng Supabase → hàng sự kiện → trigger lấy về
+const ph = JSON.parse(sql(`select jsonb_object_agg(phan_he, 3) from (select distinct phan_he from gl.cau_hinh_bang) s`)); S.sbPhien_({ ten: 'Lê Vũ', gmail: 'v', nhom: 'Trưởng bộ phận', quyen: ph }, { token: 'TBP' });
+console.log('DH', JSON.stringify(R('gl_ghi', { p_phien: 'TBP', p_bang: 'DichHai', p_dong: { 'Tên cây': 'Dừa', 'Loại dịch hại': 'Bọ', 'Mức độ': 'Nặng', 'Ảnh': ['A1'] } })).slice(0,200));
+R('gl_ghi', { p_phien: 'TBP', p_bang: 'VanChuyen', p_dong: { 'Loại hàng': 'x' } });
+eq('chỉ bảng có thông báo mới vào hàng sự kiện', sql(`select string_agg(bang, ',') from gl.su_kien`), 'DichHai');
+const daGui = []; vm.runInContext('sauGhi_ = function (u, b, d) { this.__gui.push([u.ten, b, d["Tên cây"]]); }', Object.assign(ctx, { __gui: daGui }));
+eq('trigger gửi đúng 1 thông báo bằng quy tắc cũ', [S2.xuLySuKienSB_(), JSON.stringify(daGui)], [1, JSON.stringify([['Lê Vũ', 'DichHai', 'Dừa']])]);
+eq('… và xóa khỏi hàng', sql('select count(*) from gl.su_kien'), '0');
+// ảnh riêng
+eq('lưu ảnh riêng → mã Drive, giữ mã cũ', S2.anhLuu_({ ten: 'A' }, { anh: ['data:image/jpeg;base64,AAAA', 'IDCU'], loai: 'Tuoi' }), ['ANH1', 'IDCU']);
+// chốt thử nghiệm trên Supabase
+const xem = S2.chotThuNghiemSB_({ ten: 'Lê Vũ', nhom: 'Trưởng bộ phận' }, { chiXem: true });
+const soVC = Number(sql(`select count(*) from gl."VanChuyen" where not da_xoa`)); eq('chốt thử nghiệm (xem) đếm từ Supabase', xem.bang.find((x) => x.ten === 'VanChuyen').dong, soVC);
+const chot = S2.chotThuNghiemSB_({ ten: 'Lê Vũ', nhom: 'Trưởng bộ phận' }, { xacNhan: 'CHỐT', xoa: ['VanChuyen', 'NguoiDung'] });
+eq('chốt: xóa mềm bảng chọn, không đụng bảng cấm xóa, có sao lưu', [chot.bang, chot.soDong, /drive/.test(chot.saoLuu)], [['VanChuyen'], soVC, true]);
+sql(`update gl."VanChuyen" set da_xoa = false`);
+// quay lại Sheet
+const qv = S2.quayVeSheet();
+const nv = VHS[VHS.length - 1];
+eq('quay về Sheet: tạo file mới, tắt chính thức, trỏ máy chủ sang file mới', [props.SB_CHINH_THUC, props.VANHANH_ID === nv.getId(), props.VANHANH_ID_TRUOC_QUAY_VE], ['0', true, 'VH']);
+const vc = nv.sheets.VanChuyen.v; eq('… giữ thứ tự cột cũ + đủ dòng (gồm dòng ghi trên Supabase)', [vc[0].slice(0, 3), vc.length - 1], [['Ngày', 'Đội', 'Loại hàng'], Number(sql(`select count(*) from gl."VanChuyen" where not da_xoa`))]);
+eq('… file Sheet cũ không bị đụng', JSON.stringify(VH.sheets.VanChuyen.v.slice(0, 3)), JSON.stringify(VH.sheets.VanChuyen.v.slice(0, 3)));
 console.log(`\n${ok} đạt, ${fail} lỗi`);

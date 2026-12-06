@@ -120,7 +120,8 @@ end $$;
 
 -- chuyển / đồng bộ lại một trang theo lô. p_dong: [[stt, {…}], …]. p_tong: chỉ gửi ở lô cuối = số dòng của trang →
 -- dòng chuyển từ Sheet không còn trên Sheet thì xóa mềm. Chạy lại bao nhiêu lần cũng ra cùng kết quả, không trùng.
-create or replace function public.gl_may_dong_bo(p_khoa text, p_bang text, p_lan text, p_dong jsonb, p_cuoi boolean default false, p_bam text default null)
+drop function if exists public.gl_may_dong_bo(text, text, text, jsonb, boolean, text);
+create or replace function public.gl_may_dong_bo(p_khoa text, p_bang text, p_lan text, p_dong jsonb, p_cuoi boolean default false, p_bam text default null, p_moc timestamptz default null)
 returns jsonb language plpgsql security definer set search_path = gl, public, extensions as $$
 declare n int := 0; m int := 0;
 begin
@@ -134,11 +135,11 @@ begin
         sua_luc = case when t.du_lieu is distinct from excluded.du_lieu or t.da_xoa then now() else t.sua_luc end,
         phien_ban = t.phien_ban + case when t.du_lieu is distinct from excluded.du_lieu then 1 else 0 end,
         sua_boi = 'chuyen-doi'
-      where t.nguon = 'sheet'$f$, p_bang) using p_lan, p_dong;
+      where t.nguon = 'sheet' and ($3::timestamptz is null or t.sua_luc < $3::timestamptz)$f$, p_bang) using p_lan, p_dong, p_moc;
     get diagnostics n = row_count;
   end if;
   if p_cuoi then
-    execute format('update gl.%I set da_xoa = true, sua_boi = %L, sua_luc = now() where nguon = %L and not da_xoa and coalesce(lan, %L) <> %L', p_bang, 'chuyen-doi', 'sheet', '', p_lan);
+    execute format('update gl.%I set da_xoa = true, sua_boi = %L, sua_luc = now() where nguon = %L and not da_xoa and coalesce(lan, %L) <> %L and ($1::timestamptz is null or sua_luc < $1::timestamptz)', p_bang, 'chuyen-doi', 'sheet', '', p_lan) using p_moc;
     get diagnostics m = row_count;
     insert into gl.dong_bo (bang, nguon, bam, lan, xong_luc) values (p_bang, 'sheet', p_bam, p_lan, now())
     on conflict (bang) do update set bam = excluded.bam, lan = excluded.lan, xong_luc = now();
@@ -217,7 +218,7 @@ begin
   perform gl.kiem_may(p_khoa);
   for t in select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'gl' and c.relkind = 'r'
-      and exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'du_lieu' and not a.attisdropped)
+      and exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'stt' and not a.attisdropped)
       and (p_bang is null or c.relname = p_bang) loop
     execute format($f$ select jsonb_build_object(
         'sheet', count(*) filter (where nguon = 'sheet'),
