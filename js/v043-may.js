@@ -13,48 +13,42 @@
 
   /* trạng thái máy: lượt đang mở (nếu có), các lượt hôm nay, số đồng hồ cuối */
   G.kubota = async () => {
-    const [luot, chuyen] = await Promise.all([G.doc('KubotaLuot', { 'Ngày': { tu: G.congNgay(hn(), -60) } }).catch(() => []), G.doc('KubotaChuyen', { 'Ngày': hn() }).catch(() => [])]);
-    const mo = luot.filter((x) => x['Trạng thái'] === 'Đang dùng').slice(-1)[0] || null;
-    const homNay = luot.filter((x) => x['Ngày'] === hn());
-    const dongHo = luot.map((x) => +x['Đồng hồ trả'] || +x['Đồng hồ nhận'] || 0).reduce((a, b) => Math.max(a, b), 0);
-    return { mo, homNay, luot, chuyen, dongHo };
+    const [luot, chuyen, sc] = await Promise.all([G.doc('KubotaLuot', { 'Ngày': { tu: G.congNgay(hn(), -120) } }).catch(() => []), G.doc('KubotaChuyen', { 'Ngày': hn() }).catch(() => []),
+      G.doc('MaySangCat', { 'Ngày': { tu: G.congNgay(hn(), -120) } }).catch(() => [])]);
+    if (G.DH) await G.DH.nap().catch(() => {});
+    const ds = G.kbChuan ? G.kbChuan(luot, sc) : luot; // nâng cấp 11: số đồng hồ đọc theo cấu hình (0,1 giờ), tính chênh lệch, bất thường
+    const mo = ds.filter((x) => x['Trạng thái'] === 'Đang dùng').slice(-1)[0] || null;
+    const homNay = ds.filter((x) => x['Ngày'] === hn());
+    const ht = G.kbHienTai ? G.kbHienTai(ds) : null;
+    return { mo, homNay, luot: ds, chuyen, sc, ht, dongHo: ht ? ht.tich : 0 };
   };
   /* dòng ngắn cho nơi khác (Hôm nay của anh Pháp, Tổng quan) */
   G.kubotaNgan = async () => { const k = await G.kubota(); return k.mo ? `🔴 Đang dùng · ${String(k.mo['Người']).split(' ').slice(-1)[0]} · từ ${k.mo['Giờ nhận']}` : '🟢 Máy rảnh'; };
 
-  const formDongHo = (tieuDe, goiY, them) => new Promise((ok) => {
-    G.hop(tieuDe, `<p class="mo" style="margin-top:0">Chụp đồng hồ giờ máy Kubota, ghi số giờ đang hiện.</p><div id="f"></div><button class="nut chinh rong" id="l">Lưu</button>`, (o, dong) => {
-      const lay = G.form(o.querySelector('#f'), [{ k: 'dh', nhan: 'Số giờ trên đồng hồ', loai: 'so', bb: true, gt: goiY || '' }, { k: 'anh', nhan: 'Ảnh đồng hồ giờ máy', loai: 'anh', toiDa: 1 }].concat(them || []));
-      o.querySelector('#l').onclick = () => { try { const v = lay(); if (!v.anh || !v.anh.length) throw new Error('Cần ảnh đồng hồ'); dong(); ok(v); } catch (e) { bao(e.message, true); } };
-    });
-    const kt = setInterval(() => { if (!document.querySelector('.lop-phu #f')) { clearInterval(kt); ok(null); } }, 400);
-  });
-
+  /* nâng cấp 11: nhận/trả máy — chụp trực tiếp đồng hồ, ghi số có dấu chấm, đối chiếu lần trả trước, cho lưu tạm khi thiếu ảnh (đánh dấu thiếu minh chứng) */
   async function nhanMay(k) {
-    const v = await formDongHo(k.mo ? 'Nhận bàn giao Kubota từ ' + k.mo['Người'] : 'Nhận máy Kubota', k.dongHo || ''); if (!v) return;
-    const g = gio(); const dh = +v.dh;
-    if (k.mo) { // bàn giao: lượt trước tự đóng bằng số đồng hồ của người nhận
-      const sg = Math.max(0, Math.round((dh - (+k.mo['Đồng hồ nhận'] || dh)) * 10) / 10);
-      await API.goi('sua', { bang: 'KubotaLuot', khoa: { 'Mã': k.mo['Mã'] }, doi: { 'Trạng thái': 'Đã trả', 'Giờ trả': g, 'Đồng hồ trả': dh, 'Ảnh trả': v.anh.join(' | '), 'Số giờ': sg, 'Bàn giao cho': S.u.ten } });
+    const DH = G.DH; const v = await G.kbForm({ tieuDe: k.mo ? 'Nhận bàn giao Kubota từ ' + k.mo['Người'] : 'Nhận máy Kubota', loai: 'nhan', nhanTu: k.mo ? k.mo['Người'] : '', truoc: k.mo && isFinite(k.mo._nhan) ? { h: k.mo._nhan, raw: k.mo._nhanRaw, luc: k.mo._luc, r: k.mo } : k.ht }); if (!v) return;
+    const g = gio(); const ngay = hn(); const raw = v.raw; const hFmt = DH.fmt('KB', v.h);
+    if (k.mo) { // bàn giao: lượt trước tự đóng bằng số đồng hồ của người nhận (ảnh là ảnh của người nhận, ghi rõ nguồn)
+      await API.goi('sua', { bang: 'KubotaLuot', khoa: { 'Mã': k.mo['Mã'] }, doi: { 'Trạng thái': 'Đã trả', 'Ngày trả': ngay, 'Giờ trả': g, 'Người trả': k.mo['Người'], 'Đồng hồ trả': raw, 'Giờ máy trả': hFmt, 'Ảnh trả': v.anh,
+        'Nguồn ảnh trả': v.anh.length ? 'Bàn giao: ảnh lúc ' + S.u.ten + ' nhận máy' : '', 'Số giờ': isFinite(k.mo._nhan) ? DH.fmt('KB', v.h - k.mo._nhan) : '', 'Bàn giao cho': S.u.ten, 'Thiếu minh chứng': v.thieu ? v.thieu.replace('nhận', 'trả (bàn giao)') : '' } });
     }
-    let lech = 0; let keoSang = 0;
-    if (!k.mo && k.dongHo && dh - k.dongHo >= 0.2) {
-      const truoc = k.luot.filter((x) => (+x['Đồng hồ trả'] || +x['Đồng hồ nhận'] || 0) === k.dongHo).slice(-1)[0] || {};
-      const tuNgay = truoc['Ngày'] || '';
-      const sc = await G.doc('MaySangCat', { 'Ngày': { tu: tuNgay || G.congNgay(hn(), -60) } }).catch(() => []);
-      keoSang = Math.round(sc.filter((x) => x['Máy'] === 'H.Barber' && x['Bảo trì'] === 'Vận hành' && (x['Ngày'] > tuNgay || String(x['Giờ bắt đầu']) >= String(truoc['Giờ trả'] || truoc['Giờ nhận'] || ''))).reduce((a, x) => a + (+x['Số giờ'] || 0), 0) * 10) / 10;
-      lech = Math.max(0, Math.round((dh - k.dongHo - keoSang) * 10) / 10); if (lech < 0.2) lech = 0;
-    }
-    await API.goi('ghi', { bang: 'KubotaLuot', dong: { 'Mã': G.ma('KB'), 'Ngày': hn(), 'Người': S.u.ten, 'Giờ nhận': g, 'Đồng hồ nhận': dh, 'Ảnh nhận': v.anh.join(' | '), 'Trạng thái': 'Đang dùng',
-      'Nhận bàn giao từ': k.mo ? k.mo['Người'] : '', 'Giờ chạy không ghi': lech || '', 'Đồng hồ trước': k.mo ? '' : (k.dongHo || ''), 'Giờ kéo sàng cát': keoSang || '' } });
-    bao(k.mo ? `Đã nhận bàn giao · đã báo ${k.mo['Người']} và tổ trưởng` : 'Đã nhận máy'); G.taiLai();
+    const tr = k.mo ? null : k.ht; const lech = tr ? v.h - tr.h : NaN;
+    await API.goi('ghi', { bang: 'KubotaLuot', dong: { 'Mã': G.ma('KB'), 'Ngày': ngay, 'Người': S.u.ten, 'Giờ nhận': g, 'Thiết bị': 'KB', 'Đồng hồ nhận': raw, 'Giờ máy nhận': hFmt, 'Ảnh nhận': v.anh, 'Nguồn ảnh nhận': v.nguon, 'Dấu ảnh nhận': v.dau || '',
+      'Trạng thái': 'Đang dùng', 'Nhận bàn giao từ': k.mo ? k.mo['Người'] : '', 'Đồng hồ trước': tr ? String(tr.raw) : '', 'Giờ máy trước': tr ? DH.fmt('KB', tr.h) : '', 'Chênh lệch trước lượt': isFinite(lech) ? DH.fmt('KB', lech) : '',
+      'Ghi chú nhận': v.gc || '', 'Thiếu minh chứng': v.thieu || '' } });
+    bao(k.mo ? `Đã nhận bàn giao · đã báo ${k.mo['Người']} và tổ trưởng` : isFinite(lech) && lech > DH.res('KB') + 1e-9 ? `Đã nhận máy · chênh ${DH.hien('KB', lech)} giờ so với lần trả trước, Trưởng bộ phận sẽ xem` : 'Đã nhận máy'); G.taiLai();
   }
   async function traMay(k) {
-    const v = await formDongHo('Trả máy Kubota', k.mo['Đồng hồ nhận'] || '', [{ k: 'dau', nhan: 'Đổ dầu diesel (lít, nếu có)', loai: 'so' }]); if (!v) return;
-    const dh = +v.dh; const g = gio();
-    if (dh < +k.mo['Đồng hồ nhận']) return bao('Số đồng hồ nhỏ hơn lúc nhận máy (' + k.mo['Đồng hồ nhận'] + ')', true);
-    await API.goi('sua', { bang: 'KubotaLuot', khoa: { 'Mã': k.mo['Mã'] }, doi: { 'Trạng thái': 'Đã trả', 'Giờ trả': g, 'Đồng hồ trả': dh, 'Ảnh trả': v.anh.join(' | '), 'Số giờ': Math.round((dh - (+k.mo['Đồng hồ nhận'])) * 10) / 10, 'Dầu (lít)': v.dau || '' } });
-    bao('Đã trả máy'); G.taiLai();
+    const DH = G.DH; const v = await G.kbForm({ tieuDe: 'Trả máy Kubota', loai: 'tra', nhan: k.mo, truoc: { h: k.mo._nhan, raw: k.mo._nhanRaw, luc: k.mo._luc, r: k.mo },
+      them: [{ k: 'cv', nhan: 'Công việc đã làm', loai: 'nhieu', ds: HANG.concat(['Kéo máy sàng H.Barber', 'Bảo trì, chạy thử']), gt: [...new Set(k.chuyen.filter((x) => x['Mã lượt'] === k.mo['Mã']).map((x) => x['Loại hàng']))] },
+        { k: 'tt', nhan: 'Tình trạng máy khi trả', loai: 'chips', ds: ['Bình thường', 'Cần kiểm tra', 'Hỏng, không chạy được'], bb: true, gt: 'Bình thường' },
+        { k: 'dau', nhan: 'Đổ dầu diesel (lít, nếu có)', loai: 'so' }] }); if (!v) return;
+    const g = gio();
+    await API.goi('sua', { bang: 'KubotaLuot', khoa: { 'Mã': k.mo['Mã'] }, doi: { 'Trạng thái': 'Đã trả', 'Ngày trả': hn(), 'Giờ trả': g, 'Người trả': S.u.ten, 'Đồng hồ trả': v.raw, 'Giờ máy trả': DH.fmt('KB', v.h), 'Ảnh trả': v.anh,
+      'Nguồn ảnh trả': v.nguon, 'Dấu ảnh trả': v.dau || '', 'Số giờ': DH.fmt('KB', v.h - k.mo._nhan), 'Dầu (lít)': v.dau || '', 'Công việc': (v.cv || []).join(', '), 'Tình trạng máy': v.tt, 'Ghi chú trả': v.gc || '',
+      'Thiếu minh chứng': [k.mo['Thiếu minh chứng'], v.thieu].filter(Boolean).join(' · ') } });
+    if (v.tt === 'Hỏng, không chạy được') bao('Đã trả máy · nhớ báo máy hỏng ở Kho & tài sản', true); else bao('Đã trả máy · lượt này ' + DH.hien('KB', v.h - k.mo._nhan) + ' giờ máy'); G.taiLai();
   }
   /* mục 101: sàng cát là phần riêng, 2 máy sàng Sand Man và H.Barber; Kubota chỉ ghi vận chuyển */
   const MAY_SANG = ['Sand Man', 'H.Barber'];
@@ -70,19 +64,18 @@
     const ch = k.mo ? k.chuyen.filter((x) => x['Mã lượt'] === k.mo['Mã']) : [];
     const dem = (h) => ch.filter((x) => x['Loại hàng'] === h).length;
     const btCuoi = (may) => sc.filter((x) => x['Máy'] === may && /Bảo trì|Sửa/.test(x['Bảo trì'] || '')).slice(-1)[0];
-    const btK = btCuoi('Kubota'); const dauTien = k.luot.map((x) => +x['Đồng hồ nhận']).filter((x) => x > 0).reduce((a, b) => Math.min(a, b), Infinity);
-    const dhBT = btK ? (k.luot.filter((x) => x['Ngày'] <= btK['Ngày']).map((x) => +x['Đồng hồ trả'] || 0).reduce((a, b) => Math.max(a, b), 0) || dauTien) : dauTien;
-    const gioK = isFinite(dhBT) ? Math.round((k.dongHo - dhBT) * 10) / 10 : 0;
+    /* nâng cấp 11: giờ máy chuẩn hóa, tích lũy (không đặt lại sau sửa chữa) */
+    const DH = G.DH; const btK = btCuoi('Kubota');
+    const ht = k.ht; const truocBT = btK ? k.luot.filter((x) => String(x['Ngày']) <= btK['Ngày'] && isFinite(x._tra)).pop() : null; const dau = k.luot.find((x) => isFinite(x._nhan));
+    const dhBT = truocBT ? DH.tichLuy('KB', truocBT._tra) : dau ? DH.tichLuy('KB', dau._nhan) : NaN;
+    const gioK = isFinite(dhBT) && ht ? Math.round((ht.tich - dhBT) * 10) / 10 : 0; const cbK = G.kbCanhBao(k.luot);
     const gioS = (may) => { const b = btCuoi(may); return Math.round(sc.filter((x) => x['Máy'] === may && laSang(x) && (!b || x['Ngày'] > b['Ngày'])).reduce((a, x) => a + (+x['Số giờ'] || 0), 0) * 10) / 10; };
     const khong = sc.find((x) => x['Ngày'] === hn() && x['Loại'] === 'Không sàng');
-    const soDH = (x) => +x['Đồng hồ trả'] || +x['Đồng hồ nhận'] || 0;
-    const lanTruoc = (x) => k.luot.filter((y) => y !== x && (y['Ngày'] < x['Ngày'] || (y['Ngày'] === x['Ngày'] && String(y['Giờ nhận']) < String(x['Giờ nhận'])))).sort((a, b) => soDH(a) - soDH(b)).slice(-1)[0];
-    const dhTruocCua = (x) => +x['Đồng hồ trước'] || (lanTruoc(x) ? soDH(lanTruoc(x)) : 0);
-    const chiTietLech = (x) => { // đồng hồ lần trước (dòng có số cao nhất trước lượt này) → số lúc nhận
-      const truoc = lanTruoc(x); const dhTruoc = dhTruocCua(x);
-      return `Đồng hồ lần ghi trước: <b>${dhTruoc || '—'}</b>${truoc ? ` (${esc(G.ngayVN(truoc['Ngày']))} · ${esc(truoc['Người'] || '')})` : ''} → lúc nhận lượt này: <b>${esc(x['Đồng hồ nhận'] || '—')}</b>${x['Giờ kéo sàng cát'] ? ` · đã trừ ${esc(x['Giờ kéo sàng cát'])} giờ kéo máy sàng H.Barber` : ''}. `; };
     const luotHTML = k.homNay.map((x) => { const c = k.chuyen.filter((y) => y['Mã lượt'] === x['Mã']); const tom = HANG.map((h) => [h, c.filter((y) => y['Loại hàng'] === h).length]).filter((y) => y[1]).map((y) => y[0] + ' ' + y[1]).join(', ');
-      return `<div class="muc"><div class="gian"><b>${esc(x['Giờ nhận'])}–${esc(x['Giờ trả'] || 'đang dùng')} · ${esc(x['Người'])}</b>${G.laAnhVu() ? ` <button class="nut nho" data-sdh="${esc(x['Mã'])}">✏️ Số đồng hồ</button>` : ''}<div class="mo">${x['Số giờ'] ? esc(x['Số giờ']) + ' giờ máy · ' : ''}${esc(tom || 'chưa ghi chuyến')}${x['Bàn giao cho'] ? ' · giao cho ' + esc(x['Bàn giao cho']) : ''}${x['Giờ chạy không ghi'] ? ` · <b style="color:var(--do)">⚠ ${esc(x['Giờ chạy không ghi'])} giờ máy chạy không ghi trước lượt này</b><div class="mo">${chiTietLech(x)}</div>` : ''}</div></div></div>`; }).join('');
+      const bt = x._bt.filter((b) => !/^Thiếu /.test(b));
+      return `<button type="button" class="muc kb-hn" data-ma="${esc(x['Mã'])}" style="text-align:left;width:100%"><div class="gian"><b>${esc(x['Giờ nhận'])}–${esc(x['Giờ trả'] || 'đang dùng')} · ${esc(x['Người'])}</b> <span class="chip ${x._xm === 'Có bất thường' ? 'do' : x._daXM ? 'xanh' : ''}">${esc(x._xm)}</span>
+        <div class="mo">${esc(DH.so('KB', x._nhan))} → ${x._mo ? '…' : esc(DH.so('KB', x._tra))}${isFinite(x._gio) ? ' · <b>' + esc(DH.hien('KB', x._gio)) + ' giờ máy</b>' : ''} · ${esc(tom || 'chưa ghi chuyến')}${x['Bàn giao cho'] ? ' · giao cho ' + esc(x['Bàn giao cho']) : ''}${x._thieu.length ? ' · thiếu ' + esc(x._thieu.join(', ')) : ''}</div>
+        ${bt.length ? `<div class="mo" style="color:var(--do)">⚠ ${esc(bt.join(' · '))}</div>` : ''}</div>›</button>`; }).join('');
     m.innerHTML = `<div class="luoi2 may2">
       <div class="the may-the"><div class="hang"><h2 class="gian" style="margin:0">🏖 Sàng cát</h2><span class="chip ${dangSang.length ? 'cam' : sangNay.length ? 'xanh' : ''}">${dangSang.length ? 'Đang sàng' : sangNay.length ? 'Đã sàng' : khong ? 'Không sàng' : 'Chưa sàng'}</span></div>
         ${dangSang.map((x) => `<div class="the the-mo" style="margin:8px 0"><b>${esc(x['Máy'])} đang sàng</b><div class="mo">${esc(x['Đoạn bãi'] || '')} · từ ${esc(x['Giờ bắt đầu'])} · ${esc(x['Người ghi'] || '')}</div>${dung ? `<button class="nut chinh rong" data-kts="${esc(x['Máy'])}|${esc(x['Giờ bắt đầu'])}" style="margin-top:8px">■ Kết thúc sàng ${esc(x['Máy'])}</button>` : ''}</div>`).join('')}
@@ -92,12 +85,13 @@
         <div class="mo">Bảo trì: ${MAY_SANG.map((x) => `${x} ${gioS(x)} giờ`).join(' · ')} từ lần trước · lịch ngày 10, 20, 30</div>
         ${dung ? '<button class="nut nho" id="xangS" style="margin-top:8px">⛽ Ghi đổ xăng máy sàng</button>' : ''}</div>
       <div class="the may-the" id="theKubota"><div class="hang"><h2 class="gian" style="margin:0">🚜 Kubota · vận chuyển</h2><span class="chip ${k.mo ? 'do' : 'xanh'}">${k.mo ? '🔴 Đang dùng' : '🟢 Máy rảnh'}</span></div>
-        ${k.mo ? `<div class="mo" style="margin:4px 0 8px">${esc(k.mo['Người'])} · từ ${esc(k.mo['Giờ nhận'])} · ${ch.length} chuyến${k.mo['Nhận bàn giao từ'] ? ' · nhận bàn giao từ ' + esc(k.mo['Nhận bàn giao từ']) : ''}</div>` : `<div class="mo" style="margin:4px 0 8px">Đồng hồ: ${k.dongHo || '—'} giờ</div>`}
+        ${k.mo ? `<div class="mo" style="margin:4px 0 8px">${esc(k.mo['Người'])} · từ ${esc(k.mo['Giờ nhận'])} · ${ch.length} chuyến${k.mo['Nhận bàn giao từ'] ? ' · nhận bàn giao từ ' + esc(k.mo['Nhận bàn giao từ']) : ''}</div>` : `<div class="mo" style="margin:4px 0 8px">Đồng hồ: <b>${ht ? esc(DH.so('KB', ht.h)) : '—'}</b>${ht ? ` · trả lần cuối ${esc(G.ngayVN(ht.luc.slice(0, 10)).slice(0, 5))} ${esc(ht.luc.slice(11))}` : ''}</div>`}
         ${dung && !k.mo ? '<button class="nut chinh rong" id="nhan" style="min-height:56px">Nhận máy</button>' : ''}
         ${dung && k.mo && !toi ? `<button class="nut rong" id="nhan" style="min-height:56px">Nhận bàn giao từ ${esc(String(k.mo['Người']).split(' ').slice(-1)[0])}</button>` : ''}
         ${toi ? `<div class="mo" style="margin:6px 0">Chạm 1 lần = 1 chuyến · bấm − nếu lỡ tay:</div><div class="luoi-chuyen">${HANG.map((h) => `<div class="o-chuyen-boc"><button type="button" class="o-chuyen" data-h="${esc(h)}"><b>${dem(h)}</b><span>${esc(h)}</span></button>${dem(h) ? `<button type="button" class="o-tru" data-tru="${esc(h)}" aria-label="Bớt 1 chuyến">−</button>` : ''}</div>`).join('')}</div>
           <button class="nut chinh rong" id="tra" style="margin-top:10px">Trả máy</button>` : ''}
-        <div class="mo" style="margin-top:10px">Bảo trì: ${gioK} / ${MOC_BT} giờ máy từ lần trước${gioK >= MOC_BT ? ' · <b style="color:var(--do)">đến hạn</b>' : ''} · lịch ngày 9, 19, 29</div></div></div>
+        <div class="mo" style="margin-top:10px">Bảo trì: ${gioK} / ${MOC_BT} giờ máy từ lần trước${gioK >= MOC_BT ? ' · <b style="color:var(--do)">đến hạn</b>' : ''} · lịch ngày 9, 19, 29</div>${cbK ? `<div class="mo" style="color:var(--do)">${esc(cbK)}</div>` : ''}
+        <a class="nut rong" href="#/kbnk" style="margin-top:8px">📒 Nhật ký vận hành</a></div></div>
       ${k.homNay.length ? `<h3 class="tieu-nhom">Kubota hôm nay (${k.homNay.length} lượt)</h3><div class="ds">${luotHTML}</div>` : ''}
       ${dung ? '<button class="nut" id="bt" style="margin-top:10px">🔧 Ghi bảo trì</button>' : ''}`;
     const q1 = (sel) => m.querySelector(sel);
@@ -113,17 +107,8 @@
       const ranh = MAY_SANG.filter((x) => !dangSang.some((y) => y['Máy'] === x));
       const lay = G.form(o.querySelector('#f'), [{ k: 'may', nhan: 'Máy sàng', loai: 'chips', ds: ranh, bb: true, gt: ranh[0] }, { k: 'bai', nhan: 'Khu vực bãi', loai: 'nhieu', ds: (S.dm.diemkhac || []).filter((x) => x.loai === 'Bãi biển').map((x) => x.ten), bb: true }]);
       o.querySelector('#l').onclick = (e) => chay(async () => { const v = lay(); await API.goi('ghi', { bang: 'MaySangCat', dong: { 'Ngày': '', 'Máy': v.may, 'Bảo trì': 'Vận hành', 'Giờ bắt đầu': gio(), 'Giờ kết thúc': '', 'Đoạn bãi': v.bai, 'Người ghi': '' } }); dong(); bao('Đã bắt đầu sàng · ' + v.may); G.taiLai(); }, e.target); });
-    /* Trưởng bộ phận sửa số đồng hồ nhập sai: tính lại số giờ và giờ chạy không ghi, lưu lý do vào nhật ký thay đổi */
-    m.querySelectorAll('[data-sdh]').forEach((b) => { b.onclick = () => { const x = k.luot.find((y) => y['Mã'] === b.dataset.sdh); if (!x) return;
-      G.hop('Sửa số đồng hồ Kubota', `<p class="mo" style="margin-top:0">${chiTietLech(x)}</p><div id="f"></div><button class="nut chinh rong" id="l">Lưu</button>`, (o, dong) => {
-        const lay = G.form(o.querySelector('#f'), [{ k: 'n', nhan: 'Đồng hồ lúc nhận', loai: 'so', bb: true, gt: x['Đồng hồ nhận'] || '' }, { k: 't', nhan: 'Đồng hồ lúc trả (bỏ trống nếu đang dùng)', loai: 'so', gt: x['Đồng hồ trả'] || '' },
-          { k: 'ld', nhan: 'Lý do sửa', loai: 'chu', bb: true, gt: 'Nhập sai số đồng hồ' }]);
-        o.querySelector('#l').onclick = (e) => chay(async () => { const v = lay(); const n = +v.n; const t = v.t === '' || v.t == null ? '' : +v.t;
-          if (t !== '' && t < n) throw new Error('Số lúc trả nhỏ hơn số lúc nhận');
-          const truoc = dhTruocCua(x); const lech = truoc ? Math.max(0, Math.round((n - truoc - (+x['Giờ kéo sàng cát'] || 0)) * 10) / 10) : 0;
-          const doi = { 'Đồng hồ nhận': n, 'Đồng hồ trả': t, 'Giờ chạy không ghi': lech >= 0.2 ? lech : '' }; if (t !== '') doi['Số giờ'] = Math.round((t - n) * 10) / 10;
-          await API.goi('sua', { bang: 'KubotaLuot', khoa: { 'Mã': x['Mã'] }, doi, lyDo: v.ld }); dong(); bao('Đã sửa số đồng hồ'); G.taiLai(); }, e.target);
-      }); }; });
+    /* nâng cấp 11: bấm một lượt → chi tiết (ảnh phóng to, xác minh, giải trình, điều chỉnh có lý do) */
+    m.querySelectorAll('.kb-hn').forEach((b) => { b.onclick = () => { const x = k.luot.find((y) => y['Mã'] === b.dataset.ma); if (x) G.kbChiTiet(x, { chuyen: k.chuyen }); }; });
     m.querySelectorAll('[data-kts]').forEach((b) => { b.onclick = () => { const [may, gbd] = b.dataset.kts.split('|');
       G.hop('■ Kết thúc sàng · ' + may, '<div id="f"></div><button class="nut chinh rong" id="l">■ Kết thúc lúc này</button>', (o, dong) => {
         const lay = G.form(o.querySelector('#f'), [{ k: 'anh', nhan: 'Ảnh bãi sau khi sàng', loai: 'anh', toiDa: 3 }]);
@@ -148,7 +133,10 @@
     if (k.mo && k.mo['Người'] === S.u.ten && g >= '17:30') out.push({ ten: '🚜 Nhớ trả máy Kubota', phu: 'Chụp đồng hồ giờ máy khi trả', link: 'nb/may' });
     if (k.mo && k.mo['Người'] !== S.u.ten && g >= '18:00' && (G.laAnhVu() || S.u.nhom === 'Tổ trưởng')) out.push({ ten: '🚜 Kubota chưa trả: ' + k.mo['Người'], phu: 'Từ ' + k.mo['Giờ nhận'], link: 'nb/may' });
     k.homNay.filter((x) => x['Bàn giao cho'] && (x['Người'] === S.u.ten || S.u.nhom === 'Tổ trưởng' || G.laAnhVu())).forEach((x) => out.push({ ten: `🚜 ${x['Bàn giao cho']} đã nhận Kubota lúc ${x['Giờ trả']}`, phu: 'Bàn giao từ ' + x['Người'], link: 'nb/may' }));
-    if (G.laAnhVu()) k.homNay.filter((x) => x['Giờ chạy không ghi']).forEach((x) => out.push({ ten: `⚠ Kubota chạy ${x['Giờ chạy không ghi']} giờ không ghi`, phu: 'Trước lượt của ' + x['Người'] + ' lúc ' + x['Giờ nhận'], link: 'nb/may' }));
+    if (G.laAnhVu()) k.luot.filter((x) => x['Ngày'] >= G.congNgay(hn(), -7) && !x._daXM && x._xm !== 'Đã giải trình' && x._bt.some((b) => !/^Thiếu /.test(b)))
+      .forEach((x) => out.push({ ten: `⚠ Kubota: ${x._chuaGT ? 'chênh lệch giờ máy ' + G.DH.hien('KB', x._chuaGT) + ' giờ chưa giải trình' : 'nhật ký có bất thường'}`, phu: `Lượt ${G.ngayVN(x['Ngày']).slice(0, 5)} ${x['Giờ nhận']} · ${x['Người']} · bấm để xem ảnh, xác minh`, link: 'kbnk/' + encodeURIComponent(x['Mã']) }));
+    if (G.laAnhVu()) k.luot.filter((x) => x._xm === 'Đã giải trình').forEach((x) => out.push({ ten: '✍️ Kubota: đã có giải trình, chờ xác minh', phu: `Lượt ${G.ngayVN(x['Ngày']).slice(0, 5)} ${x['Giờ nhận']} · ${x['Người']}`, link: 'kbnk/' + encodeURIComponent(x['Mã']) }));
+    k.luot.filter((x) => x['Xác minh'] === 'Chờ giải trình').forEach((x) => out.push({ ten: '❓ Kubota: Trưởng bộ phận cần giải trình', phu: `Lượt ${G.ngayVN(x['Ngày']).slice(0, 5)} ${x['Giờ nhận']} · ${x['Yêu cầu giải trình'] || ''}`.slice(0, 120), link: 'kbnk/' + encodeURIComponent(x['Mã']) }));
   } catch (e) { /* bỏ qua */ } return out; };
 
   /* báo cáo riêng (mục 72/3): Kubota theo lượt, chuyến theo loại hàng */

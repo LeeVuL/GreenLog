@@ -73,6 +73,7 @@
     m.innerHTML = '<div class="the mo">Đang tổng hợp…</div>';
     const c = b.ngay || 'Ngày'; const ds0 = [{ bang: b.bang, gioiHan: 20000 }].concat(b.ct ? [{ bang: 'NhatKyPhunBonChiTiet', gioiHan: 40000 }] : []).concat(b.extra || []);
     const x = await G.docNhieu(ds0);
+    if (b.chuan) { try { b.chuan(x[b.bang] || [], x); } catch (e) { console.warn(e); } } // nâng cấp 11: thêm cột chuẩn hóa (không lưu lên máy chủ)
     const d0 = (x[b.bang] || []).filter((r) => { const n = ngayCua(r, c); return n >= tu && n <= den && (!b.loc || Object.keys(b.loc).every((k) => r[k] === b.loc[k])); });
     /* mục 141: lọc chọn lọc theo người, đội, vị trí, trạng thái, chữ → số liệu, chi tiết và file xuất đều theo bộ lọc */
     st.f = st.k === b.k ? (st.f || {}) : {}; st.chu = st.k === b.k ? (st.chu || '') : ''; st.k = b.k;
@@ -107,7 +108,7 @@
           + (rows.length > 200 ? '<p class="mo">Hiện 200 lần ghi mới nhất, xuất Excel để xem đủ.</p>' : '') : G.trong('Không có dữ liệu trong khoảng này.'));
       const bl = el.querySelector('#boLoc'); if (bl) bl.onclick = () => veCT(d, '');
       el.querySelectorAll('[data-r]').forEach((x) => { x.onclick = () => moDong(d[+x.dataset.r]); x.onkeydown = (e) => { if (e.key === 'Enter') moDong(d[+x.dataset.r]); }; }); };
-    const moDong = (r) => { const a = anhCua([r]); const ks = Object.keys(r).filter((k) => !/^Ảnh|^_/.test(k) && r[k] !== '' && r[k] != null);
+    const moDong = (r) => { if (b.mo) return b.mo(r); const a = anhCua([r]); const ks = Object.keys(r).filter((k) => !/^Ảnh|^_/.test(k) && r[k] !== '' && r[k] != null);
       const goc = b.k === 'dinhky' && r['Mã việc'] ? '#/dinhky/' + r['Mã việc'] : b.k === 'phieu' && r['Mã phiếu'] ? '#/phieu/' + encodeURIComponent(r['Mã phiếu']) : '#/' + b.k;
       G.hop(b.ten + ' · ' + G.ngayVN(ngayCua(r, c)), `${a.length ? `<div class="bc-anh">${a.map((x) => `<img src="${esc(x.url)}" alt="" loading="lazy" onclick="GL.phongAnh(this.src)"><small class="mo">${esc(x.loai)}</small>`).join('')}</div>` : '<p class="mo">Lần ghi này không có ảnh.</p>'}
         <table class="bang">${ks.map((k) => `<tr><td class="mo">${esc(k)}</td><td>${esc(Array.isArray(r[k]) ? r[k].join(', ') : String(r[k]))}</td></tr>`).join('')}</table>

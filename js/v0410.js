@@ -524,7 +524,7 @@
   const hn = () => API.ngay(); const bao = (t, l) => G.bao(t, l);
   const MAY = { 'Sand Man': 'Xăng', 'Kubota': 'Dầu (diesel)' };
   const gioMay = async (may) => {
-    if (may === 'Kubota') { const l = await G.doc('KubotaLuot').catch(() => []); return l.map((x) => Math.max(+x['Đồng hồ trả'] || 0, +x['Đồng hồ nhận'] || 0)).reduce((a, b) => Math.max(a, b), 0); }
+    if (may === 'Kubota') { const k = await G.kubota().catch(() => ({ dongHo: 0 })); return Math.round((k.dongHo || 0) * 10) / 10; } // nâng cấp 11: giờ chuẩn hóa
     const sc = await G.doc('MaySangCat', { 'Máy': may }).catch(() => []); return Math.round(sc.filter((x) => x['Bảo trì'] === 'Vận hành').reduce((a, x) => a + (+x['Số giờ'] || 0), 0) * 10) / 10;
   };
   const lanDo = async (may) => (await G.doc('MaySangCat', { 'Máy': may }).catch(() => [])).filter((x) => /^Đổ (xăng|dầu)/.test(x['Bảo trì'] || '') && +x['Nhiên liệu (lít)'] > 0);
@@ -540,7 +540,7 @@
         { k: 'anh', nhan: 'Ảnh đồng hồ bơm / hóa đơn (không bắt buộc)', loai: 'anh', tuyChon: true, toiDa: 2 }]);
       const gm = await gioMay(mayChon); o.querySelector('#gm').textContent = `Giờ máy lúc đổ: ${gm} giờ (app tự lấy)`;
       o.querySelector('#l').onclick = (e) => chay(async () => { const v = lay(); const may = String(v.may).split(' · ')[0]; const g = may === mayChon ? gm : await gioMay(may);
-        await API.goi('ghi', { bang: 'MaySangCat', dong: { 'Ngày': '', 'Máy': may, 'Bảo trì': may === 'Kubota' ? 'Đổ dầu' : 'Đổ xăng', 'Nhiên liệu (lít)': v.l, 'Giờ máy': String(g), 'Nguồn nhiên liệu': v.ng || '', 'Ảnh': (v.anh || []).join(' | '), 'Người ghi': '' } });
+        await API.goi('ghi', { bang: 'MaySangCat', dong: { 'Ngày': '', 'Máy': may, 'Bảo trì': may === 'Kubota' ? 'Đổ dầu' : 'Đổ xăng', 'Nhiên liệu (lít)': v.l, 'Giờ máy': String(may === 'Kubota' && G.soGioGhi ? G.soGioGhi('KB', g) : g), 'Nguồn nhiên liệu': v.ng || '', 'Ảnh': (v.anh || []).join(' | '), 'Người ghi': '' } });
         if (v.ng === 'Kho') { try { const kho = await G.doc('KhoVatTu'); const vt = kho.find((x) => (may === 'Kubota' ? /dầu\s*(diesel|do)|diesel/i : /xăng/i).test(x['Tên'] || ''));
           if (vt) await API.goi('ghi', { bang: 'KhoGiaoDich', dong: { 'Mã GD': G.ma('GD'), 'Ngày': '', 'Giờ': API.bayGio(), 'Mã VT': vt['Mã VT'], 'Tên VT': vt['Tên'], 'Loại': 'Xuất', 'Số lượng': v.l, 'Việc': 'Đổ nhiên liệu ' + may, 'Mã ghi gốc': '', 'Người': '', 'Ảnh': '', 'Ghi chú': '' } }); } catch (er) { /* bỏ qua */ } }
         const th = await G.tieuHao(may); dong();

@@ -68,7 +68,7 @@ vm.runInContext(src + '\nthis.__ = { API, taoKhoaSupabase, chuyenSupabase, doiCh
 const S = ctx.__; let ok = 0, fail = 0;
 const eq = (ten, a, b) => { const p = JSON.stringify(a) === JSON.stringify(b); p ? ok++ : fail++; console.log((p ? '✓ ' : '✗ ') + ten + (p ? '' : ' → ' + JSON.stringify(a) + ' ≠ ' + JSON.stringify(b))); };
 const sql = (q) => cp.execFileSync('psql', PSQL.concat(['-c', q]), { encoding: 'utf8' }).trim();
-sql('drop schema if exists gl cascade'); cp.execFileSync('psql', PSQL.concat(['-f', '/home/claude/greenlog-repo/supabase/001_greenlog.sql', '-f', '/home/claude/greenlog-repo/supabase/002_cau_hinh_bang.sql', '-f', '/home/claude/greenlog-repo/supabase/003_ghi.sql', '-f', '/home/claude/greenlog-repo/supabase/004_chinh_thuc.sql', '-f', '/home/claude/greenlog-repo/supabase/005_lich_su.sql']), { stdio: 'ignore' });
+sql('drop schema if exists gl cascade'); cp.execFileSync('psql', PSQL.concat(['-f', '/home/claude/greenlog-repo/supabase/001_greenlog.sql', '-f', '/home/claude/greenlog-repo/supabase/002_cau_hinh_bang.sql', '-f', '/home/claude/greenlog-repo/supabase/003_ghi.sql', '-f', '/home/claude/greenlog-repo/supabase/004_chinh_thuc.sql', '-f', '/home/claude/greenlog-repo/supabase/005_lich_su.sql', '-f', '/home/claude/greenlog-repo/supabase/006_kubota.sql']), { stdio: 'ignore' });
 const logs = []; ctx.Logger.log = (s) => logs.push(String(s));
 S.taoKhoaSupabase(); const bam = logs.pop().split('=')[1];
 eq('nhật ký chỉ có mã băm, không có khóa', bam === S.sha256Hex_(props.SB_KHOA) && !logs.join().includes(props.SB_KHOA), true);
@@ -205,11 +205,11 @@ const mp = JSON.parse(rpc('gl_may_moi_phut', { p_khoa: props.SB_KHOA }).t); eq('
 // ===== lịch sử + khôi phục =====
 Object.assign(KIEU, { p_id: 'bigint', p_so: 'int' });
 const g1 = R('gl_ghi', { p_phien: 'TBP', p_bang: 'KubotaLuot', p_dong: { 'Mã': 'KBL1', 'Đồng hồ nhận': '1236', 'Người': 'Hiệp' } });
-R('gl_sua', { p_phien: 'TBP', p_bang: 'KubotaLuot', p_khoa: { 'Mã': 'KBL1' }, p_doi: { 'Đồng hồ nhận': '1240' } });
+R('gl_sua', { p_phien: 'TBP', p_bang: 'KubotaLuot', p_khoa: { 'Mã': 'KBL1' }, p_doi: { 'Đồng hồ nhận': '1240' }, p_ly_do: 'Nhập sai số' });
 const ls = R('gl_lich_su', { p_phien: 'TBP', p_bang: 'KubotaLuot' });
 eq('lịch sử: có lần nhập và lần sửa, mới nhất trước', ls.map((x) => x.hd), ['sua', 'them']);
 eq('… thấy giá trị cũ → mới và người làm', [ls[0].cu['Đồng hồ nhận'], ls[0].moi['Đồng hồ nhận'], ls[0].nguoi], ['1236', '1240', 'Lê Vũ']);
-eq('… tìm theo chữ', R('gl_lich_su', { p_phien: 'TBP', p_tim: 'KBL1' }).length, 2);
+eq('… tìm theo chữ', R('gl_lich_su', { p_phien: 'TBP', p_tim: 'KBL1' }).length, 3);
 eq('nhân viên không xem được lịch sử', R('gl_lich_su', { p_phien: 'NV' }).loi, 'Chỉ Trưởng bộ phận xem được lịch sử thay đổi');
 R('gl_khoi_phuc', { p_phien: 'TBP', p_id: ls[0].id });
 eq('khôi phục bản trước khi sửa', sql(`select du_lieu->>'Đồng hồ nhận' from gl."KubotaLuot" where du_lieu->>'Mã'='KBL1'`), '1236');
@@ -219,3 +219,6 @@ R('gl_khoi_phuc', { p_phien: 'TBP', p_id: lx.id });
 eq('khôi phục dòng đã xóa', sql(`select count(*) from gl."KubotaLuot" where du_lieu->>'Mã'='KBL1' and not da_xoa`), '1');
 eq('dữ liệu chuyển từ Sheet không làm tràn lịch sử', R('gl_lich_su', { p_phien: 'TBP', p_tim: 'chuyen-doi' }).length, 0);
 console.log(`\n${ok} đạt, ${fail} lỗi`);
+// Nâng cấp 11
+let e1 = ''; try { e1 = JSON.stringify(R('gl_sua', { p_phien: 'TBP', p_bang: 'KubotaLuot', p_khoa: { 'Mã': 'KBL1' }, p_doi: { 'Đồng hồ nhận': '1241' } })); } catch (e) { e1 = e.message; }
+eq('NC11: TBP sửa số đồng hồ không lý do bị chặn', /cần ghi lý do/.test(e1), true);

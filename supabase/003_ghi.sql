@@ -129,6 +129,9 @@ begin
   return kq;
 end $$;
 
+-- kiểm tra riêng từng bảng trước khi sửa (006_kubota.sql thay bằng bản đầy đủ)
+create or replace function gl.sua_kiem(u gl.phien, p_bang text, p_khoa jsonb, doi jsonb, p_ly_do text) returns void language plpgsql as $$ begin return; end $$;
+
 create or replace function public.gl_sua(p_phien text, p_bang text, p_khoa jsonb, p_doi jsonb, p_ly_do text default null, p_cid text default null)
 returns jsonb language plpgsql security definer set search_path = gl, public, extensions as $$
 declare u gl.phien; doi jsonb := '{}'; k text; v jsonb; n int; kq jsonb; c jsonb;
@@ -137,6 +140,7 @@ begin
   if p_cid is not null then c := gl.lenh_cu(p_cid); if c is not null then return c; end if; end if;
   perform gl.quyen_bang(u, p_bang, case when exists (select 1 from jsonb_each(p_doi) e where e.key in ('Khóa', 'Người duyệt', 'Giờ duyệt') or gl.chuoi(e.value) = 'Đã duyệt') then 3 else 2 end, 'sua');
   for k, v in select * from jsonb_each(p_doi) loop doi := doi || jsonb_build_object(k, gl.chuoi(v)); end loop;
+  perform gl.sua_kiem(u, p_bang, p_khoa, doi, p_ly_do);
   if to_regclass(format('gl.%I', p_bang)) is null then n := 0; else
     execute format('update gl.%I set du_lieu = du_lieu || $1, sua_luc = now(), sua_boi = $2, phien_ban = phien_ban + 1 where %s', p_bang, gl.dieu_kien(p_khoa)) using doi, u.ten;
     get diagnostics n = row_count; end if;

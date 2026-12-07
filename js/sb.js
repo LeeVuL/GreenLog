@@ -35,8 +35,10 @@
   }
   /* sắp cột đúng thứ tự cũ (jsonb của Supabase tự xếp lại khóa) — cột lạ để sau, giữ nguyên */
   function sapCot(bang, r) {
-    const c = (window.GL_SB_COT || {})[bang]; if (!c || !r || typeof r !== 'object' || Array.isArray(r)) return r;
-    const o = {}; c.forEach((k) => { if (k in r) o[k] = r[k]; }); Object.keys(r).forEach((k) => { if (!(k in o)) o[k] = r[k]; }); return o;
+    if (!r || typeof r !== 'object' || Array.isArray(r)) return r;
+    const f = (window.GL_SB_SAU || {})[bang]; // nâng cấp 11: đọc số cũ theo cấu hình (vd giờ máy Kubota), không sửa dữ liệu gốc
+    const c = (window.GL_SB_COT || {})[bang]; if (!c) return f ? f(r) : r;
+    const o = {}; c.forEach((k) => { if (k in r) o[k] = r[k]; }); Object.keys(r).forEach((k) => { if (!(k in o)) o[k] = r[k]; }); return f ? f(o) : o;
   }
   function sapKetQua(ham, body, d) {
     if (ham === 'gl_doc_nhieu' && d && typeof d === 'object') { (body.p_ds || []).forEach((x) => { const t = x.ten || x.bang; if (Array.isArray(d[t])) d[t] = d[t].map((r) => sapCot(x.bang, r)); }); return d; }

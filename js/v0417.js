@@ -447,12 +447,13 @@
   const st = { kh: 'thang' };
   async function manNL(o) {
     const [tu, den] = G.khoang(st.kh); const trong = (d) => { d = String(d || '').slice(0, 10); return d >= tu && d <= den; };
-    const [sc, kl, ton] = await Promise.all([G.doc('MaySangCat').catch(() => []), G.doc('KubotaLuot').catch(() => []), G.khoTon ? G.khoTon().catch(() => []) : []]);
+    const [sc, kl0, ton] = await Promise.all([G.doc('MaySangCat').catch(() => []), G.doc('KubotaLuot').catch(() => []), G.khoTon ? G.khoTon().catch(() => []) : []]);
+    if (G.DH) await G.DH.nap().catch(() => {}); const kl = G.kbChuan ? G.kbChuan(kl0, sc) : kl0; // nâng cấp 11: giờ máy Kubota chuẩn hóa
     const lanDo = [];
     sc.filter((x) => /^Đổ (xăng|dầu)/.test(x['Bảo trì'] || '') && +x['Nhiên liệu (lít)'] > 0).forEach((x) => lanDo.push({ ngay: String(x['Ngày'] || x['Giờ ghi'] || '').slice(0, 10), may: x['Máy'], l: +x['Nhiên liệu (lít)'], gio: x['Giờ máy'], nguon: x['Nguồn nhiên liệu'] || '', ai: x['Người ghi'] || '', anh: String(x['Ảnh'] || '').split(' | ').filter(Boolean).length }));
-    kl.filter((x) => +x['Dầu (lít)'] > 0).forEach((x) => lanDo.push({ ngay: String(x['Ngày'] || '').slice(0, 10), may: 'Kubota', l: +x['Dầu (lít)'], gio: x['Đồng hồ trả'] || '', nguon: 'Ghi lúc trả máy', ai: x['Người'] || '', anh: 0 }));
+    kl.filter((x) => +x['Dầu (lít)'] > 0).forEach((x) => lanDo.push({ ngay: String(x['Ngày'] || '').slice(0, 10), may: 'Kubota', l: +x['Dầu (lít)'], gio: isFinite(x._tra) ? G.DH.fmt('KB', x._tra) : x['Đồng hồ trả'] || '', nguon: 'Ghi lúc trả máy', ai: x['Người'] || '', anh: 0 }));
     lanDo.sort((a, b) => (a.ngay < b.ngay ? 1 : -1));
-    const gioChay = (may) => may === 'Kubota' ? kl.filter((x) => trong(x['Ngày'])).reduce((a, x) => a + (+x['Số giờ'] || 0), 0)
+    const gioChay = (may) => may === 'Kubota' ? kl.filter((x) => trong(x['Ngày'])).reduce((a, x) => a + (isFinite(x._gio) ? x._gio : 0), 0)
       : sc.filter((x) => x['Máy'] === may && x['Bảo trì'] === 'Vận hành' && trong(x['Ngày'] || x['Giờ bắt đầu'])).reduce((a, x) => a + (+x['Số giờ'] || 0), 0);
     const the = [];
     for (const m of MAY) {
