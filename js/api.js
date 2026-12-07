@@ -194,7 +194,7 @@
   function canAnh(bang, dong) {
     const c = COT_ANH[bang]; if (!c || !dong.length) return;
     if (bang === 'TuiThuocDua' && dong.every((x) => x['Loại dòng'] === 'Cây')) return;
-    if (bang === 'DongHoNuoc' && dong.every((x) => x['Trạng thái'] === 'Không bơm')) return; // mục 94
+    if (bang === 'DongHoNuoc' && dong.every((x) => ['Không bơm', 'Đầu kỳ'].includes(x['Trạng thái']) || !!x['Nhập bổ sung'])) return; // mục 94 · NC12: đầu kỳ, bổ sung ngày cũ (TBP) không bắt ảnh, ghi rõ "Chưa có ảnh minh chứng"
     if (bang === 'MaySangCat' && dong.every((x) => x['Loại'] === 'Không sàng' || x['Bảo trì'] === 'Đọc đồng hồ giờ' || x['Bảo trì'] === 'Đổ xăng')) return; // mục 73
     const co = (x) => { const v = x[c] != null ? x[c] : x['Ảnh']; return Array.isArray(v) ? v.length > 0 : !!String(v || '').trim(); };
     if (!dong.some(co)) throw new Error('Cần ít nhất 1 ảnh hiện trường cho việc này');

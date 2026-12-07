@@ -59,7 +59,7 @@ declare c text := gl.cfg('cot_anh')->>p_bang;
 begin
   if c is null or jsonb_array_length(ds) = 0 then return; end if;
   if p_bang = 'TuiThuocDua' and not exists (select 1 from jsonb_array_elements(ds) x where x->>'Loại dòng' is distinct from 'Cây') then return; end if;
-  if p_bang = 'DongHoNuoc' and not exists (select 1 from jsonb_array_elements(ds) x where x->>'Trạng thái' is distinct from 'Không bơm') then return; end if;
+  if p_bang = 'DongHoNuoc' and not exists (select 1 from jsonb_array_elements(ds) x where coalesce(x->>'Trạng thái', '') not in ('Không bơm', 'Đầu kỳ') and coalesce(x->>'Nhập bổ sung', '') = '') then return; end if; -- nâng cấp 12: đầu kỳ, bổ sung ngày cũ không bắt buộc ảnh (ghi rõ thiếu minh chứng)
   if p_bang = 'MaySangCat' and not exists (select 1 from jsonb_array_elements(ds) x where not (x->>'Loại' = 'Không sàng' or x->>'Bảo trì' in ('Đọc đồng hồ giờ', 'Đổ xăng'))) then return; end if;
   if not exists (select 1 from jsonb_array_elements(ds) x where trim(gl.chuoi(coalesce(x->c, x->'Ảnh', 'null'))) <> '') then
     raise exception 'Cần ít nhất 1 ảnh hiện trường cho việc này'; end if;
@@ -100,6 +100,9 @@ end $$;
 create or replace function gl.lenh_cu(p_cid text) returns jsonb language sql stable as $$ select ket_qua from gl.lenh where cid = p_cid $$;
 
 -- ghi một dòng (p_thay = null) hoặc nhiều dòng; p_thay = các cột xác định dòng cũ cần thay
+-- kiểm tra riêng từng bảng trước khi ghi (009_nuoc.sql thay bằng bản đầy đủ)
+create or replace function gl.ghi_kiem(u gl.phien, p_bang text, ds jsonb) returns void language plpgsql as $$ begin return; end $$;
+
 create or replace function public.gl_ghi(p_phien text, p_bang text, p_dong jsonb, p_nhieu boolean default false, p_thay jsonb default null, p_cid text default null)
 returns jsonb language plpgsql security definer set search_path = gl, public, extensions as $$
 declare u gl.phien; ds jsonb; moi jsonb := '[]'; d jsonb; bo text[] := '{}'; khoa_moi text[] := '{}'; kq jsonb; w text; k text; c jsonb;
@@ -110,6 +113,7 @@ begin
   perform gl.quyen_bang(u, p_bang, 2); perform gl.can_anh(p_bang, ds); perform gl.khoa_hop(u, p_bang, ds);
   perform pg_advisory_xact_lock(hashtext('gl.' || p_bang)); perform gl.tao_bang(p_bang);
   for d in select * from jsonb_array_elements(ds) loop moi := moi || jsonb_build_array(gl.dien(u, p_bang, d)); end loop;
+  perform gl.ghi_kiem(u, p_bang, moi);
   if jsonb_typeof(p_thay) = 'array' and jsonb_array_length(p_thay) > 0 then
     w := '(' || (select string_agg('(' || (select string_agg(format('du_lieu->>%L = %L', c2, n->>c2), ' and ') from jsonb_array_elements_text(p_thay) c2) || ')', ' or ') from jsonb_array_elements(moi) n) || ')';
     execute format('with x as (update gl.%I set da_xoa = true, sua_luc = now(), sua_boi = %L where not da_xoa and %s returning khoa) select coalesce(array_agg(khoa), %L) from x', p_bang, u.ten, w, '{}') into bo;

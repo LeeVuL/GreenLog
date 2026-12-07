@@ -45,6 +45,7 @@
       G.hop('Chỉ số ' + ten(b.dataset.d), `${c ? `<p class="mo" style="margin-top:0">Lần trước ${G.ngayVN(c['Ngày'])}: <b>${G.so(c['Chỉ số'], 2)}</b>. Ô đã điền sẵn số này, chỉ sửa mấy số cuối.</p>` : ''}<div id="f"></div><button class="nut chinh rong" id="l">Lưu</button>`, (o, dong) => {
         const lay = G.form(o.querySelector('#f'), [{ k: 'Chỉ số', nhan: 'Chỉ số (m³)', loai: 'so', bb: true, gt: c ? c['Chỉ số'] : '' }, { k: 'Ảnh', nhan: 'Ảnh mặt đồng hồ', loai: 'anh', bb: true, toiDa: 2 }]);
         o.querySelector('#l').onclick = (e) => chay(async () => { const v = lay();
+          if (G.nuocChuanSo) { const cs = G.nuocChuanSo(b.dataset.d, v['Chỉ số'], c ? +c['Chỉ số'] : null); if (cs.doi) { if (!(await G.xacNhan('Chỉ số: ' + cs.doi + '. Đúng không?', 'Đúng'))) return; v['Chỉ số'] = cs.v; } } // nâng cấp 12: dấu hàng nghìn
           if (c && +v['Chỉ số'] < +c['Chỉ số'] && !(await G.xacNhan(`Chỉ số nhỏ hơn lần trước (${c['Chỉ số']}). Nếu vừa thay đồng hồ, bấm Lắp lại / thay mới. Vẫn lưu?`, 'Vẫn lưu'))) return;
           await luu(b.dataset.d, v); dong(); bao('Đã lưu'); G.taiLai(); }, e.target); }); }; });
     m.querySelectorAll('[data-kb]').forEach((b) => { b.onclick = () => chay(async () => { const c = cuoi(b.dataset.kb);
