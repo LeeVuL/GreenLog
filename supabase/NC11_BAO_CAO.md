@@ -125,3 +125,69 @@ Như vậy có 8,2 giờ máy chạy ngoài lượt chưa giải trình. Số n�
 
 - Nhật ký hiện đúng 5 lượt.
 - Ảnh gốc 02/12 phóng to đọc được "2676.1".
+
+---
+
+# Nâng cấp 11 mở rộng · nhật ký vận hành dùng chung cho mọi máy (bản 0.9.0)
+
+## Danh mục thiết bị thật (đã rà Supabase 07/12)
+
+Chỉ có 3 máy. Bảng `ThietBi`, `DungCu`, `MayHong`, `BaoTriMay` đều trống. Không tạo thêm tài sản nào.
+
+| Mã | Model | Nhóm | Phương pháp ghi giờ | Nhiên liệu | Ảnh | Máy kéo |
+|---|---|---|---|---|---|---|
+| SM | Sand Man 850 | Sàng cát tự hành | B: bắt đầu – kết thúc (ước tính) | Xăng, Honda 5,5 HP | Không bắt buộc | — |
+| HB | H.Barber Surf Rake 400 | Sàng cát kéo theo | C: phụ thuộc máy kéo (ước tính) | Không có động cơ riêng | Không bắt buộc | KB |
+| KB | Kubota L5018VN | Máy kéo, vận chuyển | A: đồng hồ giờ máy, 0,1 giờ (thực tế) | Dầu diesel | Bắt buộc ảnh đồng hồ | — |
+
+Số serial: chưa có. Trưởng bộ phận nhập ở Hồ sơ máy → ✏️ Sửa.
+
+## Đã làm
+
+- **Hồ sơ kỹ thuật:** lưu trong `ThietBiDongHo`, loại "Hồ sơ thiết bị". Mỗi lần sửa là một dòng mới. Mã SM, HB, KB dùng xuyên suốt các phần vận hành, nhiên liệu, bảo trì, báo hỏng, sửa chữa, linh kiện.
+- **Màn Nhật ký vận hành dùng chung** (`#/nkmay/<mã>`):
+  - Có tab Sand Man, H.Barber, Kubota và Tất cả máy.
+  - Lọc theo kỳ, người, khu vực, trạng thái.
+  - Chi tiết từng phiên chỉ hiện các trường hợp với máy đó.
+  - Xác minh, yêu cầu giải trình, giải trình, điều chỉnh giờ có lý do (giữ giờ gốc), bổ sung ảnh, chuyển thành phiếu, xem lịch sử thay đổi.
+  - Kubota vẫn dùng màn đã nghiệm thu ở phần trên, cùng một nguồn dữ liệu.
+- **Phương pháp B, C:** đọc thẳng phiên sàng cát (`MaySangCat`). Một lần nhập dùng cho nhật ký máy, báo cáo bãi biển và báo cáo công việc, không tạo bản ghi trùng.
+  - Thêm ⏸ Tạm dừng / ▶ Chạy tiếp, không bắt buộc. Thời gian dừng được trừ khỏi giờ vận hành.
+  - H.Barber được liên kết với lượt Kubota đang mở. Nếu không có lượt Kubota, app báo "Kubota kéo nhưng không có lượt nhận máy".
+  - Nhiên liệu của H.Barber không ghi riêng, nên không bị tính trùng.
+- **Thẻ 3 máy trên màn Máy bãi biển:**
+  - Mỗi thẻ có trạng thái: Sẵn sàng, Đang sử dụng, Đang bảo trì, Đang sửa chữa, Ngừng hoạt động.
+  - Hiện người đang dùng, giờ bắt đầu, lượt gần nhất.
+  - Nút 📒 Nhật ký. Bấm ảnh hoặc tên máy để mở Hồ sơ máy.
+  - Quy trình bấm của nhân viên giữ nguyên.
+- **Lối vào nhật ký:** Máy bãi biển; Kho & tài sản › Máy móc (nút Nhật ký, ghi rõ giờ thực tế hay ước tính); Hồ sơ máy (hồ sơ kỹ thuật, tóm tắt vận hành 30 ngày); Báo cáo › 🚜 Máy móc, thiết bị; Báo cáo theo từng việc › Máy sàng cát (bấm một phiên sẽ mở nhật ký).
+- **Báo cáo tổng hợp** (`#/bcmay`):
+  - Từng máy: lượt; giờ thực tế và giờ ước tính tách riêng; người; khu vực; nhiên liệu; chi phí; số lần hỏng; ngày ngừng; lịch bảo trì; thiếu minh chứng; bất thường; chưa xác minh.
+  - Lọc theo thiết bị, người, thời gian, trạng thái.
+  - Excel 4 trang: PhienVanHanh, TongHop, BatThuong, BaoTri.
+- **Máy chủ (`007_thiet_bi.sql`):**
+  - Một máy sàng chỉ có một phiên đang chạy.
+  - Nhân viên không sửa được giờ bắt đầu, giờ kết thúc đã ghi, và không tự xác minh. Trưởng bộ phận sửa giờ phải ghi lý do.
+  - Các quy tắc Kubota giữ nguyên.
+- **Cảnh báo khi bắt đầu:** máy đang sửa chữa hoặc bảo trì thì app cảnh báo, không chặn. Chuông báo phiên quên bấm kết thúc, yêu cầu giải trình, giải trình chờ xác minh.
+- **Bảo trì:** vẫn tính theo từng máy. Mốc giờ theo checklist riêng; lịch theo ngày (Kubota ngày 9, 19, 29; máy sàng ngày 10, 20, 30) giữ nguyên. Giờ tích lũy không đặt lại. Kubota dùng giờ đồng hồ đã chuẩn hóa, máy sàng dùng giờ ước tính và có ghi rõ.
+
+## Chưa làm
+
+- Thiết bị phương pháp D (theo lượt) và thiết bị mới ngoài 3 máy: chưa có thiết bị thật nào nên chưa có màn ghi. Khi thêm máy mới cần thêm vào danh mục máy, kèm cách ghi.
+- Lọc theo đội: nhân viên nội bộ hiện không thuộc đội nào nên chưa có bộ lọc này.
+- Nhật ký thi công: chưa có chỗ dùng máy nên chưa liên kết.
+- Đổi phương pháp ghi giờ của một máy (vd lắp đồng hồ cho Sand Man) mới ghi vào hồ sơ. Màn ghi của nhân viên chưa tự đổi theo.
+
+## Kiểm thử
+
+- **Máy chủ:**
+  - `t_sb.js` đạt 67/67.
+  - Kịch bản phiên sàng cát: 2 người cùng bắt đầu một máy thì bị chặn; sửa giờ có, không có lý do; nhân viên tự xác minh; đổ xăng không bị ảnh hưởng. Tất cả đạt.
+  - 6 phiên Kubota song song: chỉ 1 phiên được nhận.
+- **Giao diện (chạy thử với số thật):**
+  - Thẻ 3 máy; bắt đầu, tạm dừng, chạy tiếp, kết thúc H.Barber.
+  - Nhật ký Sand Man và H.Barber: phiên 0 phút, H.Barber không có lượt Kubota.
+  - Trưởng bộ phận điều chỉnh giờ (giữ giờ gốc).
+  - Báo cáo tổng hợp và Excel 4 trang; Kho máy móc; Hồ sơ máy.
+  - 4 vai trò, không có lỗi trang. Toàn bộ kiểm thử Kubota chạy lại đều đạt.

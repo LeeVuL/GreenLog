@@ -68,7 +68,7 @@ vm.runInContext(src + '\nthis.__ = { API, taoKhoaSupabase, chuyenSupabase, doiCh
 const S = ctx.__; let ok = 0, fail = 0;
 const eq = (ten, a, b) => { const p = JSON.stringify(a) === JSON.stringify(b); p ? ok++ : fail++; console.log((p ? '✓ ' : '✗ ') + ten + (p ? '' : ' → ' + JSON.stringify(a) + ' ≠ ' + JSON.stringify(b))); };
 const sql = (q) => cp.execFileSync('psql', PSQL.concat(['-c', q]), { encoding: 'utf8' }).trim();
-sql('drop schema if exists gl cascade'); cp.execFileSync('psql', PSQL.concat(['-f', '/home/claude/greenlog-repo/supabase/001_greenlog.sql', '-f', '/home/claude/greenlog-repo/supabase/002_cau_hinh_bang.sql', '-f', '/home/claude/greenlog-repo/supabase/003_ghi.sql', '-f', '/home/claude/greenlog-repo/supabase/004_chinh_thuc.sql', '-f', '/home/claude/greenlog-repo/supabase/005_lich_su.sql', '-f', '/home/claude/greenlog-repo/supabase/006_kubota.sql']), { stdio: 'ignore' });
+sql('drop schema if exists gl cascade'); cp.execFileSync('psql', PSQL.concat(['-f', '/home/claude/greenlog-repo/supabase/001_greenlog.sql', '-f', '/home/claude/greenlog-repo/supabase/002_cau_hinh_bang.sql', '-f', '/home/claude/greenlog-repo/supabase/003_ghi.sql', '-f', '/home/claude/greenlog-repo/supabase/004_chinh_thuc.sql', '-f', '/home/claude/greenlog-repo/supabase/005_lich_su.sql', '-f', '/home/claude/greenlog-repo/supabase/006_kubota.sql', '-f', '/home/claude/greenlog-repo/supabase/007_thiet_bi.sql']), { stdio: 'ignore' });
 const logs = []; ctx.Logger.log = (s) => logs.push(String(s));
 S.taoKhoaSupabase(); const bam = logs.pop().split('=')[1];
 eq('nhật ký chỉ có mã băm, không có khóa', bam === S.sha256Hex_(props.SB_KHOA) && !logs.join().includes(props.SB_KHOA), true);

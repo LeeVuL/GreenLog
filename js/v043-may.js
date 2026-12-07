@@ -8,6 +8,7 @@
   const HANG = ['Rác cắt tỉa', 'Rác bãi biển', 'Rác hữu cơ về khu ủ', 'Cây, chậu', 'Vật tư, đất, cát', 'Đồ sự kiện', 'Hỗ trợ bộ phận khác', 'Khác'];
   G.KUBOTA_HANG = HANG;
   const MOC_BT = 50; // giờ máy giữa 2 lần bảo trì
+  const phut = (t) => { const [h, m] = String(t).split(':').map(Number); return h * 60 + m; };
   const soGio = (a, b) => { const p = (t) => { const [h, m] = String(t).split(':').map(Number); return h * 60 + m; }; return Math.max(0, Math.round((p(b) - p(a)) / 6) / 10); };
   const duocDung = () => S.u && S.u.nhom !== 'Quản lý nhà thầu' && (G.laAnhVu() || S.u.nhom === 'Nhân viên nội bộ' || S.u.nhom === 'Tổ trưởng');
 
@@ -78,7 +79,7 @@
         ${bt.length ? `<div class="mo" style="color:var(--do)">⚠ ${esc(bt.join(' · '))}</div>` : ''}</div>›</button>`; }).join('');
     m.innerHTML = `<div class="luoi2 may2">
       <div class="the may-the"><div class="hang"><h2 class="gian" style="margin:0">🏖 Sàng cát</h2><span class="chip ${dangSang.length ? 'cam' : sangNay.length ? 'xanh' : ''}">${dangSang.length ? 'Đang sàng' : sangNay.length ? 'Đã sàng' : khong ? 'Không sàng' : 'Chưa sàng'}</span></div>
-        ${dangSang.map((x) => `<div class="the the-mo" style="margin:8px 0"><b>${esc(x['Máy'])} đang sàng</b><div class="mo">${esc(x['Đoạn bãi'] || '')} · từ ${esc(x['Giờ bắt đầu'])} · ${esc(x['Người ghi'] || '')}</div>${dung ? `<button class="nut chinh rong" data-kts="${esc(x['Máy'])}|${esc(x['Giờ bắt đầu'])}" style="margin-top:8px">■ Kết thúc sàng ${esc(x['Máy'])}</button>` : ''}</div>`).join('')}
+        ${dangSang.map((x) => `<div class="the the-mo" style="margin:8px 0"><b>${esc(x['Máy'])} ${x['Tạm dừng từ'] ? 'đang tạm dừng' : 'đang sàng'}</b><div class="mo">${esc(x['Đoạn bãi'] || '')} · từ ${esc(x['Giờ bắt đầu'])} · ${esc(x['Người ghi'] || '')}${x['Tạm dừng từ'] ? ' · ⏸ dừng từ ' + esc(x['Tạm dừng từ']) : ''}${+x['Tạm dừng (phút)'] ? ' · đã dừng ' + esc(x['Tạm dừng (phút)']) + ' phút' : ''}</div>${dung ? `<div class="nhom-nut" style="margin-top:8px"><button class="nut chinh gian" data-kts="${esc(x['Máy'])}|${esc(x['Giờ bắt đầu'])}">■ Kết thúc sàng ${esc(x['Máy'])}</button><button class="nut" data-tam="${esc(x['Máy'])}|${esc(x['Giờ bắt đầu'])}">${x['Tạm dừng từ'] ? '▶ Chạy tiếp' : '⏸ Tạm dừng'}</button></div>` : ''}</div>`).join('')}
         ${sangNay.filter((x) => x['Giờ kết thúc']).map((x) => `<div class="mo">✓ ${esc(x['Máy'])} ${esc(x['Giờ bắt đầu'])}–${esc(x['Giờ kết thúc'])} · ${esc(x['Đoạn bãi'] || '')}</div>`).join('')}
         ${dung && !khong ? '<button class="nut chinh rong" id="bdSang" style="min-height:56px;margin-top:8px">▶ Bắt đầu sàng cát</button>' : ''}
         <div class="may-trangthai" style="margin-top:8px"></div>
@@ -104,15 +105,22 @@
     m.querySelectorAll('[data-tru]').forEach((b) => { b.onclick = () => chay(async () => { const c = ch.filter((x) => x['Loại hàng'] === b.dataset.tru).slice(-1)[0]; if (!c) return;
       await API.goi('xoa', { bang: 'KubotaChuyen', khoa: { 'Mã': c['Mã'] } }); bao('−1 chuyến · ' + b.dataset.tru); G.taiLai(); }, b); });
     if (q1('#bdSang')) q1('#bdSang').onclick = () => G.hop('▶ Bắt đầu sàng cát', '<div id="f"></div><button class="nut chinh rong" id="l">▶ Bắt đầu lúc này</button>', (o, dong) => {
-      const ranh = MAY_SANG.filter((x) => !dangSang.some((y) => y['Máy'] === x));
-      const lay = G.form(o.querySelector('#f'), [{ k: 'may', nhan: 'Máy sàng', loai: 'chips', ds: ranh, bb: true, gt: ranh[0] }, { k: 'bai', nhan: 'Khu vực bãi', loai: 'nhieu', ds: (S.dm.diemkhac || []).filter((x) => x.loai === 'Bãi biển').map((x) => x.ten), bb: true }]);
-      o.querySelector('#l').onclick = (e) => chay(async () => { const v = lay(); await API.goi('ghi', { bang: 'MaySangCat', dong: { 'Ngày': '', 'Máy': v.may, 'Bảo trì': 'Vận hành', 'Giờ bắt đầu': gio(), 'Giờ kết thúc': '', 'Đoạn bãi': v.bai, 'Người ghi': '' } }); dong(); bao('Đã bắt đầu sàng · ' + v.may); G.taiLai(); }, e.target); });
+      const ranh = MAY_SANG.filter((x) => !dangSang.some((y) => y['Máy'] === x)); const chon = G._sangChon && ranh.includes(G._sangChon) ? G._sangChon : ranh[0]; G._sangChon = '';
+      const cb = ranh.map((x) => (G.TB && G.TB.canhBaoDung ? G.TB.canhBaoDung(x) : '')).filter(Boolean); // nâng cấp 11: máy đang sửa, bảo trì → cảnh báo, không chặn
+      if (cb.length) o.querySelector('#f').insertAdjacentHTML('beforebegin', `<div class="the the-do" style="padding:8px 10px;margin:0 0 8px">${cb.map((t) => '⚠ ' + esc(t)).join('<br>')}</div>`);
+      const lay = G.form(o.querySelector('#f'), [{ k: 'may', nhan: 'Máy sàng', loai: 'chips', ds: ranh, bb: true, gt: chon }, { k: 'bai', nhan: 'Khu vực bãi', loai: 'nhieu', ds: (S.dm.diemkhac || []).filter((x) => x.loai === 'Bãi biển').map((x) => x.ten), bb: true }]);
+      o.querySelector('#l').onclick = (e) => chay(async () => { const v = lay(); await API.goi('ghi', { bang: 'MaySangCat', dong: { 'Mã': G.ma('VH'), 'Ngày': '', 'Máy': v.may, 'Bảo trì': 'Vận hành', 'Giờ bắt đầu': gio(), 'Giờ kết thúc': '', 'Đoạn bãi': v.bai, 'Người ghi': '' } }); dong(); bao('Đã bắt đầu sàng · ' + v.may); G.taiLai(); }, e.target); });
     /* nâng cấp 11: bấm một lượt → chi tiết (ảnh phóng to, xác minh, giải trình, điều chỉnh có lý do) */
     m.querySelectorAll('.kb-hn').forEach((b) => { b.onclick = () => { const x = k.luot.find((y) => y['Mã'] === b.dataset.ma); if (x) G.kbChiTiet(x, { chuyen: k.chuyen }); }; });
     m.querySelectorAll('[data-kts]').forEach((b) => { b.onclick = () => { const [may, gbd] = b.dataset.kts.split('|');
       G.hop('■ Kết thúc sàng · ' + may, '<div id="f"></div><button class="nut chinh rong" id="l">■ Kết thúc lúc này</button>', (o, dong) => {
         const lay = G.form(o.querySelector('#f'), [{ k: 'anh', nhan: 'Ảnh bãi sau khi sàng', loai: 'anh', toiDa: 3 }]);
-        o.querySelector('#l').onclick = (e) => chay(async () => { const v = lay(); const kt = gio(); await API.goi('sua', { bang: 'MaySangCat', khoa: { 'Ngày': hn(), 'Máy': may, 'Giờ bắt đầu': gbd }, doi: { 'Giờ kết thúc': kt, 'Số giờ': soGio(gbd, kt), 'Ảnh': v.anh.join(' | ') } }); dong(); bao('Đã kết thúc sàng'); G.taiLai(); }, e.target); }); }; });
+        o.querySelector('#l').onclick = (e) => chay(async () => { const v = lay(); const kt = gio(); const x = dangSang.find((y) => y['Máy'] === may && y['Giờ bắt đầu'] === gbd) || {};
+          const dung = (+x['Tạm dừng (phút)'] || 0) + (x['Tạm dừng từ'] ? Math.max(0, phut(kt) - phut(x['Tạm dừng từ'])) : 0); // nâng cấp 11: trừ thời gian tạm dừng
+          await API.goi('sua', { bang: 'MaySangCat', khoa: { 'Ngày': hn(), 'Máy': may, 'Giờ bắt đầu': gbd }, doi: Object.assign({ 'Giờ kết thúc': kt, 'Số giờ': Math.max(0, Math.round((soGio(gbd, kt) - dung / 60) * 10) / 10), 'Ảnh': v.anh.join(' | ') }, dung || x['Tạm dừng từ'] ? { 'Tạm dừng (phút)': dung, 'Tạm dừng từ': '' } : {}) }); dong(); bao('Đã kết thúc sàng'); G.taiLai(); }, e.target); }); }; });
+    m.querySelectorAll('[data-tam]').forEach((b) => { b.onclick = () => chay(async () => { const [may, gbd] = b.dataset.tam.split('|'); const x = dangSang.find((y) => y['Máy'] === may && y['Giờ bắt đầu'] === gbd); if (!x) return; const g = gio();
+      const doi = x['Tạm dừng từ'] ? { 'Tạm dừng từ': '', 'Tạm dừng (phút)': (+x['Tạm dừng (phút)'] || 0) + Math.max(0, phut(g) - phut(x['Tạm dừng từ'])) } : { 'Tạm dừng từ': g };
+      await API.goi('sua', { bang: 'MaySangCat', khoa: { 'Ngày': hn(), 'Máy': may, 'Giờ bắt đầu': gbd }, doi }); bao(x['Tạm dừng từ'] ? 'Chạy tiếp · ' + may : 'Đã tạm dừng · ' + may); G.taiLai(); }, b); });
     if (q1('#xangS')) q1('#xangS').onclick = () => G.hop('⛽ Đổ xăng máy sàng', '<div id="f"></div><button class="nut chinh rong" id="l">Lưu</button>', (o, dong) => {
       const lay = G.form(o.querySelector('#f'), [{ k: 'may', nhan: 'Máy', loai: 'chips', ds: MAY_SANG, bb: true, gt: MAY_SANG[0] }, { k: 'l', nhan: 'Số lít xăng', loai: 'so', bb: true }]);
       o.querySelector('#l').onclick = (e) => chay(async () => { const v = lay(); await API.goi('ghi', { bang: 'MaySangCat', dong: { 'Ngày': '', 'Máy': v.may, 'Bảo trì': 'Đổ xăng', 'Nhiên liệu (lít)': v.l, 'Người ghi': '' } }); dong(); bao('Đã ghi đổ xăng'); }, e.target); });

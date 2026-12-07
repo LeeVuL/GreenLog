@@ -23,7 +23,7 @@
         CFG = Object.assign({}, MAC_DINH, o); napLuc = Date.now(); try { localStorage.setItem('gl_dh_cfg', JSON.stringify(CFG)); } catch (e) { /* bỏ qua */ } return CFG; })
         .catch(() => CFG || MAC_DINH).finally(() => { napDang = null; })); },
     /* cấu hình có hiệu lực lúc `luc` (YYYY-MM-DD HH:MM; '' = đầu) */
-    cauHinh(ma, luc) { const ds = dsCua(ma).filter((x) => x['Loại'] !== 'Ghi chú'); let c = ds[0] || { 'Số chữ số thập phân': '0', 'Trạng thái': 'Chưa xác minh' };
+    cauHinh(ma, luc) { const ds = dsCua(ma).filter((x) => ['Cấu hình đồng hồ', 'Thay đồng hồ'].includes(x['Loại'] || 'Cấu hình đồng hồ')); let c = ds[0] || { 'Số chữ số thập phân': '0', 'Trạng thái': 'Chưa xác minh' };
       ds.forEach((x) => { if (!x['Từ lúc'] || !luc || String(x['Từ lúc']) <= luc) c = x; }); return c; },
     dp(ma, luc) { const n = parseInt(DH.cauHinh(ma, luc)['Số chữ số thập phân'], 10); return isFinite(n) && n > 0 ? Math.min(n, 3) : 0; },
     xacMinh(ma) { return /Đã xác minh/.test(DH.cauHinh(ma)['Trạng thái'] || ''); },
@@ -43,6 +43,7 @@
     /* số cũ lưu ở bảng khác (BaoTriPH, MaySangCat: Giờ máy, Đồng hồ giờ) */
     soCu(ma, v) { return DH.gio(ma, v); },
   };
+  DH.dong = (ma) => dsCua(ma); // mọi dòng cấu hình, hồ sơ của một thiết bị (dùng ở v09-thietbi)
   G.soGioGhi = (ma, h) => (ma === 'KB' || ma === 'Kubota' ? DH.fmt('KB', +h) : h);
   DH.nap().catch(() => {});
 
@@ -321,7 +322,7 @@
       ['Lượt đã xác minh', daXM.length], ['Tổng số chuyến', ch.length], ['Nhiên liệu (lít)', G.so(lit, 1)],
       ['Tiêu hao (lít/giờ)', soLanDo >= 2 && gXM >= 5 && gXM >= 0.9 * tongG ? G.so(lit / gXM, 2) : 'Chưa đủ dữ liệu']], loai, ch }; };
   G.man.kbnk = { ten: 'Nhật ký vận hành Kubota', bt: '📒', an: true, ph: 'homnay', fn: async (maMo) => {
-    const m = G.khung('📒 Nhật ký vận hành Kubota', 'Ai dùng máy, lúc nào, bao nhiêu giờ, làm gì · ảnh đồng hồ từng lượt', '#/nb/may');
+    const m = G.khung('📒 Nhật ký vận hành · Kubota', 'Ai dùng máy, lúc nào, bao nhiêu giờ, làm gì · ảnh đồng hồ từng lượt', G.man.kbnk.lui || '#/nb/may');
     m.innerHTML = '<div class="the mo">Đang tải nhật ký…</div>';
     const st = G.man.kbnk.st || (G.man.kbnk.st = { ky: 'thang', nguoi: '', loai: '', xm: '', tu: '', den: '' });
     let x; try { x = await docHet(); } catch (e) { m.innerHTML = G.trong(e.message); return; }
@@ -331,7 +332,7 @@
     const d = trong.filter((r) => (!st.nguoi || r['Người'] === st.nguoi) && (!st.xm || r._xm === st.xm || (st.xm === 'Có bất thường' && r._bt.some((b) => !/^Thiếu /.test(b))) || (st.xm === 'Thiếu ảnh' && r._thieu.length))
       && (!st.loai || x.chuyen.some((c) => c['Mã lượt'] === r['Mã'] && c['Loại hàng'] === st.loai)));
     const { cs, loai } = tinhCS(d, x.ds, x); const cb = G.kbCanhBao(trong); const ht = G.kbHienTai(x.ds); const cfg = DH.cauHinh('KB');
-    m.innerHTML = `<div class="hang" style="gap:6px;flex-wrap:wrap;margin-bottom:8px"><div class="chon">${KY.map(([k, t]) => `<button data-ky="${k}" class="${st.ky === k ? 'dang' : ''}">${t}</button>`).join('')}</div>
+    m.innerHTML = (G.tbTab ? G.tbTab('KB') : '') + `<div class="hang" style="gap:6px;flex-wrap:wrap;margin-bottom:8px"><div class="chon">${KY.map(([k, t]) => `<button data-ky="${k}" class="${st.ky === k ? 'dang' : ''}">${t}</button>`).join('')}</div>
         ${st.ky === 'tuy' ? `<input type="date" id="tu" value="${tu}" style="max-width:150px"> → <input type="date" id="den" value="${den}" style="max-width:150px">` : ''}</div>
       <p class="mo" style="margin:0 0 8px">${esc(G.ngayVN(tu))} → ${esc(G.ngayVN(den))} · đồng hồ hiện tại <b>${ht ? esc(DH.so('KB', ht.h)) : '—'}</b> · ${esc(DH.dp('KB') ? `đồng hồ ${DH.dp('KB')} số lẻ (${cfg['Trạng thái'] || 'chưa xác minh'})` : 'đồng hồ số nguyên')}${tbp ? ' · <a href="javascript:void 0" id="cauHinh">⚙️ Cấu hình đồng hồ</a>' : ''}</p>
       ${cb ? `<div class="the the-do" style="padding:8px 10px">${esc(cb)}</div>` : ''}
@@ -376,7 +377,7 @@
     await G.xlsx(`GreenLog_NhatKyKubota_${tu}_${den}`, [{ ten: 'ChiTiet', hang: ct }, { ten: 'TongHop', hang: th }, { ten: 'BatThuong', hang: bt }]); };
 
   /* ================= 9. Cấu hình đồng hồ (Trưởng bộ phận) ================= */
-  G.kbCauHinh = () => chay(async () => { await DH.nap(true); const ds = dsCua('KB');
+  G.kbCauHinh = () => chay(async () => { await DH.nap(true); const ds = dsCua('KB').filter((x) => x['Loại'] !== 'Hồ sơ thiết bị');
     G.hop('⚙️ Đồng hồ giờ máy · Kubota', `<p class="mo" style="margin-top:0">Mỗi lần đổi cấu hình là một dòng mới, không ghi đè. Số cũ trong nhật ký giữ nguyên, app đọc lại theo cấu hình.</p>
       ${ds.map((c) => `<div class="the" style="padding:8px 10px;margin:0 0 6px"><b>${esc(c['Loại'] || '')}</b> · ${esc(c['Từ lúc'] ? 'từ ' + c['Từ lúc'] : 'từ đầu')} · ${esc(c['Số chữ số thập phân'] || '0')} số lẻ · <span class="chip ${/Đã xác minh/.test(c['Trạng thái'] || '') ? 'xanh' : 'cam'}">${esc(c['Trạng thái'] || '')}</span>
         ${c['Số cuối đồng hồ cũ'] ? `<div class="mo">Đồng hồ cũ dừng ở ${esc(c['Số cuối đồng hồ cũ'])} · đồng hồ mới bắt đầu ${esc(c['Số đầu đồng hồ mới'])}</div>` : ''}<div class="mo">${esc(c['Căn cứ'] || c['Ghi chú'] || '')}</div><div class="mo">${esc([c['Người ghi'], c['Giờ ghi']].filter(Boolean).join(' · '))}</div></div>`).join('')}
