@@ -3,5 +3,5 @@
 window.GL_CONFIG = {
   API_URL: 'https://script.google.com/macros/s/AKfycbx3wVnS3b57V7OzyGheH9vkF_xlCZVBKuHH8s34LCWbz3LifyyC-HfMQiSl0Vi1MGYj/exec',     // https://script.google.com/macros/s/..../exec
   CLIENT_ID: '986289485311-evlaimujbdgps6shqjnadq38qi1f9nsp.apps.googleusercontent.com',   // ....apps.googleusercontent.com
-  PHIEN_BAN: '0.7.0',
+  PHIEN_BAN: '0.7.1',
 };

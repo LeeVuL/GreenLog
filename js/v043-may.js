@@ -37,9 +37,16 @@
       const sg = Math.max(0, Math.round((dh - (+k.mo['Đồng hồ nhận'] || dh)) * 10) / 10);
       await API.goi('sua', { bang: 'KubotaLuot', khoa: { 'Mã': k.mo['Mã'] }, doi: { 'Trạng thái': 'Đã trả', 'Giờ trả': g, 'Đồng hồ trả': dh, 'Ảnh trả': v.anh.join(' | '), 'Số giờ': sg, 'Bàn giao cho': S.u.ten } });
     }
-    const lech = !k.mo && k.dongHo && dh - k.dongHo >= 0.2 ? Math.round((dh - k.dongHo) * 10) / 10 : 0;
+    let lech = 0; let keoSang = 0;
+    if (!k.mo && k.dongHo && dh - k.dongHo >= 0.2) {
+      const truoc = k.luot.filter((x) => (+x['Đồng hồ trả'] || +x['Đồng hồ nhận'] || 0) === k.dongHo).slice(-1)[0] || {};
+      const tuNgay = truoc['Ngày'] || '';
+      const sc = await G.doc('MaySangCat', { 'Ngày': { tu: tuNgay || G.congNgay(hn(), -60) } }).catch(() => []);
+      keoSang = Math.round(sc.filter((x) => x['Máy'] === 'H.Barber' && x['Bảo trì'] === 'Vận hành' && (x['Ngày'] > tuNgay || String(x['Giờ bắt đầu']) >= String(truoc['Giờ trả'] || truoc['Giờ nhận'] || ''))).reduce((a, x) => a + (+x['Số giờ'] || 0), 0) * 10) / 10;
+      lech = Math.max(0, Math.round((dh - k.dongHo - keoSang) * 10) / 10); if (lech < 0.2) lech = 0;
+    }
     await API.goi('ghi', { bang: 'KubotaLuot', dong: { 'Mã': G.ma('KB'), 'Ngày': hn(), 'Người': S.u.ten, 'Giờ nhận': g, 'Đồng hồ nhận': dh, 'Ảnh nhận': v.anh.join(' | '), 'Trạng thái': 'Đang dùng',
-      'Nhận bàn giao từ': k.mo ? k.mo['Người'] : '', 'Giờ chạy không ghi': lech || '' } });
+      'Nhận bàn giao từ': k.mo ? k.mo['Người'] : '', 'Giờ chạy không ghi': lech || '', 'Đồng hồ trước': k.mo ? '' : (k.dongHo || ''), 'Giờ kéo sàng cát': keoSang || '' } });
     bao(k.mo ? `Đã nhận bàn giao · đã báo ${k.mo['Người']} và tổ trưởng` : 'Đã nhận máy'); G.taiLai();
   }
   async function traMay(k) {
@@ -68,8 +75,14 @@
     const gioK = isFinite(dhBT) ? Math.round((k.dongHo - dhBT) * 10) / 10 : 0;
     const gioS = (may) => { const b = btCuoi(may); return Math.round(sc.filter((x) => x['Máy'] === may && laSang(x) && (!b || x['Ngày'] > b['Ngày'])).reduce((a, x) => a + (+x['Số giờ'] || 0), 0) * 10) / 10; };
     const khong = sc.find((x) => x['Ngày'] === hn() && x['Loại'] === 'Không sàng');
+    const soDH = (x) => +x['Đồng hồ trả'] || +x['Đồng hồ nhận'] || 0;
+    const lanTruoc = (x) => k.luot.filter((y) => y !== x && (y['Ngày'] < x['Ngày'] || (y['Ngày'] === x['Ngày'] && String(y['Giờ nhận']) < String(x['Giờ nhận'])))).sort((a, b) => soDH(a) - soDH(b)).slice(-1)[0];
+    const dhTruocCua = (x) => +x['Đồng hồ trước'] || (lanTruoc(x) ? soDH(lanTruoc(x)) : 0);
+    const chiTietLech = (x) => { // đồng hồ lần trước (dòng có số cao nhất trước lượt này) → số lúc nhận
+      const truoc = lanTruoc(x); const dhTruoc = dhTruocCua(x);
+      return `Đồng hồ lần ghi trước: <b>${dhTruoc || '—'}</b>${truoc ? ` (${esc(G.ngayVN(truoc['Ngày']))} · ${esc(truoc['Người'] || '')})` : ''} → lúc nhận lượt này: <b>${esc(x['Đồng hồ nhận'] || '—')}</b>${x['Giờ kéo sàng cát'] ? ` · đã trừ ${esc(x['Giờ kéo sàng cát'])} giờ kéo máy sàng H.Barber` : ''}. `; };
     const luotHTML = k.homNay.map((x) => { const c = k.chuyen.filter((y) => y['Mã lượt'] === x['Mã']); const tom = HANG.map((h) => [h, c.filter((y) => y['Loại hàng'] === h).length]).filter((y) => y[1]).map((y) => y[0] + ' ' + y[1]).join(', ');
-      return `<div class="muc"><div class="gian"><b>${esc(x['Giờ nhận'])}–${esc(x['Giờ trả'] || 'đang dùng')} · ${esc(x['Người'])}</b><div class="mo">${x['Số giờ'] ? esc(x['Số giờ']) + ' giờ máy · ' : ''}${esc(tom || 'chưa ghi chuyến')}${x['Bàn giao cho'] ? ' · giao cho ' + esc(x['Bàn giao cho']) : ''}${x['Giờ chạy không ghi'] ? ` · <b style="color:var(--do)">⚠ ${esc(x['Giờ chạy không ghi'])} giờ máy chạy không ghi trước lượt này</b>` : ''}</div></div></div>`; }).join('');
+      return `<div class="muc"><div class="gian"><b>${esc(x['Giờ nhận'])}–${esc(x['Giờ trả'] || 'đang dùng')} · ${esc(x['Người'])}</b>${G.laAnhVu() ? ` <button class="nut nho" data-sdh="${esc(x['Mã'])}">✏️ Số đồng hồ</button>` : ''}<div class="mo">${x['Số giờ'] ? esc(x['Số giờ']) + ' giờ máy · ' : ''}${esc(tom || 'chưa ghi chuyến')}${x['Bàn giao cho'] ? ' · giao cho ' + esc(x['Bàn giao cho']) : ''}${x['Giờ chạy không ghi'] ? ` · <b style="color:var(--do)">⚠ ${esc(x['Giờ chạy không ghi'])} giờ máy chạy không ghi trước lượt này</b><div class="mo">${chiTietLech(x)}</div>` : ''}</div></div></div>`; }).join('');
     m.innerHTML = `<div class="luoi2 may2">
       <div class="the may-the"><div class="hang"><h2 class="gian" style="margin:0">🏖 Sàng cát</h2><span class="chip ${dangSang.length ? 'cam' : sangNay.length ? 'xanh' : ''}">${dangSang.length ? 'Đang sàng' : sangNay.length ? 'Đã sàng' : khong ? 'Không sàng' : 'Chưa sàng'}</span></div>
         ${dangSang.map((x) => `<div class="the the-mo" style="margin:8px 0"><b>${esc(x['Máy'])} đang sàng</b><div class="mo">${esc(x['Đoạn bãi'] || '')} · từ ${esc(x['Giờ bắt đầu'])} · ${esc(x['Người ghi'] || '')}</div>${dung ? `<button class="nut chinh rong" data-kts="${esc(x['Máy'])}|${esc(x['Giờ bắt đầu'])}" style="margin-top:8px">■ Kết thúc sàng ${esc(x['Máy'])}</button>` : ''}</div>`).join('')}
@@ -100,6 +113,17 @@
       const ranh = MAY_SANG.filter((x) => !dangSang.some((y) => y['Máy'] === x));
       const lay = G.form(o.querySelector('#f'), [{ k: 'may', nhan: 'Máy sàng', loai: 'chips', ds: ranh, bb: true, gt: ranh[0] }, { k: 'bai', nhan: 'Khu vực bãi', loai: 'nhieu', ds: (S.dm.diemkhac || []).filter((x) => x.loai === 'Bãi biển').map((x) => x.ten), bb: true }]);
       o.querySelector('#l').onclick = (e) => chay(async () => { const v = lay(); await API.goi('ghi', { bang: 'MaySangCat', dong: { 'Ngày': '', 'Máy': v.may, 'Bảo trì': 'Vận hành', 'Giờ bắt đầu': gio(), 'Giờ kết thúc': '', 'Đoạn bãi': v.bai, 'Người ghi': '' } }); dong(); bao('Đã bắt đầu sàng · ' + v.may); G.taiLai(); }, e.target); });
+    /* Trưởng bộ phận sửa số đồng hồ nhập sai: tính lại số giờ và giờ chạy không ghi, lưu lý do vào nhật ký thay đổi */
+    m.querySelectorAll('[data-sdh]').forEach((b) => { b.onclick = () => { const x = k.luot.find((y) => y['Mã'] === b.dataset.sdh); if (!x) return;
+      G.hop('Sửa số đồng hồ Kubota', `<p class="mo" style="margin-top:0">${chiTietLech(x)}</p><div id="f"></div><button class="nut chinh rong" id="l">Lưu</button>`, (o, dong) => {
+        const lay = G.form(o.querySelector('#f'), [{ k: 'n', nhan: 'Đồng hồ lúc nhận', loai: 'so', bb: true, gt: x['Đồng hồ nhận'] || '' }, { k: 't', nhan: 'Đồng hồ lúc trả (bỏ trống nếu đang dùng)', loai: 'so', gt: x['Đồng hồ trả'] || '' },
+          { k: 'ld', nhan: 'Lý do sửa', loai: 'chu', bb: true, gt: 'Nhập sai số đồng hồ' }]);
+        o.querySelector('#l').onclick = (e) => chay(async () => { const v = lay(); const n = +v.n; const t = v.t === '' || v.t == null ? '' : +v.t;
+          if (t !== '' && t < n) throw new Error('Số lúc trả nhỏ hơn số lúc nhận');
+          const truoc = dhTruocCua(x); const lech = truoc ? Math.max(0, Math.round((n - truoc - (+x['Giờ kéo sàng cát'] || 0)) * 10) / 10) : 0;
+          const doi = { 'Đồng hồ nhận': n, 'Đồng hồ trả': t, 'Giờ chạy không ghi': lech >= 0.2 ? lech : '' }; if (t !== '') doi['Số giờ'] = Math.round((t - n) * 10) / 10;
+          await API.goi('sua', { bang: 'KubotaLuot', khoa: { 'Mã': x['Mã'] }, doi, lyDo: v.ld }); dong(); bao('Đã sửa số đồng hồ'); G.taiLai(); }, e.target);
+      }); }; });
     m.querySelectorAll('[data-kts]').forEach((b) => { b.onclick = () => { const [may, gbd] = b.dataset.kts.split('|');
       G.hop('■ Kết thúc sàng · ' + may, '<div id="f"></div><button class="nut chinh rong" id="l">■ Kết thúc lúc này</button>', (o, dong) => {
         const lay = G.form(o.querySelector('#f'), [{ k: 'anh', nhan: 'Ảnh bãi sau khi sàng', loai: 'anh', toiDa: 3 }]);
@@ -134,5 +158,5 @@
       return [['Số lượt', d.length], ['Giờ máy', Math.round(d.reduce((a, r) => a + (+r['Số giờ'] || 0), 0) * 10) / 10], ['Số chuyến', ch.length], ['Chuyến rác cắt tỉa', ch.filter((c) => c['Loại hàng'] === 'Rác cắt tỉa').length], ['Hỗ trợ bộ phận khác', ch.filter((c) => c['Loại hàng'] === 'Hỗ trợ bộ phận khác').length], ['Dầu (lít)', d.reduce((a, r) => a + (+r['Dầu (lít)'] || 0), 0)]]; },
     them: (d, ct, x) => { const ch = (x.KubotaChuyen || []).filter((c) => d.some((r) => r['Mã'] === c['Mã lượt'])); const o = {}; ch.forEach((c) => { o[c['Loại hàng']] = (o[c['Loại hàng']] || 0) + 1; }); const n = {}; d.forEach((r) => { n[r['Người']] = Math.round(((n[r['Người']] || 0) + (+r['Số giờ'] || 0)) * 10) / 10; });
       return bang(o, 'Loại hàng', 'Số chuyến') + bang(n, 'Người', 'Giờ máy'); },
-    cot: ['Ngày', 'Người', 'Giờ nhận', 'Giờ trả', 'Đồng hồ nhận', 'Đồng hồ trả', 'Số giờ', 'Dầu (lít)', 'Nhận bàn giao từ', 'Bàn giao cho', 'Giờ chạy không ghi'] });
+    cot: ['Ngày', 'Người', 'Giờ nhận', 'Giờ trả', 'Đồng hồ nhận', 'Đồng hồ trả', 'Số giờ', 'Dầu (lít)', 'Nhận bàn giao từ', 'Bàn giao cho', 'Đồng hồ trước', 'Giờ chạy không ghi', 'Giờ kéo sàng cát'] });
 })();

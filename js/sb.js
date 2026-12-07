@@ -33,9 +33,20 @@
     if (!j.ok) throw Object.assign(new Error(j.loi || 'HET_PHIEN'), { sb: true });
     CHE_DO = { chinhThuc: !!j.data.chinhThuc, het: Date.now() + 3.5 * 3600e3 }; LSs('gl_sb_mc', CHE_DO);
   }
+  /* sắp cột đúng thứ tự cũ (jsonb của Supabase tự xếp lại khóa) — cột lạ để sau, giữ nguyên */
+  function sapCot(bang, r) {
+    const c = (window.GL_SB_COT || {})[bang]; if (!c || !r || typeof r !== 'object' || Array.isArray(r)) return r;
+    const o = {}; c.forEach((k) => { if (k in r) o[k] = r[k]; }); Object.keys(r).forEach((k) => { if (!(k in o)) o[k] = r[k]; }); return o;
+  }
+  function sapKetQua(ham, body, d) {
+    if (ham === 'gl_doc_nhieu' && d && typeof d === 'object') { (body.p_ds || []).forEach((x) => { const t = x.ten || x.bang; if (Array.isArray(d[t])) d[t] = d[t].map((r) => sapCot(x.bang, r)); }); return d; }
+    if (ham === 'gl_ghi' && d && d.data) d.data = Array.isArray(d.data) ? d.data.map((r) => sapCot(body.p_bang, r)) : sapCot(body.p_bang, d.data);
+    return d;
+  }
   async function goiSB(api, token, ham, body) {
     try {
       let d; try { d = await rpc(ham, body); } catch (e) { if (e.message !== 'HET_PHIEN') throw e; await damBaoPhien(api, token); d = await rpc(ham, body); }
+      d = sapKetQua(ham, body, d);
       return traVe(ham === 'gl_doc_nhieu' ? { ok: true, data: d } : Object.assign({ ok: true }, d));
     } catch (e) { if (!e.sb) throw e; return traVe({ ok: false, loi: e.message }); }
   }
