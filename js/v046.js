@@ -84,6 +84,9 @@
       if (m.ma === 'KB' && !goc && tong > 0 && !r.some((x) => x['Trạng thái'] === 'Đã xong')) { await imLang(() => API.goi('sua', { bang: 'BaoTriPH', khoa: { 'Mã BT': kd['Mã BT'] }, doi: { 'Giờ máy': G.soGioGhi ? G.soGioGhi(m.ma, tong) : tong, 'Ghi chú': 'Khởi điểm = số đồng hồ đầu tiên ' + tong + ' giờ (' + hn() + ')' } })); continue; }
       const xong = (k) => r.filter((x) => x['Trạng thái'] === 'Đã xong' && String(x['Mã mốc']).split(',').includes(k)).map((x) => num(x['Giờ máy']));
       const mo = r.find((x) => /Chờ phát hành|Đã phát hành/.test(x['Trạng thái']));
+      /* nâng cấp 11: mốc "chờ phát hành" của Kubota tạo từ số đồng hồ đọc sai (26861 coi là 26.861 giờ) → hủy, ghi rõ lý do (vẫn xem lại được trong lịch sử) */
+      if (m.ma === 'KB' && mo && mo['Trạng thái'] === 'Chờ phát hành' && mo['Giờ máy (số ghi gốc)']) { await imLang(() => API.goi('sua', { bang: 'BaoTriPH', khoa: { 'Mã BT': mo['Mã BT'] }, doi: { 'Trạng thái': 'Đã hủy',
+        'Ghi chú': `Hủy tự động ${hn()} (nâng cấp 11): tạo nhầm vì coi số ${mo['Giờ máy (số ghi gốc)']} trên đồng hồ Kubota là ${G.so(+mo['Giờ máy (số ghi gốc)'], 0)} giờ; đúng là ${mo['Giờ máy']} giờ, máy mới chạy ${G.so(tong - goc, 1)} giờ từ khởi điểm` } })); continue; }
       const den = m.moc.filter((c) => { const xx = xong(c.k); if (mo && String(mo['Mã mốc']).split(',').includes(c.k)) return false;
         if (c.dau) return !xx.length && tong >= c.h && goc < c.h; const base = xx.length ? Math.max(...xx) : goc; return tong - base >= c.h; });
       if (!den.length) continue;

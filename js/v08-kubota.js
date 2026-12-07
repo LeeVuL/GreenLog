@@ -219,7 +219,7 @@
   const oAnh = (v, nhan, nguon) => { const ds = dsAnh(v);
     if (!ds.length) return `<div class="kb-anh-o trong"><small>${esc(nhan)}</small><div class="mo">Không có ảnh</div></div>`;
     return ds.map((a, i) => `<div class="kb-anh-o"><small>${esc(nhan)}${ds.length > 1 ? ' ' + (i + 1) : ''}${nguon ? ' · ' + esc(nguon) : ''}</small>${/^data:/.test(a) ? '<div class="mo">⏳ Ảnh trên máy, chờ đồng bộ</div>' : ''}
-      <img src="${esc(urlAnh(a, 480))}" data-full="${esc(a)}" alt="${esc(nhan)}" loading="lazy" onerror="this.outerHTML='<div class=&quot;mo&quot; style=&quot;padding:18px 6px&quot;>⚠ Không tải được ảnh (có thể đã bị xóa hoặc chưa chia sẻ)</div>'"></div>`).join(''); };
+      <img src="${esc(urlAnh(a, 480))}" data-full="${esc(a)}" alt="${esc(nhan)}" onerror="this.outerHTML='<div class=&quot;mo&quot; style=&quot;padding:18px 6px&quot;>⚠ Không tải được ảnh (có thể đã bị xóa hoặc chưa chia sẻ)</div>'"></div>`).join(''); };
 
   /* ================= 6. Chi tiết một lượt + xác minh, giải trình, điều chỉnh ================= */
   const NGUYEN_NHAN = ['Sử dụng máy nhưng chưa ghi nhật ký', 'Kéo máy sàng H.Barber', 'Nhập sai số đồng hồ', 'Đọc sai phần thập phân', 'Bảo trì hoặc chạy thử', 'Người khác sử dụng máy', 'Thay thế đồng hồ', 'Dữ liệu đồng bộ chậm', 'Nguyên nhân khác'];

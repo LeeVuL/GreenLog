@@ -463,7 +463,7 @@
       the.push(`<div class="the"><div class="hang"><h2 class="gian" style="margin:0">${m.may === 'Kubota' ? '🚜' : '🏖'} ${esc(m.may)} · ${esc(m.nl)}</h2><button class="nut nho" data-do="${esc(m.may)}">⛽ Ghi đổ</button></div>
         <div class="mo" style="margin:2px 0 8px">${esc(m.phu)}</div>
         <div class="luoi2"><div><div class="so-lon">${so(l)}</div><div class="mo">lít đã đổ · ${ds.length} lần</div></div><div><div class="so-lon">${so(h)}</div><div class="mo">giờ chạy</div></div></div>
-        <p style="margin:8px 0 0">Tiêu hao: <b>${h > 0 && l > 0 ? so(l / h) + ' lít/giờ' : '—'}</b>${th ? ` <span class="mo">· lần đổ gần nhất ~${so(th.cuoi)} lít/giờ, trung bình ${so(th.tb)}</span>` : ''}${th && th.bat ? ' <b style="color:var(--do)">⚠ cao bất thường, kiểm tra rò rỉ / đổ sai</b>' : ''}</p>
+        <p style="margin:8px 0 0">Tiêu hao: <b>${h > 0 && l > 0 && (m.may !== 'Kubota' || ds.length >= 2) ? so(l / h) + ' lít/giờ' : m.may === 'Kubota' && l > 0 ? 'chưa đủ dữ liệu (cần ít nhất 2 lần đổ)' : '—'}</b>${th ? ` <span class="mo">· lần đổ gần nhất ~${so(th.cuoi)} lít/giờ, trung bình ${so(th.tb)}</span>` : ''}${th && th.bat ? ' <b style="color:var(--do)">⚠ cao bất thường, kiểm tra rò rỉ / đổ sai</b>' : ''}</p>
         <p class="mo" style="margin:4px 0 0">Lần đổ cuối: ${cuoi ? `${G.ngayVN(cuoi.ngay)} · ${so(cuoi.l)} lít${cuoi.ai ? ' · ' + esc(cuoi.ai) : ''}` : 'chưa ghi'} · Trong kho: ${kho ? `<b>${so(kho.t)} ${esc(kho.v['ĐVT'] || 'lít')}</b>` : 'chưa có món "' + esc(m.nl) + '" trong Vật tư'}</p></div>`);
     }
     const ds = lanDo.filter((x) => trong(x.ngay)); const h = ['Ngày', 'Máy', 'Lít', 'Giờ máy', 'Lấy từ', 'Người', 'Ảnh'];
