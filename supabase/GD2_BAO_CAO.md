@@ -71,3 +71,16 @@
 - Lệnh nghiệp vụ (điểm danh, định kỳ, phiếu, vận chuyển…) và lưu ảnh mới vẫn qua Apps Script (đã ghi vào Supabase, chưa nhanh hơn).
 - Thông báo khi ghi thẳng Supabase (bản chính thức cần) — dùng pg_net gọi Apps Script; chưa làm.
 - Kiểm thử theo từng vai trò trên `/sb/` (cần đăng nhập tài khoản từng người), mất mạng thật trên điện thoại, ảnh 200→500/ngày.
+
+## 9. ĐÃ CHUYỂN CHÍNH THỨC (07/12/2026, theo lệnh anh "xử lý mọi thứ, kiểm tra cẩn thận và phát hành")
+- Máy chủ Apps Script Phiên bản 8 (06:54): cờ chính thức, lưu ảnh riêng (`anh.luu`), thông báo qua hàng sự kiện Supabase (trigger mỗi phút),
+  chốt thử nghiệm trên Supabase, tách năm không cần nữa, lịch sử thông báo đọc Supabase, `quayVeSheet()` dự phòng.
+- App 0.7.0 (`js/sb.js`): đọc ghi thẳng Supabase khi máy chủ báo chính thức; ảnh gửi riêng 4 ảnh/lần rồi ghi dòng; mở app dùng danh mục lần trước.
+- Trình tự: 06:57 dọn dữ liệu chạy thử (Phieu 6, VanChuyen 6) → 06:58–07:00 đồng bộ đủ 161 trang / 4.475 dòng →
+  **07:00:25 bật chính thức** → 07:01–07:03 đồng bộ sau mốc (không đè dòng sửa trên Supabase) → đối chiếu 161 trang, 4.475 dòng, **lệch 0**
+  → 07:05 sao lưu `GreenLog_Supabase_20261207-0705.json.gz`.
+- Kiểm tra sau chuyển trên máy anh: app 0.7.0 đọc thẳng Supabase 0,16–0,27 s; ghi thẳng 0,18 s; app cũ (qua máy chủ) cũng đọc ghi Supabase (~2,9 s);
+  hai đường thấy cùng dữ liệu. Google Sheet vận hành từ 07:00:25 chỉ còn là bản lưu, không nhận ghi mới.
+- Sau chuyển: đồng bộ 6 giờ/lần KHÔNG kéo từ Sheet nữa (chỉ sao lưu Supabase → Drive, giữ 7 ngày).
+- Quay lại Google Sheet khi cần: chạy `quayVeSheet()` → tạo file Sheet mới từ Supabase, trỏ máy chủ sang, tắt chính thức (file cũ giữ nguyên).
+- Còn theo dõi: kiểm thử theo từng vai trò trên điện thoại thật, mất mạng thật, khối lượng ảnh 200–500/ngày, các lệnh nghiệp vụ (điểm danh, định kỳ, phiếu…) vẫn chạy qua máy chủ (đúng dữ liệu, chậm hơn ghi thẳng).
