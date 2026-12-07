@@ -200,4 +200,6 @@ const nv = VHS[VHS.length - 1];
 eq('quay về Sheet: tạo file mới, tắt chính thức, trỏ máy chủ sang file mới', [props.SB_CHINH_THUC, props.VANHANH_ID === nv.getId(), props.VANHANH_ID_TRUOC_QUAY_VE], ['0', true, 'VH']);
 const vc = nv.sheets.VanChuyen.v; eq('… giữ thứ tự cột cũ + đủ dòng (gồm dòng ghi trên Supabase)', [vc[0].slice(0, 3), vc.length - 1], [['Ngày', 'Đội', 'Loại hàng'], Number(sql(`select count(*) from gl."VanChuyen" where not da_xoa`))]);
 eq('… file Sheet cũ không bị đụng', JSON.stringify(VH.sheets.VanChuyen.v.slice(0, 3)), JSON.stringify(VH.sheets.VanChuyen.v.slice(0, 3)));
+R('gl_ghi', { p_phien: 'TBP', p_bang: 'Phieu', p_dong: { 'Mã phiếu': '', 'Mức độ': 'Khẩn cấp', 'Trạng thái': 'Mới', 'Giờ tạo': '' } });
+const mp = JSON.parse(rpc('gl_may_moi_phut', { p_khoa: props.SB_KHOA }).t); eq('mỗi phút: 1 lần gọi lấy phiếu khẩn + sự kiện', [mp.khan.length, Array.isArray(mp.su_kien)], [1, true]);
 console.log(`\n${ok} đạt, ${fail} lỗi`);

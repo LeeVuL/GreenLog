@@ -10,6 +10,18 @@ begin
   return r;
 end $$;
 
+-- mỗi phút máy chủ gọi 1 lần: phiếu khẩn cấp chưa ai nhận + sự kiện thông báo (lấy xong thì xóa)
+create or replace function public.gl_may_moi_phut(p_khoa text)
+returns jsonb language plpgsql security definer set search_path = gl, public, extensions as $$
+declare k jsonb := '[]';
+begin
+  perform gl.kiem_may(p_khoa);
+  if to_regclass('gl."Phieu"') is not null then
+    select coalesce(jsonb_agg(du_lieu order by stt), '[]') into k from gl."Phieu" where not da_xoa and du_lieu @> '{"Mức độ":"Khẩn cấp","Trạng thái":"Mới"}';
+  end if;
+  return jsonb_build_object('khan', k, 'su_kien', public.gl_may_lay_su_kien(p_khoa, 50));
+end $$;
+
 -- xóa mềm cả bảng (chốt thử nghiệm) — vẫn khôi phục được từ lịch sử/sao lưu
 create or replace function public.gl_may_xoa_bang(p_khoa text, p_bang text, p_nguoi text default null)
 returns int language plpgsql security definer set search_path = gl, public, extensions as $$

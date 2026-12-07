@@ -1406,8 +1406,9 @@ function motLan_(khoa) { // trả true nếu hôm nay chưa chạy việc này
 function moiPhut() {
   const now = new Date(); const H = +Utilities.formatDate(now, TZ, 'H'); const M = +Utilities.formatDate(now, TZ, 'm');
   const phut = H * 60 + M; const thu = +Utilities.formatDate(now, TZ, 'u'); const ngay = +Utilities.formatDate(now, TZ, 'd');
-  try { nhacKhan_(); } catch (e) { console.error(e); }
-  if (sbChinhThuc_()) try { xuLySuKienSB_(); } catch (e) { console.error(e); } // GĐ2: thông báo cho dữ liệu ghi thẳng vào Supabase
+  if (sbChinhThuc_()) { // GĐ2: 1 lần gọi Supabase/phút: phiếu khẩn chưa nhận + sự kiện thông báo của dữ liệu ghi thẳng
+    try { const mp = sbM_('gl_may_moi_phut', {}) || {}; try { nhacKhan_(mp.khan || []); } catch (e) { console.error(e); } xuLySuKienSB_(mp.su_kien || []); } catch (e) { console.error(e); }
+  } else try { nhacKhan_(); } catch (e) { console.error(e); }
   if (M % 10 === 0) try { hamNong_(); } catch (e) { console.error(e); }
   const luc = function (h, m) { return phut >= h * 60 + m && phut < h * 60 + m + 10; };
   try {
@@ -1433,8 +1434,8 @@ function moiPhut() {
 }
 
 /* phiếu Khẩn cấp chưa ai nhận: sau 15 phút cứ 2 phút gửi lại; tới 30 phút báo Trưởng bộ phận */
-function nhacKhan_() {
-  const ds = bang_(vh_(), 'Phieu').filter(function (p) { return p['Mức độ'] === 'Khẩn cấp' && p['Trạng thái'] === 'Mới'; });
+function nhacKhan_(ds0) {
+  const ds = (ds0 || bang_(vh_(), 'Phieu')).filter(function (p) { return p['Mức độ'] === 'Khẩn cấp' && p['Trạng thái'] === 'Mới'; });
   if (!ds.length) return;
   const c = CacheService.getScriptCache();
   ds.forEach(function (p) {
@@ -2124,8 +2125,8 @@ function anhLuu_(u, r) {
   return [].concat(r.anh || []).slice(0, 12).map(function (x) { return /^data:image/.test(x) ? luuAnh_(x, String(r.loai || 'anh').replace(/[^\w-]/g, '').slice(0, 30) || 'anh') : x; });
 }
 /* ---- thông báo cho dòng ghi thẳng vào Supabase: Supabase xếp hàng sự kiện, trigger mỗi phút lấy về và gửi bằng đúng quy tắc cũ ---- */
-function xuLySuKienSB_() {
-  const ds = sbM_('gl_may_lay_su_kien', { p_so: 50 }) || [];
+function xuLySuKienSB_(ds0) {
+  const ds = ds0 || sbM_('gl_may_lay_su_kien', { p_so: 50 }) || [];
   ds.forEach(function (e) {
     try { if (e.loai === 'ghi') sauGhi_({ ten: e.nguoi }, e.bang, e.du_lieu); else if (e.loai === 'sua') sauSua_({ ten: e.nguoi }, e.bang, e.khoa, e.du_lieu); }
     catch (er) { console.error(er); }
