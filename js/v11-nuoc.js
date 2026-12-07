@@ -19,7 +19,8 @@
   G._nuoc = G._nuoc || { rows: null, luc: 0 };
   let dang = null;
   G.nuocNap = (ep) => { if (!ep && G._nuoc.rows && Date.now() - G._nuoc.luc < 60000) return Promise.resolve(G._nuoc.rows); if (!ep && dang) return dang;
-    return (dang = API_goi('docNhieu', { ds: [{ bang: 'DongHoNuoc', gioiHan: 20000 }] }).then((x) => (x || {}).DongHoNuoc || []).then((r) => { G._nuoc = { rows: r || [], luc: Date.now() }; return G._nuoc.rows; }).catch(() => G._nuoc.rows || []).finally(() => { dang = null; })); };
+    if (G.DH && G.DH.nap && !(G.DH.dong('DH01') || []).length) G.DH.nap(true).catch(() => {}); // cấu hình đồng hồ nước có thể nạp trước khi đăng nhập
+    return (dang = Promise.all([API_goi('docNhieu', { ds: [{ bang: 'DongHoNuoc', gioiHan: 20000 }] }), G.DH && G.DH.nap ? G.DH.nap().catch(() => {}) : null]).then((k) => k[0]).then((x) => (x || {}).DongHoNuoc || []).then((r) => { G._nuoc = { rows: r || [], luc: Date.now() }; return G._nuoc.rows; }).catch(() => G._nuoc.rows || []).finally(() => { dang = null; })); };
   const khoaDoc = (x) => String(x['Ngày'] || '').slice(0, 10) + ' ' + (String(x['Giờ đọc'] || '').slice(0, 5) || (x['Trạng thái'] === 'Đầu kỳ' ? '23:59' : String(x['Giờ ghi'] || '').slice(11, 16) || '12:00'));
   const coSo = (x) => x['Chỉ số'] !== '' && x['Chỉ số'] != null && isFinite(+x['Chỉ số']) && x['Trạng thái'] !== 'Hỏng';
 
