@@ -88,6 +88,16 @@
     if (cu && cu.data) { lamMoi.catch(() => {}); return traVe({ ok: true, data: cu.data, bam: cu.bam }); }
     return traVe(await lamMoi);
   }
+  /* cho các màn chỉ có trên Supabase (lịch sử thay đổi…) */
+  window.GL_SB = {
+    san: () => chinhThuc(),
+    goi: async (ham, body) => {
+      const api = window.GL_CONFIG && window.GL_CONFIG.API_URL; const token = LSg('gl_token');
+      if (!token) throw new Error('Chưa đăng nhập');
+      const b = Object.assign({ p_phien: token }, body || {});
+      try { return await rpc(ham, b); } catch (e) { if (e.message !== 'HET_PHIEN') throw e; await damBaoPhien(api, token); return rpc(ham, b); }
+    },
+  };
   window.fetch = async function (url, o) {
     const api = window.GL_CONFIG && window.GL_CONFIG.API_URL;
     if (!(api && url === api && o && String(o.method).toUpperCase() === 'POST' && typeof o.body === 'string')) return f0(url, o);

@@ -65,10 +65,14 @@ $$;
 
 create or replace function gl.ghi_vet() returns trigger language plpgsql as $$
 begin
-  if tg_op = 'UPDATE' and old.du_lieu is distinct from new.du_lieu then
-    insert into gl.lich_su (bang, khoa, hanh_dong, cu, moi, nguoi) values (tg_table_name, old.khoa, case when new.da_xoa and not old.da_xoa then 'xoa' else 'sua' end, old.du_lieu, new.du_lieu, new.sua_boi);
+  if tg_op = 'INSERT' then
+    if new.nguon = 'app' then insert into gl.lich_su (bang, khoa, hanh_dong, moi, nguoi) values (tg_table_name, new.khoa, 'them', new.du_lieu, new.sua_boi); end if;
   elsif tg_op = 'UPDATE' and new.da_xoa and not old.da_xoa then
     insert into gl.lich_su (bang, khoa, hanh_dong, cu, nguoi) values (tg_table_name, old.khoa, 'xoa', old.du_lieu, new.sua_boi);
+  elsif tg_op = 'UPDATE' and old.da_xoa and not new.da_xoa then
+    insert into gl.lich_su (bang, khoa, hanh_dong, moi, nguoi) values (tg_table_name, old.khoa, 'khoi_phuc', new.du_lieu, new.sua_boi);
+  elsif tg_op = 'UPDATE' and old.du_lieu is distinct from new.du_lieu then
+    insert into gl.lich_su (bang, khoa, hanh_dong, cu, moi, nguoi) values (tg_table_name, old.khoa, 'sua', old.du_lieu, new.du_lieu, new.sua_boi);
   elsif tg_op = 'DELETE' then
     insert into gl.lich_su (bang, khoa, hanh_dong, cu) values (tg_table_name, old.khoa, 'xoa_han', old.du_lieu);
   end if;
@@ -98,6 +102,7 @@ begin
     create index on gl.%1$I using gin (du_lieu jsonb_path_ops);
     alter table gl.%1$I enable row level security;
     create trigger ghi_vet after update or delete on gl.%1$I for each row execute function gl.ghi_vet();
+    create trigger ghi_vet_them after insert on gl.%1$I for each row execute function gl.ghi_vet();
   $f$, p);
 end $$;
 

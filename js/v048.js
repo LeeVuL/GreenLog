@@ -97,7 +97,7 @@
   /* ---------------------------------------------------------------- 142 · thẻ chi tiết + lịch sử ở mọi nơi ---------------------------------------------------------------- */
   const COT_NGAY = ['Ngày', 'Ngày giờ', 'Giờ tạo', 'Giờ', 'Ngày phát hiện', 'Ngày trồng', 'Thời gian', 'Ngày báo', 'Ngày tạo', 'Ngày giao', 'Ngày KH'];
   const ngayDong = (r) => String(COT_NGAY.map((k) => r[k]).find((v) => v) || '');
-  const KHOA = ['Mã DC', 'Mã VT', 'Mã phiếu', 'Mã DH', 'Mã BT', 'Mã DA', 'Mã SK', 'Mã CN', 'Mã vị trí', 'Mã điểm', 'Máy', 'Tên cây', 'Tên VT', 'Tên', 'Họ tên', 'Người giữ', 'Vườn'];
+  const KHOA = ['Mã DC', 'Mã VT', 'Mã phiếu', 'Mã DH', 'Mã BT', 'Mã DA', 'Mã SK', 'Mã CN', 'Mã vị trí', 'Mã điểm', 'Mã', 'Máy', 'Tên cây', 'Tên VT', 'Tên', 'Họ tên', 'Người giữ', 'Vườn'];
   const tenGiaTri = (k, v) => (k === 'Mã vị trí' && G.tenVT ? G.tenVT(v) : String(v));
   const tenBang = (b) => ((G._BANG_XEM || []).find((x) => x[0] === b) || [, b])[1];
   /* thẻ chi tiết một dòng bất kỳ: ảnh trước, rồi mọi thông tin, rồi nút lịch sử */
@@ -124,11 +124,11 @@
       if (hop_ || (vtTen && Object.values(y).some((v) => String(v).toLowerCase() === vtTen))) kq.push({ b: b[0], y }); }));
     kq.sort((a, c) => (ngayDong(a.y) < ngayDong(c.y) ? 1 : -1));
     const ten = (chiBang ? tenBang(bang) + ' · ' : '') + (khoa ? tenGiaTri(khoa, gt) : gt);
-    G.hop('🕘 Lịch sử · ' + ten, kq.length ? `<p class="mo" style="margin-top:0">${kq.length} lần ghi${kq.length > 150 ? ' · hiện 150 lần mới nhất' : ''} · bấm từng dòng để xem đủ, xem ảnh</p><div class="ds">${kq.slice(0, 150).map((z, i) => {
+    G.hop('🕘 Lịch sử · ' + ten, (G.laAnhVu() && G.man.lichsu ? `<a class="nut nho" href="#/lichsu/${chiBang ? bang : '_'}/${encodeURIComponent(gt)}" style="margin-bottom:8px;display:inline-block">✏️ Xem các lần sửa, xóa</a>` : '') + (kq.length ? `<p class="mo" style="margin-top:0">${kq.length} lần ghi${kq.length > 150 ? ' · hiện 150 lần mới nhất' : ''} · bấm từng dòng để xem đủ, xem ảnh</p><div class="ds">${kq.slice(0, 150).map((z, i) => {
       const tom = Object.keys(z.y).filter((k) => !/^_|^Ảnh|^Mã|Giờ ghi|Người ghi|Hóa đơn/.test(k) && z.y[k] !== '' && z.y[k] != null && !COT_NGAY.includes(k)).slice(0, 3).map((k) => tenGiaTri(k, z.y[k])).join(' · ');
       const nAnh = Object.keys(z.y).filter((k) => /Ảnh|Hóa đơn/.test(k)).reduce((a, k) => a + API.dsAnh(z.y[k]).length, 0);
       return `<button type="button" class="muc" data-i="${i}" style="text-align:left"><span class="gian"><b>${esc(tenBang(z.b))}</b> · ${esc(String(tom).slice(0, 80))}<span class="mo" style="display:block">${esc(G.ngayVN(ngayDong(z.y).slice(0, 10)))} ${esc(ngayDong(z.y).slice(11, 16))}${z.y['Người ghi'] || z.y['Người'] ? ' · ' + esc(String(z.y['Người ghi'] || z.y['Người']).split(' ').pop()) : ''}${nAnh ? ' · 📷 ' + nAnh : ''}</span></span>›</button>`; }).join('')}</div>`
-      : G.trong('Chưa có lần ghi nào khác.'), (o) => { o.querySelectorAll('[data-i]').forEach((bt) => { bt.onclick = () => { const z = kq[+bt.dataset.i]; G.chiTietDong(tenBang(z.b), z.y, z.b); }; }); });
+      : G.trong('Chưa có lần ghi nào khác.')), (o) => { o.querySelectorAll('[data-i]').forEach((bt) => { bt.onclick = () => { const z = kq[+bt.dataset.i]; G.chiTietDong(tenBang(z.b), z.y, z.b); }; }); });
   });
   /* dòng danh sách chưa có thao tác riêng (không nút, không link): bấm vào → thẻ chi tiết từ nội dung dòng + lịch sử */
   const MA_RE = /\b((?:DC|VT|PH|DH|BT|GD|DA|SK|CN|KT|PS|NK)-?\d{1,6}|Villa \d{1,2})\b/;
