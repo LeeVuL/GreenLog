@@ -16,7 +16,7 @@
   G.kubota = async () => {
     const [luot, chuyen, sc] = await Promise.all([G.doc('KubotaLuot', { 'Ngày': { tu: G.congNgay(hn(), -120) } }).catch(() => []), G.doc('KubotaChuyen', { 'Ngày': hn() }).catch(() => []),
       G.doc('MaySangCat', { 'Ngày': { tu: G.congNgay(hn(), -120) } }).catch(() => [])]);
-    if (G.DH) await G.DH.nap().catch(() => {});
+    if (G.DH) await G.DH.nap().catch(() => {}); if (G.cmNap) await G.cmNap().catch(() => {});
     const ds = G.kbChuan ? G.kbChuan(luot, sc) : luot; // nâng cấp 11: số đồng hồ đọc theo cấu hình (0,1 giờ), tính chênh lệch, bất thường
     const mo = ds.filter((x) => x['Trạng thái'] === 'Đang dùng').slice(-1)[0] || null;
     const homNay = ds.filter((x) => x['Ngày'] === hn());

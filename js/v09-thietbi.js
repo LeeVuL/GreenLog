@@ -231,6 +231,8 @@
     m.querySelector('#lTb').onchange = (e) => { st.tb = e.target.value; G.taiLai(); }; m.querySelector('#lNg').onchange = (e) => { st.nguoi = e.target.value; G.taiLai(); }; m.querySelector('#lXm').onchange = (e) => { st.xm = e.target.value; G.taiLai(); };
     m.querySelector('#xl').onclick = () => chay(() => G.tbXuat(d, x, tu, den, 'TatCaMay', hang));
   } };
+  /* phân loại giờ: Kubota theo công việc ghi lúc trả máy; máy sàng là vận hành nội bộ */
+  const loaiGio = (r) => { const cv = String(r['Công việc'] || ''); if (/Bảo trì, chạy thử/.test(cv)) return 'thu'; if (cv && cv.split(',').map((y) => y.trim()).filter(Boolean).every((y) => y === 'Hỗ trợ bộ phận khác')) return 'ho'; return 'noi'; };
   function tongMay(ma, d, x, tu, den) { const hs = TB.hoSo(ma); const pp = TB.pp(ma); const s = (f) => lam(d.reduce((a, r) => a + (f(r) || 0), 0), 1);
     const g = s((r) => (isFinite(r._gio) ? r._gio : 0)); const nguoi = [...new Set(d.map((r) => ngan(r._nguoi)).filter(Boolean))].join(', '); const kv = [...new Set(d.flatMap((r) => r._khuVuc.split(',').map((y) => y.trim())).filter(Boolean))].join(', ');
     const trongK = (v) => { v = String(v || '').slice(0, 10); return v >= tu && v <= den; };
@@ -241,6 +243,10 @@
     const lit = nhienLieu(x, ma, tu, den);
     return { ma, ten: hs['Model'] || TB.ten(ma), pp, gio: g, dong: [['Phương pháp', PP[pp]], ['Tổng lượt vận hành', d.length],
       [pp === 'A' ? 'Giờ máy thực tế (đồng hồ)' : 'Thời gian vận hành ước tính (giờ)', vi(g)], ['Giờ đã xác minh', vi(s((r) => (r._daXM && isFinite(r._gio) ? r._gio : 0)))],
+      ['· vận hành nội bộ', vi(s((r) => (loaiGio(r) === 'noi' && isFinite(r._gio) ? r._gio : 0)))], ['· hỗ trợ bộ phận khác', vi(s((r) => (loaiGio(r) === 'ho' && isFinite(r._gio) ? r._gio : 0)))],
+      ['· chạy thử, bảo trì', vi(s((r) => (loaiGio(r) === 'thu' && isFinite(r._gio) ? r._gio : 0)))], ['· chưa xác minh', vi(s((r) => (!r._daXM && isFinite(r._gio) ? r._gio : 0)))],
+      ['Giờ máy cho mượn (không tính khối lượng Landscape)', (() => { const ps = ((G._cm || {}).phieu || []).filter((p) => p['Mã thiết bị'] === ma && p['Bàn giao lúc'] && String(p['Bàn giao lúc']).slice(0, 10) <= den && String(p['Trả lúc'] || '9999').slice(0, 10) >= tu);
+        const gs = ps.map((p) => G.cmGio(p).gio); return ps.length ? vi(gs.filter(isFinite).reduce((a, b) => a + b, 0)) + (gs.some((y) => !isFinite(y)) ? ' (có phiếu chưa xác định)' : '') + ' · ' + ps.length + ' phiếu' : '0'; })()],
       ['Người sử dụng', nguoi || '—'], ['Khu vực hoạt động', kv || '—'], ['Nhiên liệu (lít)', /Không có động cơ/.test(hs['Nhiên liệu'] || '') ? 'Không có động cơ riêng' : vi(lit)],
       ['Chi phí sửa chữa (đ)', cp ? cp.toLocaleString('vi-VN') : '—'], ['Số lần hư hỏng', hong.length], ['Ngày ngừng hoạt động', ngung || 0],
       ['Lịch bảo trì', cho.length ? cho.map((b) => b['Mốc'] + ' (' + b['Trạng thái'].toLowerCase() + ')').join('; ') : xongBT ? 'Lần gần nhất ' + G.ngayVN(xongBT['Ngày xong']) : 'Chưa đến mốc'],

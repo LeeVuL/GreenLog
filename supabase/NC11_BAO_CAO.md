@@ -191,3 +191,77 @@ Số serial: chưa có. Trưởng bộ phận nhập ở Hồ sơ máy → ✏�
   - Trưởng bộ phận điều chỉnh giờ (giữ giờ gốc).
   - Báo cáo tổng hợp và Excel 4 trang; Kho máy móc; Hồ sơ máy.
   - 4 vai trò, không có lỗi trang. Toàn bộ kiểm thử Kubota chạy lại đều đạt.
+
+---
+
+# Nâng cấp 11 bổ sung · cho mượn, bàn giao, thu hồi máy (bản 0.10.0)
+
+## Phân loại nghiệp vụ
+
+**Lập phiếu cho mượn:** 4 loại hình.
+
+- Cho bộ phận nội bộ mượn.
+- Cho nhà thầu mượn.
+- Cho đơn vị bên ngoài mượn.
+- Bàn giao bảo trì, sửa chữa.
+
+**Không lập phiếu:** khi Landscape vận hành máy để hỗ trợ bộ phận khác. Việc này ghi ở lượt vận hành, công việc "Hỗ trợ bộ phận khác".
+
+## Đã làm
+
+- **Dữ liệu:** 3 bảng mới (`008_cho_muon.sql`), chỉ Trưởng bộ phận ghi.
+  - `MayChoMuon`: phiếu.
+  - `MayChoMuonNK`: nhật ký trong thời gian mượn, gia hạn, sự cố. Ghi rõ người cung cấp thông tin và người nhập.
+  - `MayChoMuonBB`: các phiên bản biên bản đã xác nhận. Không sửa, không xóa được.
+- **Máy chủ chặn:**
+  - Hai phiếu đang hiệu lực cho cùng một máy.
+  - Nhận Kubota hoặc bắt đầu sàng khi máy đang cho mượn hoặc chờ nghiệm thu.
+  - Đổ xăng, ghi bảo trì vẫn làm bình thường.
+- **Quy trình:** lập phiếu (Trưởng bộ phận phê duyệt luôn, hoặc để chờ cấp trên duyệt) → bàn giao → gia hạn, ghi nhật ký, sự cố → thu hồi → nghiệm thu → kết thúc phiếu. Hủy được khi chưa bàn giao.
+  - Trước khi bàn giao, app kiểm tra: máy có ai đang dùng không, có phiếu khác không, có đang hỏng hay bảo trì không, hôm nay đã có lượt dùng nội bộ chưa.
+  - **Bàn giao:** ghi số đồng hồ (quy tắc dấu chấm, 0,1 giờ), ảnh đồng hồ, mức nhiên liệu, checklist theo từng máy, phụ kiện, hư hỏng có sẵn, chạy thử, ảnh. Hai bên cùng xác nhận.
+  - **Thu hồi:** checklist giống lúc giao, có hiện kết quả lúc giao bên cạnh. Đối chiếu từng mục, phụ kiện (còn đủ, thiếu, hỏng), nhiên liệu, đồng hồ. Ghi chi phí phát sinh nhưng không tự quy trách nhiệm.
+  - **Nghiệm thu chưa đạt:** tạo báo hỏng có liên kết với phiếu. Máy không tự về "Sẵn sàng".
+- **Giờ máy cho mượn:**
+  - Kubota = số đồng hồ lúc trả trừ lúc giao, đã chuẩn hóa. Nếu có nhật ký bên mượn thì đối chiếu, báo lệch, không cộng trùng.
+  - Máy sàng: lấy số giờ có căn cứ. Không có căn cứ thì ghi "chưa xác định", không lấy cả thời gian mượn làm giờ chạy.
+  - Giờ cho mượn được cộng vào giờ tích lũy và bảo trì. Kubota đã nằm sẵn trong số đồng hồ; máy sàng thì cộng thêm.
+  - Giờ cho mượn không tính vào khối lượng làm việc của Landscape. Kubota không còn báo "chênh lệch chưa giải trình" cho phần giờ cho mượn.
+- **Báo cáo máy** tách giờ thành: vận hành nội bộ, hỗ trợ bộ phận khác, chạy thử và bảo trì, chưa xác minh, cho mượn.
+- **Theo dõi:**
+  - Đơn vị đang giữ máy, người chịu trách nhiệm, đã mượn bao lâu, còn bao lâu, hạn trả.
+  - Lịch sử gia hạn: hạn cũ, hạn mới, lý do, người duyệt. App không tự đổi hạn.
+  - Chuông báo phiếu chờ duyệt, sắp đến hạn (mỗi phiếu tự đặt số giờ nhắc trước, mặc định 24 giờ), quá hạn, chờ nghiệm thu.
+- **Biên bản A4** (in, lưu PDF): phiếu đăng ký mượn, biên bản bàn giao, biên bản thu hồi (có đối chiếu), biên bản ghi nhận hư hỏng.
+  - Có checklist, hình ảnh, thông tin hai bên, 3 ô chữ ký, mã phiếu.
+  - Mỗi lần xác nhận lưu thành một phiên bản và in lại đúng bản đó.
+- **Mở được từ:** thẻ máy (🤝 Cho mượn hoặc 🤝 Phiếu), Hồ sơ máy (lịch sử cho mượn), Báo cáo (🤝 Cho mượn, bàn giao máy), tab "🤝 Cho mượn" ở nhật ký vận hành.
+- **Danh sách và báo cáo:**
+  - Lọc: đang hiệu lực, sắp đến hạn, quá hạn, đã thu hồi, có sự cố, chưa nghiệm thu; theo máy, theo đơn vị.
+  - Thống kê: theo máy, theo đơn vị, tổng thời gian, giờ máy, nhiên liệu, chi phí, hư hỏng, gia hạn.
+  - Excel 3 trang.
+- **Đơn vị mượn không cần tài khoản GreenLog**, và không xem được dữ liệu nội bộ.
+
+## Chưa làm
+
+- Chữ ký điện tử ngay trên app: hiện ký trên biên bản giấy đã in.
+- Đính kèm tệp PDF hoặc Word: hiện chỉ đính ảnh chụp tài liệu.
+- Lịch đặt trước máy (đặt chỗ tương lai) để báo trùng lịch: GreenLog chưa có lịch đặt máy. App mới cảnh báo khi trong ngày đã có lượt dùng nội bộ.
+- Quy định cho mượn tài sản của khách sạn: không thay đổi gì. Điều kiện mặc định trên phiếu sửa được ở từng phiếu.
+
+## Kiểm thử
+
+- **Máy chủ:**
+  - Phiếu thứ 2 cùng máy bị chặn.
+  - Nhân viên lập phiếu bị chặn.
+  - Nhận Kubota và bắt đầu sàng khi đang cho mượn bị chặn; đổ xăng vẫn được.
+  - Sau khi thu hồi, nhận máy lại bình thường.
+  - Biên bản không sửa, không xóa được.
+  - `t_sb.js` đạt 67/67.
+- **Giao diện (chạy thử):**
+  - Kubota cho nội bộ mượn, kèm phụ kiện: bàn giao (đồng hồ 2686.1), gia hạn, nhật ký bên mượn 3 giờ, thu hồi (2689.3 tức 3,2 giờ, lệch 0,2 so với nhật ký, thiếu một phụ kiện), nghiệm thu chưa đạt → báo hỏng liên kết, máy "Đang sửa chữa". Lượt Kubota tiếp theo không còn bị báo chênh lệch.
+  - Sand Man cho đơn vị bên ngoài mượn, máy không có đồng hồ: 1,5 giờ có căn cứ; giờ tích lũy tăng từ 1,7 lên 3,2.
+  - Phiếu quá hạn hiện trên chuông.
+  - Nhân viên không thấy nút Nhận máy khi máy đang cho mượn.
+  - Excel và biên bản in được.
+  - 4 vai trò; toàn bộ kiểm thử cũ chạy lại đạt, không có lỗi trang.

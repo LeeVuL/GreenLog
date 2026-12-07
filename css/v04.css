@@ -263,3 +263,5 @@ button.o-dd { align-items: center; }
 .tb-anh img{width:64px;height:64px;object-fit:cover;border-radius:10px;background:#eef2ee;display:block}
 .tb-ten{color:inherit;text-decoration:none}
 @media(min-width:900px){.tb-dai{grid-template-columns:repeat(3,1fr)}}
+/* nâng cấp 11 bổ sung · checklist cho mượn */
+.cl-dong{border-bottom:1px dashed var(--vien,#ddd);padding:6px 0}.cl-dong .chon{margin:4px 0}.cl-dong .cl-gc{width:100%}

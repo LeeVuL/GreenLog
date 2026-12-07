@@ -92,7 +92,8 @@
         r._keo = lam(hb.filter((x) => { const q = phutCua(x['Ngày'], x['Giờ bắt đầu']); return isFinite(q) && q >= tu && (!isFinite(p0) || q <= p0); })
           .reduce((a, x) => a + (+x['Số giờ'] || 0), 0), 1);
         const res = DH.res(ma, ln);
-        const con = lam(Math.max(0, r._lech - r._keo), 2);
+        const mu = G.tbMuonTrong ? G.tbMuonTrong(ma, tu, p0) : { gio: 0, ma: [] }; r._muon = mu.gio; r._muonMa = mu.ma; // giờ máy lúc cho mượn (phiếu đã thu hồi) không phải chênh lệch chưa giải trình
+        const con = lam(Math.max(0, r._lech - r._keo - r._muon), 2);
         r._chuaGT = con > res + 1e-9 && !['Đã giải trình', 'Đã xác minh', 'Đã điều chỉnh'].includes(r['Xác minh']) ? con : 0;
         r._conLech = con > res + 1e-9 ? con : 0;
       }
@@ -102,7 +103,7 @@
       if (isFinite(r._gio) && r._gio < -1e-9) bt.push('Đồng hồ trả nhỏ hơn đồng hồ nhận');
       if (isFinite(r._lech) && r._lech < -res - 1e-9) bt.push(`Đồng hồ nhận thấp hơn lần trả trước ${DH.hien(ma, -r._lech)} giờ`);
       if (isFinite(r._gio) && isFinite(r._giu) && r._gio > r._giu / 60 + 2 * res + 1e-9) bt.push(`Giờ máy ${DH.hien(ma, r._gio)} lớn hơn thời gian giữ máy ${Math.round(r._giu)} phút`);
-      if (r._conLech) bt.push(`Chênh lệch ngoài lượt ${DH.hien(ma, r._conLech)} giờ${r._keo ? ` (đã trừ ${G.so(r._keo, 1)} giờ kéo H.Barber)` : ''}`);
+      if (r._conLech) bt.push(`Chênh lệch ngoài lượt ${DH.hien(ma, r._conLech)} giờ${r._keo ? ` (đã trừ ${G.so(r._keo, 1)} giờ kéo H.Barber)` : ''}${r._muon ? ` (đã trừ ${DH.hien(ma, r._muon)} giờ cho mượn)` : ''}`);
       r._thieu = []; if (!dsAnh(r['Ảnh nhận']).length) r._thieu.push('ảnh nhận'); if (!r._mo && !dsAnh(r['Ảnh trả']).length) r._thieu.push('ảnh trả');
       if (r._thieu.length) bt.push('Thiếu ' + r._thieu.join(', '));
       r._dongBo = choDB(r['Ảnh nhận']) || choDB(r['Ảnh trả']) || r._choGui ? 'Chờ đồng bộ' : 'Đã đồng bộ';
@@ -244,7 +245,7 @@
         ${dong('Thời gian giữ máy', esc(gioP(r._giu)) + (r._mo ? ' (đến giờ)' : ''))}
         ${dong('Giờ máy vận hành', r._mo ? '' : `<b>${esc(DH.hien(ma, r._gio))} giờ</b>${r._daXM ? ' · đã xác minh' : ' · chưa xác minh'}`)}
         ${dong('Đồng hồ lượt trước', tr ? `${esc(DH.so(ma, isFinite(tr._tra) ? tr._tra : tr._nhan))} <span class="mo">(${esc(G.ngayVN(String(tr['Ngày trả'] || tr['Ngày']).slice(0, 10)).slice(0, 5))} ${esc(tr['Giờ trả'] || tr['Giờ nhận'] || '')} · ${esc(tr['Bàn giao cho'] || tr['Người trả'] || tr['Người'] || '')})</span>` : '—')}
-        ${dong('Chênh lệch ngoài lượt', isFinite(r._lech) ? `${esc(DH.hien(ma, r._lech))} giờ${r._keo ? ` · trong đó ${esc(G.so(r._keo, 1))} giờ kéo H.Barber` : ''}${r._chuaGT ? ` · <b style="color:var(--do)">${esc(DH.hien(ma, r._chuaGT))} giờ chưa giải trình</b>` : ''}` : '—')}
+        ${dong('Chênh lệch ngoài lượt', isFinite(r._lech) ? `${esc(DH.hien(ma, r._lech))} giờ${r._keo ? ` · trong đó ${esc(G.so(r._keo, 1))} giờ kéo H.Barber` : ''}${r._muon ? ` · ${esc(DH.hien(ma, r._muon))} giờ cho mượn (${esc((r._muonMa || []).join(', '))})` : ''}${r._chuaGT ? ` · <b style="color:var(--do)">${esc(DH.hien(ma, r._chuaGT))} giờ chưa giải trình</b>` : ''}` : '—')}
         ${dong('Nội dung công việc', esc(r['Công việc'] || ''))}
         ${dong('Số chuyến', t.n ? esc(Object.keys(t.o).map((k) => k + ' ' + t.o[k]).join(', ') + ` (tổng ${t.n})`) : '0')}
         ${dong('Nhiên liệu', r['Dầu (lít)'] ? esc(r['Dầu (lít)'] + ' lít dầu') : '')}
@@ -307,7 +308,7 @@
     if (st.ky === 'ky') { const k = S.dm && S.dm.ky; if (k && k.tu) return [k.tu, k.den]; const d = +h.slice(8); const tu = d >= 20 ? h.slice(0, 8) + '20' : G.congNgay(h.slice(0, 8) + '01', -1).slice(0, 8) + '20'; return [tu, G.congNgay(G.congNgay(tu.slice(0, 8) + '01', 40).slice(0, 8) + '01', -1).slice(0, 8) + '19']; }
     if (st.ky === 'nam') return [y + '-01-01', h]; if (st.ky === 'tuy') return [st.tu || y + '-' + m + '-01', st.den || h];
     return [y + '-' + m + '-01', h]; };
-  const docHet = async () => { await DH.nap(); const x = await G.docNhieu([{ bang: 'KubotaLuot', gioiHan: 20000 }, { bang: 'KubotaChuyen', gioiHan: 40000 }, { bang: 'MaySangCat', gioiHan: 20000 }]);
+  const docHet = async () => { await DH.nap(); if (G.cmNap) await G.cmNap(); const x = await G.docNhieu([{ bang: 'KubotaLuot', gioiHan: 20000 }, { bang: 'KubotaChuyen', gioiHan: 40000 }, { bang: 'MaySangCat', gioiHan: 20000 }]);
     return { ds: G.kbChuan(x.KubotaLuot || [], x.MaySangCat || []), chuyen: x.KubotaChuyen || [], sang: x.MaySangCat || [] }; };
   G.kbDoc = docHet;
   const tinhCS = (d, all, x) => { const ma = 'KB'; const s = (f) => lam(d.reduce((a, r) => a + (f(r) || 0), 0), 1);
@@ -389,7 +390,7 @@
         h.querySelector('#l').onclick = (e) => chay(async () => { const v = lay(); await ghi({ 'Loại': 'Cấu hình đồng hồ', 'Từ lúc': c['Từ lúc'] || '', 'Số chữ số thập phân': v.dp, 'Định dạng': v.dp === '0' ? 'Số nguyên giờ' : `Số giờ + ${v.dp} chữ số lẻ, có dấu chấm`, 'Trạng thái': v.tt, 'Căn cứ': v.cc }); d(); dong(); bao('Đã lưu cấu hình đồng hồ'); G.taiLai(); }, e.target); });
       o.querySelector('#td').onclick = () => G.hop('Ghi thay đồng hồ Kubota', '<p class="mo" style="margin-top:0">Giờ máy tích lũy không bị đặt lại: app cộng dồn số của đồng hồ cũ.</p><div id="f"></div><button class="nut chinh rong" id="l">Lưu</button>', (h, d) => {
         const lay = G.form(h.querySelector('#f'), [{ k: 'ng', nhan: 'Ngày thay', loai: 'ngay', bb: true, gt: hn() }, { k: 'g', nhan: 'Giờ thay (HH:MM)', loai: 'chu', bb: true, gt: gioNay() }, { k: 'cu', nhan: 'Số cuối đồng hồ cũ', loai: 'chu', bb: true }, { k: 'moi', nhan: 'Số đầu đồng hồ mới', loai: 'chu', bb: true, gt: '0' },
-          { k: 'dp', nhan: 'Đồng hồ mới có mấy số lẻ', loai: 'chips', ds: ['0', '1', '2'], bb: true, gt: String(DH.dp('KB')) }, { k: 'anh', nhan: 'Ảnh đồng hồ cũ, mới', loai: 'anh', toiDa: 3 }, { k: 'gc', nhan: 'Ghi chú', loai: 'mota' }]);
+          { k: 'dp', nhan: 'Đồng hồ mới có mấy số lẻ', loai: 'chips', ds: ['0', '1', '2'], bb: true, gt: String(DH.dp('KB')) }, { k: 'anh', nhan: 'Ảnh đồng hồ cũ, mới', loai: 'anh', tuyChon: true, toiDa: 3 }, { k: 'gc', nhan: 'Ghi chú', loai: 'mota' }]);
         h.querySelector('#l').onclick = (e) => chay(async () => { const v = lay(); await ghi({ 'Loại': 'Thay đồng hồ', 'Từ lúc': v.ng + ' ' + v.g, 'Số chữ số thập phân': v.dp, 'Số cuối đồng hồ cũ': v.cu, 'Số đầu đồng hồ mới': v.moi, 'Trạng thái': 'Đã xác minh', 'Ảnh': v.anh, 'Ghi chú': v.gc, 'Căn cứ': 'Trưởng bộ phận ghi thay đồng hồ' }); d(); dong(); bao('Đã ghi thay đồng hồ'); G.taiLai(); }, e.target); });
     }); });
 
