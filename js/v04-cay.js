@@ -73,7 +73,7 @@
     m.querySelectorAll('[data-tl]').forEach((b) => b.remove());
     const d = await G.docNhieu([{ bang: 'Phieu', gioiHan: 500 }, { bang: 'BatThuong', gioiHan: 300 }]);
     const su = (d.Phieu || []).filter((p) => p['Loại'] === 'Setup cây nội thất' && !/Đã duyệt|Báo xong/.test(p['Trạng thái']));
-    const bt = (d.BatThuong || []).filter((x) => x['Trạng thái'] !== 'Đã đóng' && (x['Mã điểm'] || /^NT/.test(x['Mã vị trí'] || '')));
+    const bt = (d.BatThuong || []).filter((x) => G.btTT(x) !== 'xong' && (x['Mã điểm'] || /^NT/.test(x['Mã vị trí'] || '')));
     m.insertAdjacentHTML('afterbegin', `${bt.length ? `<a class="the the-do" href="#/batthuong" style="display:block;color:inherit"><b>🥀 ${bt.length} việc cây bất thường đang mở</b><div class="mo">Bấm để xem trao đổi với Trưởng bộ phận</div></a>` : ''}
       ${su.map((p) => { const ct = JSON.parse(p['Chi tiết setup'] || '{}'); return `<div class="the the-mo"><b>🪴 ${esc(ct.yc || ('Setup ' + (ct.sl || '') + ' chậu ' + (ct.cay || '')))}</b><div class="mo">${esc(ct.kv)} · hạn ${esc(G.gioVN(p['Hạn']))} · ${esc(p['Mã phiếu'])}</div>${q('noibo') >= 2 ? `<button class="nut nho chinh" data-su="${esc(p['Mã phiếu'])}" style="margin-top:6px">Báo xong setup</button>` : ''}</div>`; }).join('')}`);
     m.querySelectorAll('[data-su]').forEach((b) => { b.onclick = () => G.baoXongSetup(su.find((p) => p['Mã phiếu'] === b.dataset.su)); });

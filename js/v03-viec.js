@@ -271,7 +271,7 @@
     const d = await API.goi('docNhieu', { ds: [{ bang: 'CayNoiThat', loc: { 'Ngày': { tu: G.congNgay(hn(), -30) } } }, { bang: 'BatThuong', gioiHan: 300 }] });
     const ds = d.CayNoiThat; const bt = d.BatThuong.filter((x) => x['Mã điểm']).reverse(); const ghi = q('noibo') >= 2; const anh = q('homnay') >= 3;
     const cuoi = {}; ds.forEach((r) => { if (/Tưới nước/.test(r['Việc'] || 'Tưới nước') && (!cuoi[r['Mã điểm']] || r['Ngày'] >= cuoi[r['Mã điểm']]['Ngày'])) cuoi[r['Mã điểm']] = r; });
-    const cho = bt.filter((x) => !x['Trả lời của Trưởng bộ phận']);
+    const cho = bt.filter((x) => G.btTT(x) === 'cho');
     m.innerHTML = (cho.length ? `<div class="the" style="border-left:4px solid var(--do)"><h2>🥀 Bất thường ${anh ? 'cần anh trả lời' : 'chờ Trưởng bộ phận trả lời'} (${cho.length})</h2>${cho.map((x) => `<div style="margin-top:8px"><b>${esc((diem('Cây nội thất').find((p) => p.ma === x['Mã điểm']) || {}).ten || x['Mã điểm'])}</b> · ${esc(x['Tên cây'])} · <span class="chip cam">${esc(x['Tình trạng'])}</span><div class="mo">${G.ngayVN(x['Ngày'])} · ${esc(x['Người báo'])} · ${esc(x['Ghi chú'])}</div>${G.xemAnh(x['Ảnh'])}${anh ? `<button class="nut nho" data-tl="${esc(x['Ngày'])}|${esc(x['Mã điểm'])}|${esc(x['Tên cây'])}">Trả lời cách xử lý</button>` : ''}</div>`).join('')}</div>` : '')
       + `<div class="ds">${diem('Cây nội thất').map((p) => {
         const c = cuoi[p.ma]; const songay = c ? Math.round((new Date(hn()) - new Date(c['Ngày'])) / 864e5) : 99;

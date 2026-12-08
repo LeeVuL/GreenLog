@@ -1,6 +1,8 @@
 /* GreenLog – khung app, đăng nhập, Hôm nay, Việc (hằng ngày + định kỳ), Điểm danh, Phiếu */
 (function () {
   const API = window.GL_API; const G = window.GL; const S = G.S;
+  /* 08/12: một quy tắc chung cho cây bất thường: 'xong' (đã đóng, chỉ theo dõi, đã trả lời theo cách cũ) · 'dang' (đã giao phiếu) · 'cho' (chờ Trưởng bộ phận) */
+  G.btTT = (x) => { const t = x['Trạng thái'] || ''; if (/Đã đóng|Theo dõi/.test(t)) return 'xong'; if (/Đã giao phiếu/.test(t)) return 'dang'; return x['Trả lời của Trưởng bộ phận'] ? 'xong' : 'cho'; };
   const { esc, h, bao, chay, hop, q } = G;
   const $app = document.getElementById('app');
   const MUC = ['Khẩn cấp', 'Cao', 'Trung bình', 'Thấp'];
@@ -142,7 +144,7 @@
       const dhCho = (d.dichhai || []).filter((x) => /Báo xong/.test(x['Trạng thái (Phát hiện/Đang xử lý/Báo xong/Đã duyệt)'])).length; if (dhCho) cho.push([dhCho + ' hồ sơ dịch hại', 'dichhai']);
       if ((d.cn || []).length) cho.push([d.cn.length + ' đăng ký công nhân', 'congnhan']);
       if ((d.dx || []).length) cho.push([d.dx.length + ' đề xuất thuốc mới', 'thuoc']);
-      const btCho = (d.bt || []).filter((x) => x['Mã điểm'] && !x['Trả lời của Trưởng bộ phận']).length; if (btCho) cho.push([btCho + ' cây nội thất bất thường cần anh trả lời', 'nb/noithat']);
+      const btCho = (d.bt || []).filter((x) => (x['Mã điểm'] || /^NT/.test(x['Mã vị trí'] || '')) && G.btTT(x) === 'cho').length; if (btCho) cho.push([btCho + ' cây nội thất bất thường cần anh trả lời', 'nb/noithat']);
       html += `<div class="the"><h2>Chờ duyệt</h2>${cho.length ? cho.map((c) => `<a href="#/${c[1]}" class="chip cam" style="margin:0 6px 6px 0;text-decoration:none">${esc(c[0])} ›</a>`).join('') : '<p class="mo" style="margin:0">Không có việc chờ duyệt.</p>'}</div>`;
     }
 

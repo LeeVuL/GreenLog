@@ -53,6 +53,12 @@
   };
 
   /* ---------- 2. Trưởng bộ phận: Chờ xử lý · Đã giao phiếu · Chờ nghiệm thu ---------- */
+  /* 08/12: duyệt phiếu xử lý cây nội thất ở bất kỳ màn nào → đóng luôn bất thường gắn phiếu đó */
+  const goiGoc = API.goi.bind(API);
+  API.goi = async (lenh, r) => { const kq = await goiGoc(lenh, r);
+    if (lenh === 'phieu.chuyen' && r && r.hd === 'duyet' && r.ma) { try { const bt = (await G.doc('BatThuong')).filter((x) => x['Mã phiếu'] === r.ma && G.btTT(x) === 'dang');
+      for (const x of bt) await goiGoc('sua', { bang: 'BatThuong', khoa: khoaBT(x), doi: { 'Trạng thái': 'Đã đóng', 'Ngày đóng': hn() } }); } catch (e) { /* bỏ qua */ } }
+    return kq; };
   const btFn = G.man.batthuong.fn;
   G.man.batthuong.fn = async (ma) => {
     if (!G.laAnhVu()) return btFn(ma);
@@ -62,7 +68,9 @@
     const phCua = (x) => ph.find((p) => p['Mã phiếu'] === x['Mã phiếu']);
     if (ma) return chiTiet(ds.find((x) => G.maBT(x) === ma), phCua);
     const m = G.khung('Cây nội thất bất thường', 'Xem ảnh → chỉ theo dõi, hoặc giao xử lý (app tự tạo phiếu)', '#/nb/noithat');
-    const cho = ds.filter((x) => !/Đã đóng|Đã giao phiếu|Theo dõi/.test(x['Trạng thái'] || ''));
+    /* 08/12: phiếu đã duyệt ở màn Phiếu mà bất thường vẫn "Đã giao phiếu" → tự đóng */
+    for (const x of ds.filter((y) => G.btTT(y) === 'dang')) { const p = phCua(x); if (p && p['Trạng thái'] === 'Đã duyệt') { try { await API.goi('sua', { bang: 'BatThuong', khoa: khoaBT(x), doi: { 'Trạng thái': 'Đã đóng', 'Ngày đóng': String(p['Giờ duyệt'] || '').slice(0, 10) || hn() } }); x['Trạng thái'] = 'Đã đóng'; } catch (e) { /* bỏ qua */ } } }
+    const cho = ds.filter((x) => G.btTT(x) === 'cho');
     const nghiemThu = ph.filter((p) => p['Trạng thái'] === 'Báo xong');
     const dangLam = ph.filter((p) => !/Báo xong|Đã duyệt/.test(p['Trạng thái']));
     const dong1 = (x) => `<a class="muc" href="#/batthuong/${encodeURIComponent(G.maBT(x))}" style="color:inherit">${G.xemAnh ? `<span class="bt-nho">${G.xemAnh(String(x['Ảnh'] || '').split(' | ')[0] || '')}</span>` : ''}<div class="gian"><b>${esc(x['Tên cây'])} · ${esc(x['Tình trạng'])}</b><div class="mo">${esc(tenDiem(x['Mã điểm']))} · ${G.ngayVN(x['Ngày'])} · ${esc(x['Người báo'] || '')}</div></div>›</a>`;
