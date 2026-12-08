@@ -146,7 +146,7 @@
     /* cây bất thường, dịch hại đang mở */
     { k: (t) => /bat thuong|cay (benh|heo|yeu|vang la|chet)|dich hai (dang|con)|sau benh (dang|con)/.test(t), f: async () => {
       const [bt, dh] = await Promise.all([G.doc('BatThuong', undefined, 3000).catch(() => []), G.doc('DichHai', undefined, 3000).catch(() => [])]);
-      const btMo = bt.filter((r) => !/Đã xử lý|Đóng|Xong/.test(r['Trạng thái'] || '')); const kTT = Object.keys(dh[0] || {}).find((k) => /^Trạng thái/.test(k)); const dhMo = dh.filter((r) => !/Đã duyệt/.test(r[kTT] || ''));
+      const btMo = bt.filter((r) => (G.btTT ? G.btTT(r) !== 'xong' : !/Đã xử lý|Đóng|Xong|Theo dõi/.test(r['Trạng thái'] || ''))); const kTT = Object.keys(dh[0] || {}).find((k) => /^Trạng thái/.test(k)); const dhMo = dh.filter((r) => !/Đã duyệt/.test(r[kTT] || ''));
       if (!btMo.length && !dhMo.length) return { chu: 'Hiện không có cây bất thường hay dịch hại nào đang mở. 👍' };
       return { chu: `Đang mở: ${btMo.length} cây nội thất bất thường, ${dhMo.length} hồ sơ dịch hại.`, dong: btMo.slice(0, 6).map((r) => `🥀 ${r['Tên cây'] || ''} · ${r['Tình trạng'] || ''} · ${G.ngayVN(r['Ngày'])}`).concat(dhMo.slice(0, 6).map((r) => `🐛 ${r['Loại dịch hại']} · ${r['Tên cây'] || r['Nhóm cây'] || ''} · ${r['Vị trí chi tiết'] || (G.tenVT ? G.tenVT(r['Mã vị trí']) : '')} · ${r['Mức độ'] || ''}`)),
         nut: [btMo.length ? ['Mở cây bất thường', '#/batthuong'] : null, dhMo.length ? ['Mở dịch hại', '#/dichhai'] : null].filter(Boolean) }; } },

@@ -177,7 +177,7 @@
   G.dsChuong = async () => {
     const d = await G.docNhieu([{ bang: 'BatThuong', gioiHan: 300 }, { bang: 'TraoDoi', gioiHan: 600 }, { bang: 'NhacNho', loc: { 'Trạng thái': ['Mới', 'Đang xử lý'] } }, { bang: 'Phieu', gioiHan: 400 }, { bang: 'DaoTao', gioiHan: 200 }, { bang: 'DaoTaoDeXuat', loc: { 'Trạng thái': 'Chờ duyệt' } }]);
     const out = []; const anh = G.laAnhVu();
-    (d.BatThuong || []).filter((x) => x['Trạng thái'] !== 'Đã đóng').forEach((x) => {
+    (d.BatThuong || []).filter((x) => G.btTT(x) !== 'xong').forEach((x) => {
       const td = (d.TraoDoi || []).filter((t) => t['Mã'] === G.maBT(x)); const cuoi = td[td.length - 1];
       const luotToi = anh ? (!cuoi || cuoi['Người'] !== S.u.ten) : (cuoi && cuoi['Người'] !== S.u.ten && /Trưởng bộ phận/.test(cuoi['Vai'] || ''));
       if (luotToi) out.push({ ten: '🥀 ' + (x['Tên cây'] || 'Cây nội thất') + ' · ' + G.tenVT(x['Mã vị trí'] || x['Mã điểm']), phu: x['Tình trạng'], link: 'batthuong/' + encodeURIComponent(G.maBT(x)) });

@@ -143,7 +143,7 @@
     // 7 dịch hại
     const dhMo = d.DichHai.filter((x) => !/Đã duyệt|Đã đóng/.test(x['Trạng thái (Phát hiện/Đang xử lý/Báo xong/Đã duyệt)'])); const dhNang = dhMo.filter((x) => /Nặng|Rất nặng/.test(x['Mức độ']));
     // 8 cây nội thất bất thường
-    const btMo = d.BatThuong.filter((x) => x['Trạng thái'] !== 'Đã đóng' && (x['Mã điểm'] || /^NT/.test(x['Mã vị trí'] || '')));
+    const btMo = d.BatThuong.filter((x) => G.btTT(x) !== 'xong' && (x['Mã điểm'] || /^NT/.test(x['Mã vị trí'] || '')));
     const kpi = (ic, ten, gt, chip, cls, link) => `<a class="kpi" href="#/${link}"><span class="ic">${G.ic(ic, 34)}</span><span style="min-width:0"><small>${esc(ten)}</small><b>${gt}</b>${chip ? `<span class="chip ${cls || ''}">${esc(chip)}</span>` : ''}</span></a>`;
     let html = `<div class="kpi8">
       ${kpi('diem_danh', 'Quân số hôm nay', sang.length ? `${coMat.size}/${G.TONG_DINH_BIEN}` : '—', sang.length ? (db.trong.length ? db.trong.length + ' khu trống' : 'đủ khu') : 'chưa điểm danh', db.trong.length || !sang.length ? 'do' : 'xanh', 'homnay')}
