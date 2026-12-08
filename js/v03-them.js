@@ -213,7 +213,10 @@
     (d.GhiChu || []).filter((g) => g['Người ghi'] === S.u.ten && g['Hạn'] && !['Lưu trữ', 'Đã xóa'].includes(g['Trạng thái'])).forEach((g) => themSK(g['Hạn'], 'cao', '📝 ' + (g['Tiêu đề'] || String(g['Nội dung']).slice(0, 40)) + (g['Giờ nhắc'] ? ' · ' + g['Giờ nhắc'] : ''), 'ghichu/' + g['Mã GC']));
     moiNgay(tu, den, (n) => { const dd = new Date(n + 'T00:00:00'); (d.ViecLapLai || []).forEach((r) => { if (G.denHanLapLai && G.denHanLapLai(r, dd)) themSK(n, 'xam', '🔁 ' + r['Nội dung'], 'laplai'); }); G.lichNoiBo(dd).forEach((x) => themSK(n, 'xam', '🔧 ' + x[1], 'nb/may')); });
     (S.dm.ngayle || []).forEach((l) => { const p = String(l.ngay).split('/'); if (p.length === 3) themSK(`${p[2]}-${p[1]}-${p[0]}`, 'xam', '🎌 ' + l.ten, 'lich'); });
-    const dsNgay = (n) => `<div class="ds">${(su[n] || []).map((e) => `<a class="muc" href="#/${e.link}" style="color:inherit;text-decoration:none"><span class="cham c-${e.loai}"></span><span class="gian">${esc(e.ten)}</span>›</a>`).join('') || '<div class="muc mo">Không có việc</div>'}</div>`;
+    /* 08/12: vị trí đang cách ly gom vào 1 dòng, bấm mới xổ ra, để không che các việc khác */
+    const dongSK = (e) => `<a class="muc" href="#/${e.link}" style="color:inherit;text-decoration:none"><span class="cham c-${e.loai}"></span><span class="gian">${esc(e.ten)}</span>›</a>`;
+    const dsNgay = (n) => { const tat = su[n] || []; const cl = tat.filter((e) => e.loai === 'cachly'); const khac = tat.filter((e) => e.loai !== 'cachly');
+      return `<div class="ds">${khac.map(dongSK).join('')}${cl.length ? `<details class="muc" style="display:block"><summary style="cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px"><span class="cham c-cachly"></span><span class="gian">⚠️ Đang cách ly ${cl.length} vị trí · bấm để xem</span>▾</summary><div class="ds" style="margin-top:6px">${cl.map(dongSK).join('')}</div></details>` : ''}${tat.length ? '' : '<div class="muc mo">Không có việc</div>'}</div>`; };
     let than = '';
     if (st.xem === 'Ngày') than = dsNgay(st.chon);
     else if (st.xem === 'Tuần') { for (let i = 0; i < 7; i++) { const n = G.congNgay(tu, i); than += `<h3 class="tieu-nhom ${n === hn() ? 'hn' : ''}">${G.thu(n)} ${G.ngayVN(n).slice(0, 5)} <span>· ${(su[n] || []).length} việc</span></h3>${(su[n] || []).length ? dsNgay(n) : ''}`; } }
