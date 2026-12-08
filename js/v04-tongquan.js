@@ -91,7 +91,7 @@
     const m = G.khung('Tổng quan', `${G.thu()}, ${G.ngayVN(ngayHN)} · ${G.laAnhVu() ? 'Trưởng bộ phận Cảnh Quan' : 'Chào anh ' + S.u.ten.split(' ').pop()}`);
     const [tu, den] = G.khoang(st.khoang);
     const [d, bvD] = await Promise.all([G.docNhieu([
-      { bang: 'DiemDanh', loc: { 'Ngày': ngayHN } }, { bang: 'DuyetCong', loc: { 'Ngày': ngayHN } }, { bang: 'TickDinhKy', loc: { 'Kỳ': k.ten } }, { bang: 'Phieu', gioiHan: 500 }, { bang: 'Tuoi', loc: { 'Ngày': ngayHN } },
+      { bang: 'DiemDanh', loc: { 'Ngày': ngayHN } }, { bang: 'DuyetCong', loc: { 'Ngày': ngayHN } }, { bang: 'TickDinhKy', loc: { 'Kỳ': k.ten } }, { bang: 'TickDinhKy', ten: 'tk14', loc: { 'Ngày': { tu: G.congNgay(ngayHN, -15) } } }, { bang: 'Phieu', gioiHan: 500 }, { bang: 'Tuoi', loc: { 'Ngày': ngayHN } },
       { bang: 'ViecPhatSinh', loc: { 'Ngày': ngayHN } }, { bang: 'DichHai', gioiHan: 300 }, { bang: 'BatThuong', gioiHan: 300 }, { bang: 'CongNhanDangKy', loc: { 'Trạng thái duyệt': 'Chờ duyệt' } },
       { bang: 'DeXuatThuoc', loc: { 'Trạng thái (Chờ duyệt/Đã duyệt/Từ chối)': 'Chờ duyệt' } }, { bang: 'SuKien', gioiHan: 100 }, { bang: 'DuAn', gioiHan: 100 }, { bang: 'NhacNho', gioiHan: 300 }, { bang: 'KhoKhan', gioiHan: 300 },
       { bang: 'DuaVaoHop', loc: { 'Trạng thái': 'Chờ họp' } }, { bang: 'DaoTao', gioiHan: 200 }, { bang: 'NgayLamViec', loc: { 'Ngày': ngayHN } }, { bang: 'KyDinhKy', gioiHan: 50 }, { bang: 'HoanViec', gioiHan: 300 }]),
@@ -106,6 +106,18 @@
     const dvDK = S.dm.dauviec.filter((v) => /^DV0[1-8]$/.test(v.ma) || v.ma === 'DV37' || v.ma === 'DV38');
     const td = {}; d.TickDinhKy.forEach((r) => { if ((r['Trạng thái'] || 'Xong') === 'Xong' && String(r['Lần'] || '1') === '1') td[r['Mã việc']] = (td[r['Mã việc']] || 0) + 1; });
     const tongVT = (ma) => G.dsVT(ma).length || 1;
+    /* 08/12: tăng mỗi ngày, mỗi tuần theo ngày làm xong (kể cả tuần trước thuộc kỳ trước) */
+    const thu2 = (n) => G.congNgay(n, -((new Date(n + 'T00:00:00').getDay() + 6) % 7));
+    const t2 = thu2(ngayHN); const t2Truoc = G.congNgay(t2, -7); const soNgayTuan = Math.round((new Date(ngayHN) - new Date(t2)) / 864e5);
+    const homQua = G.congNgay(ngayHN, -1); const cungNgayTuanTruoc = G.congNgay(t2Truoc, soNgayTuan);
+    const tang = {}; const tkDa = new Set(); (d.tk14 || []).forEach((r) => { if ((r['Trạng thái'] || 'Xong') !== 'Xong' || String(r['Lần'] || '1') !== '1') return;
+      const kh = [r['Mã việc'], r['Mã vị trí'], r['Kỳ'], r['Ngày']].join('|'); if (tkDa.has(kh)) return; tkDa.add(kh);
+      const n = String(r['Ngày xong'] || r['Ngày'] || '').slice(0, 10); const t = tang[r['Mã việc']] || (tang[r['Mã việc']] = { hn: 0, hq: 0, tuan: 0, tuanTruoc: 0 });
+      if (n === ngayHN) t.hn++; if (n === homQua) t.hq++; if (n >= t2 && n <= ngayHN) t.tuan++; if (n >= t2Truoc && n <= cungNgayTuanTruoc) t.tuanTruoc++; });
+    const muiTen = (a, b) => (a > b ? `<b style="color:var(--xanh,#2e7d32)">▲${a - b}</b>` : a < b ? `<b style="color:var(--do,#c62828)">▼${b - a}</b>` : '<span class="mo">=</span>');
+    const dongTang = (ma) => { const t = tang[ma] || { hn: 0, hq: 0, tuan: 0, tuanTruoc: 0 };
+      return `<div class="mo" style="font-size:12.5px;margin-top:3px">Hôm nay <b style="color:var(--chu,#1b2b22)">+${t.hn}</b> · hôm qua +${t.hq} · tuần này <b style="color:var(--chu,#1b2b22)">+${t.tuan}</b> ${muiTen(t.tuan, t.tuanTruoc)} so với cùng kỳ tuần trước (+${t.tuanTruoc})</div>`; };
+    const tongTang = Object.values(tang).reduce((a, t) => ({ hn: a.hn + t.hn, hq: a.hq + t.hq, tuan: a.tuan + t.tuan, tuanTruoc: a.tuanTruoc + t.tuanTruoc }), { hn: 0, hq: 0, tuan: 0, tuanTruoc: 0 });
     const pTB = dvDK.reduce((a, v) => a + Math.min(1, (td[v.ma] || 0) / tongVT(v.ma)), 0) / dvDK.length;
     const tuK = new Date(k.tu), denK = new Date(k.den); const ngayThu = Math.round((new Date(ngayHN) - tuK) / 864e5) + 1; const tongN = Math.round((denK - tuK) / 864e5) + 1; const moc = ngayThu / tongN;
     // 3 phiếu
@@ -147,7 +159,7 @@
       <div class="chon" style="margin:0">${['ngay', 'thang', 'nam'].map((x) => `<button data-kh="${x}" class="${st.khoang === x ? 'dang' : ''}">${G.TEN_KHOANG[x]}</button>`).join('')}</div></div>${G.theBV(bv, tu, den)}</div>`;
     // ma trận định kỳ + nhân sự + chờ duyệt + đang diễn ra
     const dkHtml = dvDK.map((v) => { const n = td[v.ma] || 0; const t = tongVT(v.ma); const p = Math.min(1, n / t); const tre = moc - p;
-      return `<a href="#/dinhky/${v.ma}" style="display:block;color:inherit;text-decoration:none;margin-bottom:10px"><div class="hang" style="font-size:14px;margin-bottom:4px">${G.ic(G.MT_IC ? G.MT_IC[v.ma] || 'viec' : 'viec', 26)}<span class="gian">${esc(v.ten)}</span><b>${n}/${t} · ${Math.round(p * 100)}%</b></div><div class="thanh ${tre > 0.25 ? 'do' : tre > 0.1 ? 'cam' : ''}"><i style="width:${Math.round(p * 100)}%"></i></div></a>`; }).join('');
+      return `<a href="#/dinhky/${v.ma}" style="display:block;color:inherit;text-decoration:none;margin-bottom:10px"><div class="hang" style="font-size:14px;margin-bottom:4px">${G.ic(G.MT_IC ? G.MT_IC[v.ma] || 'viec' : 'viec', 26)}<span class="gian">${esc(v.ten)}</span><b>${n}/${t} · ${Math.round(p * 100)}%</b></div><div class="thanh ${tre > 0.25 ? 'do' : tre > 0.1 ? 'cam' : ''}"><i style="width:${Math.round(p * 100)}%"></i></div>${dongTang(v.ma)}</a>`; }).join('');
     const dangDR = [];
     d.SuKien.filter((x) => String(x['Bắt đầu']).slice(0, 10) >= ngayHN).forEach((x) => dangDR.push(['Sự kiện', `${x['Tên']} · ${G.ngayVN(x['Bắt đầu']).slice(0, 5)}`, 'còn ' + Math.round((new Date(String(x['Bắt đầu']).slice(0, 10)) - new Date(ngayHN)) / 864e5) + ' ngày', 'cam', 'sukien']));
     d.DuAn.filter((x) => x['Trạng thái'] === 'Đang làm').forEach((x) => dangDR.push(['Dự án', x['Tên'], (x['Tiến độ (%)'] || '') + (x['Tiến độ (%)'] ? '%' : 'đang làm'), 'xanh', 'duan/' + encodeURIComponent(x['Mã DA'])]));
@@ -155,7 +167,8 @@
     ps.filter((x) => x['Trạng thái'] === 'Đang làm').forEach((x) => dangDR.push(['Phát sinh', x['Mô tả'], (x['Số người'] || 1) + ' người', 'chanh', 'phatsinh']));
     const nnMo = d.NhacNho.filter((x) => G.nnMo(x)); const kkMo = d.KhoKhan.filter((x) => x['Trạng thái'] !== 'Đã xử lý');
     html += `<div class="luoi-tq">
-      <div class="the"><div class="hang"><h2 class="gian" style="margin:0">Việc định kỳ kỳ ${esc(k.ten)}</h2><span class="chip xanh">mốc kỳ: ${Math.round(moc * 100)}%</span></div><p class="mo" style="margin:4px 0 10px">Xanh đúng tiến độ · vàng hơi chậm · đỏ chậm. Định kỳ chỉ 1 biểu đồ tổng.</p>${dkHtml}</div>
+      <div class="the"><div class="hang"><h2 class="gian" style="margin:0">Việc định kỳ kỳ ${esc(k.ten)}</h2><span class="chip xanh">mốc kỳ: ${Math.round(moc * 100)}%</span></div><p class="mo" style="margin:4px 0 10px">Xanh đúng tiến độ · vàng hơi chậm · đỏ chậm. Định kỳ chỉ 1 biểu đồ tổng.</p>
+      <div class="hang" style="gap:8px;flex-wrap:wrap;margin:0 0 12px"><span class="chip xanh">Hôm nay +${tongTang.hn} vị trí</span><span class="chip">Hôm qua +${tongTang.hq}</span><span class="chip ${tongTang.tuan >= tongTang.tuanTruoc ? 'xanh' : 'cam'}">Tuần này +${tongTang.tuan} (tuần trước cùng kỳ +${tongTang.tuanTruoc})</span></div>${dkHtml}</div>
       <div class="the"><div class="hang"><h2 class="gian" style="margin:0">Nhân sự hôm nay</h2>${db.trong.length ? `<span class="chip do">${db.trong.length} khu trống</span>` : ''}</div>
         <div class="hang" style="margin:10px 0;gap:24px"><div><b style="font-size:30px">${sang.length ? coMat.size : '—'}</b><span class="mo">/${G.TONG_DINH_BIEN}</span><div class="mo">có mặt</div></div><div><b style="font-size:30px">${db.thieu.reduce((a, x) => a + x.thieu, 0)}</b><div class="mo">chức danh thiếu</div></div></div>
         ${db.trong.map((c) => `<div>🔴 <b>${esc(c)}</b> trống người hôm nay</div>`).join('')}
