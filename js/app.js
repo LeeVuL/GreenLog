@@ -606,15 +606,19 @@
   /* 09/12: trao đổi, cập nhật tiến độ nhiều lần trên một phiếu (chữ + ảnh), không đổi trạng thái phiếu */
   G.LOAI_TD_PHIEU = 'Trao đổi phiếu';
   G.traoDoiPhieu = async (el, p, duocGhi) => {
-    const ma = p['Mã phiếu']; const vai = () => (G.laAnhVu() ? 'Trưởng bộ phận' : (S.u.doi || 'Nhân viên'));
+    const ma = p['Mã phiếu'];
+    const dsTag = () => (S.dm.nguoi || []).filter((n) => n.ten && n.ten !== S.u.ten).map((n) => ({ ten: n.ten, hien: n.nhom === 'Trưởng bộ phận' ? 'Trưởng bộ phận' : n.ten.split(' ').slice(-2).join(' ') }))
+      .sort((a, b) => (a.hien === 'Trưởng bộ phận' ? -1 : b.hien === 'Trưởng bộ phận' ? 1 : a.hien.localeCompare(b.hien, 'vi')));
+    G.TEN_TBP_GOC = ((S.dm.nguoi || []).find((n) => n.nhom === 'Trưởng bộ phận') || {}).ten; const vai = () => (G.laAnhVu() ? 'Trưởng bộ phận' : (S.u.doi || 'Nhân viên'));
     const ve = async () => {
       const ds = (await G.doc('TraoDoi', { 'Mã': ma }).catch(() => [])).filter((x) => x['Loại'] === G.LOAI_TD_PHIEU);
       el.innerHTML = `<b>💬 Trao đổi, cập nhật (${ds.length})</b>${ds.length ? '' : '<div class="mo" style="font-size:13px">Chưa có. Cần báo thêm tiến độ, hỏi lại, gửi ảnh thì ghi ở đây.</div>'}
-        ${ds.map((x) => `<div style="border-left:3px solid ${x['Vai'] === 'Trưởng bộ phận' ? 'var(--chinh,#163a2a)' : '#c9d6c2'};padding:4px 0 4px 10px;margin:8px 0"><div class="mo" style="font-size:12px">${esc(x['Vai'] === 'Trưởng bộ phận' ? 'Trưởng bộ phận' : (x['Người'] || ''))} · ${esc(G.gioVN(x['Thời điểm'] || x['Giờ ghi'] || ''))}</div>${x['Nội dung'] ? `<div style="white-space:pre-wrap">${esc(x['Nội dung'])}</div>` : ''}${x['Ảnh'] && String(x['Ảnh']).length > 2 ? `<div>${G.xemAnh(x['Ảnh'])}</div>` : ''}</div>`).join('')}
-        ${duocGhi ? '<textarea id="tdNd" rows="2" placeholder="Ghi tiến độ, câu hỏi, ghi chú…" style="width:100%;margin-top:6px"></textarea><div id="tdAnh"></div><button class="nut rong" id="tdGui" style="margin-top:6px">Gửi trao đổi</button>' : ''}`;
-      if (!duocGhi) return; const anh = G.oAnh(el.querySelector('#tdAnh'), { tuyChon: true, toiDa: 4 });
+        ${ds.map((x) => `<div style="border-left:3px solid ${x['Vai'] === 'Trưởng bộ phận' ? 'var(--chinh,#163a2a)' : '#c9d6c2'};padding:4px 0 4px 10px;margin:8px 0"><div class="mo" style="font-size:12px">${esc(x['Vai'] === 'Trưởng bộ phận' ? 'Trưởng bộ phận' : (x['Người'] || ''))} · ${esc(G.gioVN(x['Thời điểm'] || x['Giờ ghi'] || ''))}</div>${x['Gắn tên'] ? `<div>${String(x['Gắn tên']).split(', ').map((t) => `<span class="chip xanh" style="margin:2px 4px 2px 0">@${esc(t === G.TEN_TBP_GOC ? 'Trưởng bộ phận' : t)}</span>`).join('')}</div>` : ''}${x['Nội dung'] ? `<div style="white-space:pre-wrap">${esc(x['Nội dung'])}</div>` : ''}${x['Ảnh'] && String(x['Ảnh']).length > 2 ? `<div>${G.xemAnh(x['Ảnh'])}</div>` : ''}</div>`).join('')}
+        ${duocGhi ? `<div class="mo" style="font-size:12px;margin-top:8px">＠ Gắn tên (bấm để chọn, người được gắn nhận chuông):</div><div id="tdTag" style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px;max-height:120px;overflow:auto">${dsTag().map((n, i) => `<button type="button" class="chip" data-tag="${i}" style="border:1px solid #c9d6c2;cursor:pointer">${esc(n.hien)}</button>`).join('')}</div><textarea id="tdNd" rows="2" placeholder="Ghi tiến độ, câu hỏi, ghi chú…" style="width:100%;margin-top:6px"></textarea><div id="tdAnh"></div><button class="nut rong" id="tdGui" style="margin-top:6px">Gửi trao đổi</button>` : ''}`;
+      if (!duocGhi) return; const anh = G.oAnh(el.querySelector('#tdAnh'), { tuyChon: true, toiDa: 4 }); const chon = new Set();
+      el.querySelectorAll('[data-tag]').forEach((b) => { b.onclick = () => { const i = +b.dataset.tag; if (chon.has(i)) chon.delete(i); else chon.add(i); b.classList.toggle('xanh', chon.has(i)); b.style.fontWeight = chon.has(i) ? '700' : ''; }; });
       el.querySelector('#tdGui').onclick = (e) => chay(async () => { const nd = el.querySelector('#tdNd').value.trim(); const a = anh.kiemTra(); if (!nd && !a.length) throw new Error('Ghi nội dung hoặc thêm ảnh');
-        await API.goi('ghi', { bang: 'TraoDoi', dong: { 'Mã': ma, 'Loại': G.LOAI_TD_PHIEU, 'Người': S.u.ten, 'Vai': vai(), 'Nội dung': nd, 'Ảnh': a, 'Thời điểm': '' } }); bao('Đã gửi'); await ve(); }, e.target);
+        await API.goi('ghi', { bang: 'TraoDoi', dong: { 'Mã': ma, 'Loại': G.LOAI_TD_PHIEU, 'Người': S.u.ten, 'Vai': vai(), 'Nội dung': nd, 'Ảnh': a, 'Gắn tên': [...chon].map((i) => dsTag()[i].ten).join(', '), 'Thời điểm': '' } }); bao(chon.size ? 'Đã gửi, đã báo người được gắn tên' : 'Đã gửi'); await ve(); }, e.target);
     };
     await ve();
   };

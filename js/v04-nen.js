@@ -184,6 +184,9 @@
     });
     { const tdP = (d.TraoDoi || []).filter((t) => t['Loại'] === G.LOAI_TD_PHIEU); const theoMa = {}; tdP.forEach((t) => { theoMa[t['Mã']] = t; });
       (d.Phieu || []).filter((x) => !/Đã duyệt|Hủy/.test(x['Trạng thái'] || '') && theoMa[x['Mã phiếu']]).forEach((x) => { const c = theoMa[x['Mã phiếu']]; if (c['Người'] === S.u.ten) return;
+        const gan = tdP.filter((t) => t['Mã'] === x['Mã phiếu']); const sauMinh = gan.slice(gan.map((t) => t['Người']).lastIndexOf(S.u.ten) + 1);
+        const duocGan = sauMinh.find((t) => String(t['Gắn tên'] || '').split(', ').includes(S.u.ten));
+        if (duocGan) { out.push({ ten: '＠ ' + (duocGan['Vai'] === 'Trưởng bộ phận' ? 'Trưởng bộ phận' : duocGan['Người']) + ' gắn tên bạn · ' + x['Mã phiếu'], phu: (duocGan['Nội dung'] || '📷 ảnh').slice(0, 80), link: 'phieu/' + encodeURIComponent(x['Mã phiếu']) }); return; }
         const lienQuan = anh || x['Người nhận'] === S.u.ten || x['Người tạo'] === S.u.ten || x['Giao cho'] === S.u.doi || x['Giao cho'] === S.u.ten || (S.u.nhom === 'Nhân viên nội bộ' && x['Giao cho'] === 'Nội bộ');
         if (lienQuan) out.push({ ten: '💬 ' + x['Mã phiếu'] + ' có trao đổi mới', phu: (c['Nội dung'] || '📷 ảnh').slice(0, 80), link: 'phieu/' + encodeURIComponent(x['Mã phiếu']) }); }); }
     if (!anh) (d.NhacNho || []).filter((x) => G.nnMo(x) && x['Giao đội'] && (x['Giao đội'] === S.u.doi || x['Giao đội'] === S.u.ten || (S.u.nhom === 'Nhân viên nội bộ' && x['Giao đội'] === 'Nội bộ'))).forEach((x) => out.push({ ten: '📣 Nhắc nhở: ' + x['Nội dung'], phu: x['Nguồn'], link: 'nhacnho' }));
