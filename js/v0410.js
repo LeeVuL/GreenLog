@@ -672,32 +672,22 @@
   const goc = G.man.phatsinh.fn;
   const soGio = (a, b) => { const p = (s) => { const x = String(s || '').match(/(\d{1,2}):(\d{2})/); return x ? +x[1] * 60 + +x[2] : null; }; const x = p(a), y = p(b); return x != null && y != null && y > x ? Math.round((y - x) / 6) / 10 : ''; };
   const moForm = async () => {
-    const gv = await G.doc('GiaoViecNgay', { 'Ngày': hn() }).catch(() => []);
-    const cuaDoi = gv.filter((x) => G.laAnhVu() || !S.u.doi || x['Đội'] === S.u.doi);
-    const dsViec = [...new Set([...cuaDoi.map((x) => '📋 ' + (x['Tên việc'] || x['Việc'] || x['Mã việc'])), ...(S.dm.dauviec || []).map((d) => '🔁 ' + d.ten)].filter((x) => x.length > 2)), '✏️ Khác (ghi ở mô tả)'];
-    const nguoi = [...new Set([...(S.dm.congnhan || []).map((x) => x.ten), ...(S.dm.nguoi || []).map((x) => x.ten)].filter(Boolean))];
-    G.hop('Việc phát sinh', '<p class="mo" style="margin-top:0">Ghi gì cũng được, không ô nào bắt buộc. Bỏ trống giờ thì app lấy giờ lúc bấm.</p><div id="f"></div><div class="nhom-nut"><button class="nut chinh" id="bd">▶ Bắt đầu lúc này</button><button class="nut" id="xg">✓ Ghi việc đã xong</button></div>', (o, dong) => {
+    /* 09/12: gọn như phiếu giao việc · tên công việc, vị trí, khối lượng, ảnh · 1 nút Ghi */
+    const daGhi = [...new Set(((await G.doc('ViecPhatSinh').catch(() => [])) || []).slice(-80).map((x) => x['Loại việc']).filter((x) => x && x !== 'Khác'))].reverse().slice(0, 8);
+    G.hop('Việc phát sinh', '<div id="f"></div><button class="nut chinh rong" id="xg" style="margin-top:10px">✓ Ghi việc phát sinh</button>', (o, dong) => {
       const lay = G.form(o.querySelector('#f'), [
+        { k: 'ten', nhan: 'Tên công việc', loai: 'chu', bb: true, goiY: 'VD: dọn cây đổ sau mưa' },
         { k: 'vt', nhan: 'Vị trí', loai: 'vitri' },
-        { k: 'cv', nhan: 'Công việc', loai: 'chonds', ds: dsViec, goiY: 'Chọn việc định kỳ, việc trong kế hoạch, hoặc Khác' },
-        { k: 'mt', nhan: 'Mô tả', loai: 'mota' },
-        { k: 'kl', nhan: 'Khối lượng (vd 20 m², 3 chuyến, 15 cây)', loai: 'mota' },
-        { k: 'ng', nhan: 'Người làm thêm', loai: 'nhieu', ds: nguoi },
-        { k: 'tu', nhan: 'Từ giờ', loai: 'gio' }, { k: 'den', nhan: 'Đến giờ', loai: 'gio' },
-        { k: 'da', nhan: 'Thuộc dự án (nếu có)', loai: 'chonds', ds: (S.dm._duAn || []).map((a) => a['Mã DA'] + ' · ' + a['Tên']) },
-        { k: 'anh', nhan: 'Ảnh', loai: 'anh', toiDa: 3, tuyChon: true }]);
-      const luu = (xong) => (e) => chay(async () => {
-        const v = lay(); const cv = String((v.cv && (v.cv.ten || v.cv)) || ''); const ten = cv.replace(/^(📋|🔁|✏️)\s*/u, '').replace(/^Khác \(ghi ở mô tả\)$/, '');
-        const ma = cv.startsWith('🔁') ? ((S.dm.dauviec || []).find((d) => d.ten === ten) || {}).ma || '' : '';
-        const lk = cv.startsWith('📋') ? (cuaDoi.find((x) => (x['Tên việc'] || x['Việc'] || x['Mã việc']) === ten) || {})['Mã'] || '' : '';
-        const bay = API.bayGio(); const tu = v.tu ? hn() + ' ' + v.tu : bay; const den = xong ? (v.den ? hn() + ' ' + v.den : bay) : '';
-        const ng = (v.ng || []).filter(Boolean); const sn = 1 + ng.filter((x) => x !== S.u.ten).length;
-        await API.goi('ghi', { bang: 'ViecPhatSinh', dong: { 'Mã PS': '', 'Ngày': '', 'Loại việc': ten || 'Khác', 'Mô tả': v.mt || '', 'Khối lượng': v.kl || '', 'Mã việc': ma, 'Liên kết': lk, 'Mã vị trí': (v.vt && v.vt.ma) || '', 'Vị trí khác': v.vt && !v.vt.ma ? v.vt.ten || '' : '', 'Số người': sn, 'Người làm': ng.join(', '), 'Hỗ trợ': '', 'Bắt đầu': tu, 'Kết thúc': den, 'Số giờ': xong ? soGio(tu, den) : '', 'Ảnh trước': xong ? [] : v.anh, 'Ảnh sau': xong ? (v.anh || []).join(' | ') : '', 'Trạng thái': xong ? 'Xong' : 'Đang làm', 'Đội': S.u.doi || S.u.nhom, 'Mã DA': v.da ? String(v.da.ten || v.da).split(' · ')[0] : '', 'Người ghi': '' } });
-        if (lk && xong) await API.goi('sua', { bang: 'GiaoViecNgay', khoa: { 'Mã': lk }, doi: { 'Trạng thái': 'Xong', 'Giờ cập nhật': bay } }).catch(() => {});
-        if (ma && xong && v.vt && v.vt.ma) await API.goi('dinhKy.luu', { viec: ma, anh: v.anh || [], ghiChu: 'Từ việc phát sinh', ds: [{ vt: v.vt.ma, kv: (G.vt(v.vt.ma) || {}).kv, lyDo: '' }] }).catch((er) => bao('Đã ghi việc phát sinh · tiến độ định kỳ: ' + er.message, true));
-        dong(); bao(xong ? 'Đã ghi' : 'Đã bắt đầu · nhớ bấm Kết thúc khi xong'); G.taiLai();
+        { k: 'kl', nhan: 'Khối lượng', loai: 'chu', goiY: 'VD: 20 m², 3 chuyến, 15 cây' },
+        { k: 'anh', nhan: 'Hình ảnh', loai: 'anh', toiDa: 4, tuyChon: true }]);
+      if (daGhi.length) { const f = o.querySelector('#f'); const goi = document.createElement('div'); goi.className = 'hang'; goi.style.cssText = 'flex-wrap:wrap;gap:6px;margin:0 0 8px';
+        goi.innerHTML = '<span class="mo" style="font-size:12px;width:100%">Việc hay ghi (bấm để chọn):</span>' + daGhi.map((t, i) => `<button type="button" class="chip" data-g="${i}" style="border:0;cursor:pointer">${esc(t)}</button>`).join('');
+        f.prepend(goi); goi.querySelectorAll('[data-g]').forEach((b) => { b.onclick = () => { const ip = f.querySelector('input[type=text], input:not([type])'); if (ip) { ip.value = daGhi[+b.dataset.g]; ip.dispatchEvent(new Event('input')); } }; }); }
+      o.querySelector('#xg').onclick = (e) => chay(async () => {
+        const v = lay(); const bay = API.bayGio();
+        await API.goi('ghi', { bang: 'ViecPhatSinh', dong: { 'Mã PS': '', 'Ngày': '', 'Loại việc': String(v.ten || '').trim() || 'Khác', 'Mô tả': '', 'Khối lượng': v.kl || '', 'Mã vị trí': (v.vt && v.vt.ma) || '', 'Vị trí khác': v.vt && !v.vt.ma ? v.vt.ten || '' : '', 'Số người': 1, 'Người làm': '', 'Hỗ trợ': '', 'Bắt đầu': bay, 'Kết thúc': bay, 'Số giờ': '', 'Ảnh trước': [], 'Ảnh sau': v.anh || [], 'Trạng thái': 'Xong', 'Người ghi': S.u.ten } });
+        dong(); bao('Đã ghi việc phát sinh'); G.taiLai();
       }, e.target);
-      o.querySelector('#bd').onclick = luu(false); o.querySelector('#xg').onclick = luu(true);
     });
   };
   G.man.phatsinh.fn = async (...a) => {

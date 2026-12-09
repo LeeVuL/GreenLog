@@ -580,8 +580,10 @@
       ${p['Chi tiết trồng'] && G.moTaTrong ? G.moTaTrong(p) : ''}
       ${p['Ảnh trong'] ? `<div class="mo">Ảnh trong khi trồng</div><div>${G.xemAnh(p['Ảnh trong'])}</div>` : ''}
       ${p['Ảnh sau'] ? `<div class="mo">Ảnh sau khi xử lý</div><div>${G.xemAnh(p['Ảnh sau'])}</div>` : ''}
+      <div id="traoDoi" style="margin-top:14px"></div>
       <div id="hanhDong" style="margin-top:14px"></div>`, (o, dong) => {
       const hd = o.querySelector('#hanhDong');
+      if (G.traoDoiPhieu) G.traoDoiPhieu(o.querySelector('#traoDoi'), p, ghi || duyet);
       const lam = (body, msg) => (e) => chay(async () => { await API.goi('phieu.chuyen', Object.assign({ ma: p['Mã phiếu'] }, body)); dong(); bao(msg); G.taiLai(); }, e.target);
       if (ghi && (tt === 'Mới' || (tt === 'Bị trả lại' && !p['Người nhận']))) {
         hd.innerHTML = '<button class="nut chinh rong">Nhận việc</button>'; hd.firstChild.onclick = lam({ hd: 'nhan' }, 'Đã nhận việc');
@@ -601,6 +603,21 @@
     }, true);
   }
   G.chiTietPhieu = chiTietPhieu;
+  /* 09/12: trao đổi, cập nhật tiến độ nhiều lần trên một phiếu (chữ + ảnh), không đổi trạng thái phiếu */
+  G.LOAI_TD_PHIEU = 'Trao đổi phiếu';
+  G.traoDoiPhieu = async (el, p, duocGhi) => {
+    const ma = p['Mã phiếu']; const vai = () => (G.laAnhVu() ? 'Trưởng bộ phận' : (S.u.doi || 'Nhân viên'));
+    const ve = async () => {
+      const ds = (await G.doc('TraoDoi', { 'Mã': ma }).catch(() => [])).filter((x) => x['Loại'] === G.LOAI_TD_PHIEU);
+      el.innerHTML = `<b>💬 Trao đổi, cập nhật (${ds.length})</b>${ds.length ? '' : '<div class="mo" style="font-size:13px">Chưa có. Cần báo thêm tiến độ, hỏi lại, gửi ảnh thì ghi ở đây.</div>'}
+        ${ds.map((x) => `<div style="border-left:3px solid ${x['Vai'] === 'Trưởng bộ phận' ? 'var(--chinh,#163a2a)' : '#c9d6c2'};padding:4px 0 4px 10px;margin:8px 0"><div class="mo" style="font-size:12px">${esc(x['Vai'] === 'Trưởng bộ phận' ? 'Trưởng bộ phận' : (x['Người'] || ''))} · ${esc(G.gioVN(x['Thời điểm'] || x['Giờ ghi'] || ''))}</div>${x['Nội dung'] ? `<div style="white-space:pre-wrap">${esc(x['Nội dung'])}</div>` : ''}${x['Ảnh'] && String(x['Ảnh']).length > 2 ? `<div>${G.xemAnh(x['Ảnh'])}</div>` : ''}</div>`).join('')}
+        ${duocGhi ? '<textarea id="tdNd" rows="2" placeholder="Ghi tiến độ, câu hỏi, ghi chú…" style="width:100%;margin-top:6px"></textarea><div id="tdAnh"></div><button class="nut rong" id="tdGui" style="margin-top:6px">Gửi trao đổi</button>' : ''}`;
+      if (!duocGhi) return; const anh = G.oAnh(el.querySelector('#tdAnh'), { tuyChon: true, toiDa: 4 });
+      el.querySelector('#tdGui').onclick = (e) => chay(async () => { const nd = el.querySelector('#tdNd').value.trim(); const a = anh.kiemTra(); if (!nd && !a.length) throw new Error('Ghi nội dung hoặc thêm ảnh');
+        await API.goi('ghi', { bang: 'TraoDoi', dong: { 'Mã': ma, 'Loại': G.LOAI_TD_PHIEU, 'Người': S.u.ten, 'Vai': vai(), 'Nội dung': nd, 'Ảnh': a, 'Thời điểm': '' } }); bao('Đã gửi'); await ve(); }, e.target);
+    };
+    await ve();
+  };
 
   /* ================= THÊM: mọi phân hệ ================= */
   async function manThem() {
