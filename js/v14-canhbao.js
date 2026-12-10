@@ -32,7 +32,8 @@
       'Nội dung': `Đồng hồ nước ${o.ma} · ${G.ngayVN(o.n).slice(0, 5)}: ${o.bt.join('; ').replace(/[?.]+$/, '')}. Cần kiểm tra.` }));
     if (!can.length) return 0;
     const da = new Set(((await G.doc('CanhBao', { 'Ngày': { tu: G.congNgay(hn(), -40) } }).catch(() => null)) || []).map((x) => x['Mã']));
-    let n = 0; for (const c of can) { if (da.has(c['Mã'])) continue;
+    const daKD = (ma) => { const m = /^CB-DH-(.+)-KD-(\d{4}-\d{2}-\d{2})$/.exec(ma); if (!m) return false; return [...da].some((x) => x.startsWith('CB-DH-' + m[1] + '-') && x.slice(-10) >= m[2]); }; // bản cũ đã báo theo ngày trong tuần này
+    let n = 0; for (const c of can) { if (da.has(c['Mã']) || daKD(c['Mã'])) continue;
       try { await API.goi('ghi', { bang: 'CanhBao', imLang: true, dong: Object.assign({ 'Ngày': '', 'Gửi cho': 'Trưởng bộ phận', 'Người ghi': S.u ? S.u.ten : '' }, c) }); da.add(c['Mã']); n++; } catch (e) { /* bỏ qua */ } }
     return n; })().finally(() => { dangQuet = null; }); return dangQuet; };
 
