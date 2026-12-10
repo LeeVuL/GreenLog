@@ -109,6 +109,10 @@
     await G.vtNap(true); await G.ctNap(true); return { suaVT, moiCT };
   };
 
+  /* tự áp 1 lần khi Trưởng bộ phận mở app (lệnh cập nhật theo nhãn 11/12/2026) */
+  let tuChay = false; const tAuto = setInterval(async () => { if (tuChay || !(G.laAnhVu && G.laAnhVu()) || !(S.dm && S.dm.thuoc && S.dm.thuoc.length)) return; tuChay = true;
+    try { await G.ctNap(true); if (!G.ctDS().moi.length) { tuChay = false; return; } clearInterval(tAuto); const can = G.ctDS().moi.some((c) => CT_DC.some((x) => x.ma === c.ma) && !String(c.ghi).includes(MOC)); if (!can) return;
+      const r = await G.dcCapNhat(); if (r.suaVT || r.moiCT) bao(`Đã áp đối chiếu thuốc BVTV: ${r.suaVT} vật tư, ${r.moiCT} công thức`); } catch (e) { tuChay = false; } }, 6000);
   /* ===== hiển thị: màn Công thức pha thêm bảng đối chiếu + nút cập nhật ===== */
   const MAU = { [HL]: 'xanh', [HET]: 'do', [LT]: 'cam', [CDC]: '' };
   G.dcHtml = () => `<div class="the"><h3 style="margin-top:0">Đối chiếu nguồn chính thống · ${NGAY}</h3><p class="mo" style="margin-top:0">Danh mục được phép (TT 75/2025, TT 28/2026) và nhãn đăng ký trên hệ thống Cục BVTV. Cách ly lấy số dài nhất trong các cây đã đăng ký.</p>
