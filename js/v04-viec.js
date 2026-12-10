@@ -172,7 +172,7 @@
     const ds = (d.NhatKyPhunBon || []).filter((r) => laLoai(r, t[0])).sort((a, b) => String(b['Ngày giờ']).localeCompare(String(a['Ngày giờ'])));
     const ct = (ma) => (d.NhatKyPhunBonChiTiet || []).filter((x) => x['Mã NK'] === ma);
     const tu = G.dauThang ? G.dauThang() : hn.slice(0, 8) + '01'; const thang = ds.filter((r) => String(r['Ngày giờ']).slice(0, 10) >= tu);
-    const tong = {}; thang.forEach((r) => ct(r['Mã NK']).forEach((x) => { const k = (x['Sản phẩm'] || '') + '|' + (x['ĐVT'] || ''); tong[k] = (tong[k] || 0) + (+x['Tổng lượng'] || 0); }));
+    const tong = {}; thang.forEach((r) => ct(r['Mã NK']).forEach((x) => { const k = (x['Sản phẩm'] || '') + '|' + String(x['ĐVT'] || '').replace(/^ml$/i, 'mL'); tong[k] = (tong[k] || 0) + (+x['Tổng lượng'] || 0); }));
     const dangCL = ds.filter((r) => r['Hết cách ly'] >= hn && +r['Cách ly dài nhất (ngày)'] > 0);
     const ghi = q('phunbon') >= 2;
     m.innerHTML = (ghi ? `<div class="luoi-tq" style="grid-template-columns:repeat(3,1fr);margin-bottom:10px">${LOAI3.map((x) => `<a class="nut ${x[0] === t[0] ? 'chinh' : ''}" href="#/phunbon/${x[0]}">${x[2]} ${x[1]}</a>`).join('')}</div>` : '')
@@ -181,7 +181,7 @@
         <div class="mo">${Object.keys(tong).map((k) => { const [sp, dv] = k.split('|'); return `${esc(sp)}: ${G.so(tong[k], 2)} ${esc(dv)}`; }).join(' · ') || 'Chưa có'}</div>
         ${t[0] === 'thuoc' && dangCL.length ? `<div class="mo" style="color:var(--cam)">Đang cách ly: ${dangCL.map((r) => esc(G.tenVT(r['Mã vị trí'], r['Vị trí chi tiết'] || r['Cụm'])) + ' đến ' + G.ngayVN(r['Hết cách ly']).slice(0, 5)).join(' · ')}</div>` : ''}</div>`
       + `<div class="ds">${ds.length ? ds.map((r) => { const cl = r['Hết cách ly'] >= hn && +r['Cách ly dài nhất (ngày)'] > 0;
-        return `<div class="muc"><div class="gian"><b>${esc(G.gioVN(r['Ngày giờ']))}</b> · ${esc(r['Số bình'] || '')} ${t[0] === 'goc' ? '' : 'bình'}
+        return `<div class="muc" ${ghi && t[0] !== 'goc' ? `data-nk="${esc(r['Mã NK'])}"` : ''}><div class="gian"><b>${esc(G.gioVN(r['Ngày giờ']))}</b> · ${esc(r['Số bình'] || '')} ${t[0] === 'goc' ? '' : 'bình'}
           <div class="mo">📍 ${esc(G.tenVT(r['Mã vị trí'], r['Vị trí chi tiết'] || r['Cụm']))} · ${esc(r['Người ghi'] || '')}</div>
           <div class="mo">${ct(r['Mã NK']).map((x) => t[0] === 'goc' ? `${esc(x['Sản phẩm'])}: ${G.so(x['Tổng lượng'], 2)} ${esc(x['ĐVT'] || 'kg')}` : `${esc(x['Sản phẩm'])} ${esc(x['Liều / bình'] || '')} ${esc(x['ĐVT'] || '')}/bình ${t[0] === 'goc' ? '' : `(tổng ${G.so(x['Tổng lượng'], 2)})`}`).join(' + ')}</div></div>
           ${cl ? `<span class="chip cam">Cách ly đến ${G.ngayVN(r['Hết cách ly']).slice(0, 5)}</span>` : ''}</div>`; }).join('') : G.trong('Chưa có nhật ký ' + t[1].toLowerCase())}</div>`;

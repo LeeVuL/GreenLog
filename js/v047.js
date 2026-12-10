@@ -321,6 +321,7 @@
       <label class="o" style="margin-top:8px"><span>Loại phân</span><input list="pb47ds" data-pb="sp" value="${esc(cu.sp || '')}" placeholder="Chạm để chọn"><datalist id="pb47ds">${dsPhan().map((t) => `<option value="${esc(t)}">`).join('')}</datalist></label>
       <div class="hang" style="gap:8px"><label class="o gian"><span>Tổng lượng</span><input type="number" inputmode="decimal" data-pb="sl" step="0.5" min="0"></label><label class="o" style="width:150px"><span>Đơn vị</span><select data-pb="dv"><option ${cu.dv === 'kg' ? 'selected' : ''}>kg</option><option ${cu.dv !== 'kg' ? 'selected' : ''}>Bao (25 kg)</option></select></label></div>
       <label class="hang" style="gap:6px;margin-top:4px"><input type="checkbox" data-pb="ko"> <span class="mo">Lượt này không dùng phân</span></label></div>`;
+    if (G.ktct) return G.ktct.html(viec, PHUN[viec], 'Phun thuốc', n); // 0.15.0: chọn phương án công thức đã duyệt
     const md = ctMacDinh(viec); const cts = dsCT();
     return `<div class="the pb47" data-viec="${viec}" style="background:#F4F8EC;border-color:#CFE0B4;margin:10px 0"><b>🧴 Thuốc đã phun</b> <span class="mo">· công thức điền sẵn, chỉ sửa khi cần · app tự tính tổng và chia đều vào nhật ký từng vị trí</span>
       ${Object.keys(cts).length ? `<div class="chon" style="margin:8px 0 2px">${Object.entries(cts).map(([m, c]) => `<button type="button" data-ct="${esc(m)}" class="${c.ten === md.ten ? 'dang' : ''}">${esc(c.ten)}</button>`).join('')}</div>` : ''}
@@ -339,7 +340,7 @@
     el.querySelector('[data-pb="canh"]').innerHTML = canh.map(esc).join('<br>');
     const cl = Math.max(0, ...ds.map((a) => +((thuocCua(a.sp) || {}).cachLy) || 0));
     el.querySelector('[data-pb="tong"]').innerHTML = binh > 0 && ds.length ? 'Tổng: ' + ds.map((a) => `${esc(a.sp)} ${so(num(a.lieu) * binh)} ${esc(a.dvt)}`).join(' · ') + (cl ? ` · cách ly ${cl} ngày` : '') : ''; };
-  const ganPB = (el) => { if (!el || el.dataset.gan) return; el.dataset.gan = '1';
+  const ganPB = (el) => { if (el && el.dataset.ktct && G.ktct) return G.ktct.gan(el); if (!el || el.dataset.gan) return; el.dataset.gan = '1';
     el.addEventListener('input', (e) => { const sp = e.target.closest('[data-pb="sp"]'); if (sp) { const d = sp.closest('.pb-dong'); const l = lieu16(sp.value.trim()); if (d && l) { d.querySelector('[data-pb="lieu"]').value = l.so; d.querySelector('[data-pb="dvt"]').value = l.dvt; } } capNhatPB(el); });
     el.addEventListener('change', () => capNhatPB(el));
     el.addEventListener('click', (e) => { const b = e.target.closest('[data-them],[data-xoa],[data-ct]'); if (!b) return; const ds = docDong(el);
@@ -348,7 +349,7 @@
         el.querySelectorAll('[data-ct]').forEach((y) => y.classList.toggle('dang', y === b)); el.querySelector('[data-pb="tenct"]').textContent = 'Đang dùng: ' + c.ten; }
       el.querySelector('[data-pb="ds"]').innerHTML = (ds.length ? ds : [{ sp: '', lieu: '', dvt: 'ml' }]).map(dongThuoc).join(''); capNhatPB(el); });
     capNhatPB(el); };
-  const docPB = (el) => { if (!el) return null; const v = (k) => { const x = el.querySelector(`[data-pb="${k}"]`); return x ? (x.type === 'checkbox' ? x.checked : x.value) : ''; };
+  const docPB = (el) => { if (!el) return null; if (el.dataset.ktct && G.ktct) return G.ktct.doc(el); const v = (k) => { const x = el.querySelector(`[data-pb="${k}"]`); return x ? (x.type === 'checkbox' ? x.checked : x.value) : ''; };
     const viec = el.dataset.viec; if (v('ko')) return { ko: true, viec };
     if (BON[viec]) { const sp = String(v('sp')).trim(); if (!sp) throw new Error('Chọn loại phân đã bón'); const sl = num(v('sl')); if (!(sl > 0)) throw new Error('Nhập tổng lượng phân'); const kg = /Bao/.test(v('dv')) ? sl * 25 : sl; API.LS.set('pb47_' + viec, { sp, dv: v('dv') }); return { viec, bon: true, sp, kg }; }
     const ds = docDong(el).filter((x) => x.sp); if (!ds.length) throw new Error('Chọn thuốc đã phun'); const thieu = ds.find((x) => !(num(x.lieu) > 0)); if (thieu) throw new Error('Nhập liều mỗi bình cho ' + thieu.sp);
@@ -374,12 +375,16 @@
   G.ghiPhanThuoc = async (pb, dsVT, anh, nguon) => {
     if (!pb || pb.ko || !dsVT.length) return; const n = dsVT.length; const luot = G.ma('LB');
     const sp = pb.bon ? [{ sp: pb.sp, lieu: '', dvt: 'kg', tong: pb.kg }] : pb.ds;
-    const loai = pb.bon ? 'Bón gốc' : sp.every((x) => laPhanLa(x.sp)) ? 'Phun phân bón lá' : 'Phun thuốc';
-    const nhom = (BON[pb.viec] || PHUN[pb.viec] || ''); const tom = pb.bon ? so(pb.kg) + ' kg ' + pb.sp : sp.map((x) => `${x.sp} ${so(x.tong)} ${x.dvt}`).join(' + ') + ` (${so(pb.binh)} bình)`;
+    const loai = pb.bon ? 'Bón gốc' : pb.loai || (sp.every((x) => laPhanLa(x.sp)) ? 'Phun phân bón lá' : 'Phun thuốc');
+    const nhom = pb.nhom || (BON[pb.viec] || PHUN[pb.viec] || '');
+    /* 0.15.0: lưu phiên bản công thức, nước thực pha, lượng theo công thức và lượng thực dùng (chia đều theo vị trí) */
+    const ctH = pb.ds && pb.ct !== undefined ? { 'Mã CT': pb.ct ? pb.ct.ma : '', 'Phiên bản CT': pb.ct ? pb.ct.pb : '', 'Tên công thức': pb.ct ? pb.ct.ten : 'Không theo công thức', 'Vấn đề': pb.vd || '', 'Dung tích bình (L)': pb.V, 'Số bình đầy': pb.n, 'Lít bình cuối': pb.r || '',
+      'Tổng nước (L)': pb.W === '' ? '' : Math.round(pb.W / n * 1000) / 1000, 'Diện tích (m²)': pb.A === '' ? '' : Math.round(pb.A / n * 1000) / 1000, 'Đổi thuốc': pb.doiThuoc ? 'Có' : '', 'Mã dịch hại': pb.maDH || '', 'Bảo hộ': pb.baoHo || '' } : {}; const tom = pb.bon ? so(pb.kg) + ' kg ' + pb.sp : sp.map((x) => `${x.sp} ${so(x.tong)} ${x.dvt}`).join(' + ') + ` (${so(pb.binh)} bình)`;
     for (const vt of dsVT) {
       const v = G.vt(vt) || {}; const nk = await imLang(() => API.goi('ghi', { bang: 'NhatKyPhunBon', dong: { 'Mã NK': '', 'Ngày giờ': API.bayGio().slice(0, 16), [loaiPB]: loai, 'Nhóm cây': nhom, 'Cụm': v.cum || '', 'Mã vị trí': vt, 'Vị trí chi tiết': G.tenVT(vt),
-        'Số bình': pb.bon ? '' : Math.round(pb.binh / n * 100) / 100, 'Cách ly dài nhất (ngày)': pb.bon ? '' : (pb.cachLy || ''), 'Hết cách ly': !pb.bon && pb.cachLy ? G.congNgay(hn(), pb.cachLy) : '', 'Ảnh': anh || [], 'Ghi chú': `${nguon || ''} · lượt ${luot}: tổng ${tom} chia ${n} vị trí`, 'Mã lượt': luot, 'Người ghi': '' } }));
-      await imLang(() => API.goi('ghiNhieu', { bang: 'NhatKyPhunBonChiTiet', dong: sp.map((x, k) => ({ 'Mã NK': nk['Mã NK'], 'STT': k + 1, 'Sản phẩm': x.sp, 'Liều / bình': pb.bon ? '' : x.lieu, 'ĐVT': x.dvt, 'Tổng lượng': Math.round(x.tong / n * 1000) / 1000 })) }));
+        'Số bình': pb.bon ? '' : Math.round(pb.binh / n * 100) / 100, 'Cách ly dài nhất (ngày)': pb.bon ? '' : (pb.cachLy || ''), 'Hết cách ly': !pb.bon && pb.cachLy ? G.congNgay(hn(), pb.cachLy) : '', 'Ảnh': anh || [], 'Ghi chú': `${nguon || ''} · lượt ${luot}: tổng ${tom}${pb.W ? ` · nước ${so(pb.W)} L` : ''}${pb.ghiChu ? ' · ' + pb.ghiChu : ''} chia ${n} vị trí`, 'Mã lượt': luot, 'Người ghi': '', ...ctH } }));
+      await imLang(() => API.goi('ghiNhieu', { bang: 'NhatKyPhunBonChiTiet', dong: sp.map((x, k) => Object.assign({ 'Mã NK': nk['Mã NK'], 'STT': k + 1, 'Sản phẩm': x.sp, 'Liều / bình': pb.bon ? '' : x.lieu, 'ĐVT': x.dvt, 'Tổng lượng': Math.round(x.tong / n * 1000) / 1000 },
+        x.ma ? { 'Mã vật tư': x.ma, 'Định lượng CT': x.dl, 'Cơ sở tính': x.coso, 'Lượng theo công thức': Math.round(x.tinh / n * 1000) / 1000, 'Mã CT': pb.ct ? pb.ct.ma : '', 'Phiên bản CT': pb.ct ? pb.ct.pb : '' } : {})) }));
     }
     if (q('noibo') >= 2 && K().taiKho) { try { const k = await K().taiKho(); for (const x of sp) { const vt = k.vt.find((y) => String(y['Tên']).toLowerCase().includes(x.sp.toLowerCase().split(' ')[0]));
       if (vt) { const sl = pb.bon ? (/bao/i.test(vt['ĐVT']) ? x.tong / 25 : x.tong) : (/lít/i.test(vt['ĐVT']) ? x.tong / 1000 : x.tong); await imLang(() => K().xuatKho(vt, Math.round(sl * 100) / 100, (pb.bon ? 'Bón phân ' : 'Phun ') + nhom, luot)); } } } catch (e) { /* bỏ qua */ } }
