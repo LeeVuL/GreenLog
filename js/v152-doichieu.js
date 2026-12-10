@@ -15,7 +15,7 @@
   /* mã vật tư → đối chiếu. cl = cách ly (ngày) dùng trong app (lấy số DÀI NHẤT trong các cây đã đăng ký); null = chưa có căn cứ */
   const DC = {
     TP06: { ten: 'Decis 2.5EC', cl: 6, dk: '4326/CNĐKT-BVTV', den: '04/06/2023', tt: HET, url: U(128, 'decis-25ec'),
-      lieu: '0,075% (12 mL/bình 16 L) theo nhãn cũ', ghi: 'Giấy đăng ký Decis 2.5EC hết hạn 04/06/2023, không thấy bản đăng ký mới. Không mua mới; muốn dùng tiếp phải có nhãn, số đăng ký còn hiệu lực.' },
+      lieu: '0,075% (12 mL/bình 16 L) theo nhãn cũ', ghi: 'Decis 2.5EC Repel = Deltamethrin 25 g/L, Bayer Việt Nam (đại lý còn bán). Giấy đăng ký 4326/CNĐKT-BVTV hết hạn 04/06/2023, không thấy bản mới trên hệ thống Cục BVTV. Nếu nhãn chai anh đang có ghi số đăng ký còn hạn thì gửi ảnh để mở lại.' },
     TP07: { ten: 'Movento 150OD', cl: 7, dk: '3484/CNĐKT-BVTV', den: '16/01/2028', tt: HL, url: U(144, 'movento-150od'),
       lieu: '16 mL/bình 16 L (0,1%)', ghi: 'Cách ly theo nhãn: khoai tây 7 ngày; dưa hấu, nhãn 5 ngày. App lấy 7 ngày.' },
     TP08: { ten: 'Aliette 800WG', cl: 7, dk: '2202/CNĐKT-BVTV', den: '10/02/2031', tt: HL, url: U(6647, 'aliette-800wg'),
@@ -39,14 +39,16 @@
       lieu: 'Rệp sáp cà phê 1,2–1,4 L/ha ≈ 40 mL/bình 16 L', ghi: 'Carbosulfan bị loại khỏi danh mục (TT 75/2025): chỉ được buôn bán, sử dụng đến hết 10/02/2028. Độc cao, không dùng gần khách, hồ cá. Không mua mới.' },
     'VTM-T08': { ten: 'Virtako 40WG', cl: 7, dk: '203/CNĐKT-BVTV', den: '08/10/2025', tt: HET, url: U(3141, 'virtako-40wg'),
       lieu: '37,5–75 g/ha (lúa)', ghi: 'Giấy đăng ký hết hạn 08/10/2025, không có bản mới. Không mua mới.' },
-    'VTM-T10': { ten: 'Tasieu 1.9EC', cl: null, dk: 'Việt Thắng · Emamectin benzoate', den: '', tt: CDC, url: '', lieu: '', ghi: 'Có trong danh mục; chưa đối chiếu được liều, cách ly.' },
+    'VTM-T10': { ten: 'Tasieu 1.9EC', cl: 7, dk: '3991/CNĐKT-BVTV (Việt Thắng) · Emamectin benzoate', den: '', tt: HL, url: 'https://nongnghiepdep.vn/thuoc-tru-sau-sinh-hoc-tasieu',
+      lieu: '0,2–0,3 L/ha, 500–600 L nước = 6–9 mL/bình 16 L', ghi: 'Theo trang đại lý (anh gửi 11/12/2026): cách ly 7 ngày. Trang ghi lẫn hàm lượng 1.9EC/5WG, nên đối chiếu lại nhãn chai.' },
     'VTM-T11': { ten: 'Amistar Top 325SC', cl: 10, dk: '205/CNĐKT-BVTV', den: '20/05/2027', tt: HL, url: U(3071, 'amistar-top-325sc'),
       lieu: 'Thán thư hồ tiêu 0,1% = 16 mL/bình 16 L', ghi: 'Cách ly 10 ngày (cũ ghi 7). Liều cũ 10 mL là liều thư viện, thấp hơn nhãn.' },
-    'VTM-T12': { ten: 'Ridomil Gold 68WG', cl: null, dk: 'Syngenta · Metalaxyl-M 40 + Mancozeb 640 g/kg', den: '', tt: CDC, url: '', lieu: '', ghi: 'Có trong danh mục; chưa đối chiếu được liều, cách ly (số 7 ngày cũ là số thư viện).' },
+    'VTM-T12': { ten: 'Ridomil Gold 68WG', cl: 14, dk: 'Syngenta Việt Nam · Metalaxyl-M 40 + Mancozeb 640 g/kg', den: '', tt: HL, url: 'https://www.syngenta.com.vn/ridomil-goldr-68wg',
+      lieu: 'Hồ tiêu chết nhanh 0,3% = 48 g/bình 16 L (600–1000 L nước/ha)', ghi: 'Trang Syngenta Việt Nam: mọi cây đăng ký đều cách ly 14 ngày (cũ ghi 7).' },
     'VTM-T13': { ten: 'Antracol 70WP', cl: 7, dk: '3487/CNĐKT-BVTV', den: '26/10/2025', tt: HET, url: U(115, 'antracol-70wp'),
       lieu: '0,25–0,4% (40–64 g/bình 16 L) theo nhãn cũ', ghi: 'Giấy đăng ký Antracol 70WP hết hạn 26/10/2025. Không mua mới (Antracol 70WG là đăng ký khác).' },
     'VTM-T03': { ten: 'Reasgant', cl: null, tt: CDC, ghi: 'Chưa đối chiếu (đang chờ xác minh dạng 5WG hay 3.6EC).' },
-    'VTM-T04': { ten: 'Karate 2.5EC', cl: null, tt: CDC, dk: 'Syngenta · Lambda-cyhalothrin', ghi: 'Có trong danh mục; chưa đối chiếu được liều, cách ly.' },
+    'VTM-T04': { ten: 'Karate 2.5EC', cl: null, tt: CDC, dk: 'Syngenta · Lambda-cyhalothrin', url: 'https://www.syngenta.com.vn/karater-25ec', ghi: 'Trang Syngenta Việt Nam không ghi liều, cách ly. Cần ảnh mặt sau nhãn chai.' },
     'VTM-T09': { ten: 'Excel Basa 50EC', cl: null, tt: CDC, ghi: 'Chưa đối chiếu.' },
     'VTM-T14': { ten: 'Confidon 200SL', cl: null, tt: CDC, ghi: 'Chưa tìm thấy tên "Confidon"; có thể là Confidor 200SL (Bayer). Cần ảnh nhãn.' },
     'VTM-T15': { ten: 'Nilmite 550SC', cl: null, tt: CDC, ghi: 'Chưa đối chiếu.' },
@@ -56,7 +58,7 @@
   };
   G.DC = DC;
   /* thư viện dịch hại (TPX-…): sửa cách ly theo nhãn đã đối chiếu */
-  const DC_TV = { closer: 3, radiant: 3, minecto: 1, prevathon: 3, decis: 6, movento: 7, virtako: 7, amistartop: 10, aliette: 7 };
+  const DC_TV = { ridomil: 14, closer: 3, radiant: 3, minecto: 1, prevathon: 3, decis: 6, movento: 7, virtako: 7, amistartop: 10, aliette: 7 };
 
   /* ===== áp vào danh mục đang nạp ===== */
   G.dcAp = () => { const ds = S && S.dm && S.dm.thuoc; if (!ds) return;
@@ -85,6 +87,7 @@
     { ma: 'CT-KIEN-01', tt: 'Ngưng', ghi: 'Decis 2.5EC hết hạn đăng ký 04/06/2023: cần chọn thuốc trị kiến khác có đăng ký', url: DC.TP06.url },
     { ma: 'CT-SDT-02', tt: 'Ngưng', ghi: 'Virtako 40WG hết hạn đăng ký 08/10/2025', url: DC['VTM-T08'].url },
     { ma: 'CT-TT-03', tt: 'Ngưng', ghi: 'Antracol 70WP hết hạn đăng ký 26/10/2025', url: DC['VTM-T13'].url },
+    { ma: 'CT-TR-03', dl: { 'VTM-T12': 48 }, tt: 'Chờ duyệt', ghi: 'Trang Syngenta: hồ tiêu chết nhanh 0,3% = 48 g/bình 16 L (cũ 40 g), cách ly 14 ngày. Thối rễ cây cảnh không có trong phạm vi đăng ký: anh duyệt nếu dùng', url: 'https://www.syngenta.com.vn/ridomil-goldr-68wg' },
     { ma: 'CT-TR-02', tt: 'Thiếu căn cứ', ghi: 'Vaniva 450SC là thuốc trừ tuyến trùng (Cyclobutrifluram), không trị nấm thối rễ. Chỉ dùng khi xác định có tuyến trùng, cần liều theo nhãn', url: DC.TP14.url },
   ];
   G.CT_DC = CT_DC;
