@@ -14,6 +14,7 @@
   const gioLuot = (r) => r['Giờ nhận'] || r['Giờ bắt đầu'] || '';
   const linkMay = (r) => 'nkmay/' + r._ma + '/' + encodeURIComponent(r._id);
   const linkNuoc = (ma, n) => 'nkdh/' + ma + '/' + n;
+  const thu2 = (n) => G.congNgay(n, -((new Date(n + 'T00:00:00').getDay() + 6) % 7)); // đồng hồ đứng số: báo 1 lần mỗi tuần
 
   const mayBatThuong = async (tuNgay) => { if (!G.tbDoc) return []; const d = await G.tbDoc(); return (d.tatCa || []).filter((r) => r._xm === 'Có bất thường' && that(r._bt).length && r._ngay >= tuNgay); };
   const nuocBatThuong = async (tuNgay) => { if (!G.nuocNap || !G.nuocPhanTich) return []; const rows = await G.nuocNap(true); const out = [];
@@ -26,9 +27,9 @@
   G.cbQuet = (nguon) => { if (dangQuet) return dangQuet; dangQuet = (async () => {
     const tu = G.congNgay(hn(), -2); const can = [];
     if (nguon !== 'nuoc') (await mayBatThuong(tu).catch(() => [])).forEach((r) => can.push({ 'Mã': 'CB-' + r._bang + '-' + r._id, 'Loại': 'Nhật ký máy', 'Mã bản ghi': r._id, 'Link': linkMay(r),
-      'Nội dung': `${tenMay(r._ma)} · ${G.ngayVN(r._ngay).slice(0, 5)} ${gioLuot(r)} · ${r._nguoi}: ${that(r._bt).join('; ')}. Cần kiểm tra.` }));
-    if (nguon !== 'may') (await nuocBatThuong(tu).catch(() => [])).forEach((o) => can.push({ 'Mã': 'CB-DH-' + o.ma + '-' + o.n, 'Loại': 'Đồng hồ nước', 'Mã bản ghi': o.ma + ' ' + o.n, 'Link': linkNuoc(o.ma, o.n),
-      'Nội dung': `Đồng hồ nước ${o.ma} · ${G.ngayVN(o.n).slice(0, 5)}: ${o.bt.join('; ')}. Cần kiểm tra.` }));
+      'Nội dung': `${tenMay(r._ma)} · ${G.ngayVN(r._ngay).slice(0, 5)} ${gioLuot(r)} · ${r._nguoi}: ${that(r._bt).join('; ').replace(/[?.]+$/, '')}. Cần kiểm tra.` }));
+    if (nguon !== 'may') (await nuocBatThuong(tu).catch(() => [])).forEach((o) => can.push({ 'Mã': 'CB-DH-' + o.ma + '-' + (o.bt.every((b) => /không đổi/i.test(b)) ? 'KD-' + thu2(o.n) : o.n), 'Loại': 'Đồng hồ nước', 'Mã bản ghi': o.ma + ' ' + o.n, 'Link': linkNuoc(o.ma, o.n),
+      'Nội dung': `Đồng hồ nước ${o.ma} · ${G.ngayVN(o.n).slice(0, 5)}: ${o.bt.join('; ').replace(/[?.]+$/, '')}. Cần kiểm tra.` }));
     if (!can.length) return 0;
     const da = new Set(((await G.doc('CanhBao', { 'Ngày': { tu: G.congNgay(hn(), -40) } }).catch(() => null)) || []).map((x) => x['Mã']));
     let n = 0; for (const c of can) { if (da.has(c['Mã'])) continue;
