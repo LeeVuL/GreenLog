@@ -1007,7 +1007,7 @@ function sauGhi_(u, bang, d) {
     if (bang === 'DichHai' && /dừa|cọ|chà là/i.test(d['Tên cây'])) guiNhom_('Trưởng bộ phận', '🐛 Dịch hại trên ' + d['Tên cây'] + ': ' + d['Loại dịch hại'] + ' · ' + d['Mức độ'] + '\n📍 ' + tenVT_(d['Mã vị trí'], d['Vị trí chi tiết']) + '\n' + link_('dichhai'));
     if (bang === 'NhatKyPhunBon' && d['Cảnh báo pha']) guiNhom_('Trưởng bộ phận', '⚠️ Pha thuốc có cảnh báo tương kỵ (' + u.ten + '): ' + d['Cảnh báo pha'] + '\n📍 ' + d['Vị trí chi tiết'] + '\n' + link_('phunbon'));
     if (bang === 'BatThuong' && d['Mã điểm']) guiNhom_('Trưởng bộ phận', '🥀 Cây nội thất bất thường: ' + d['Tên cây'] + ' · ' + d['Tình trạng'] + ' (' + d['Mã điểm'] + ', ' + u.ten + ')\nTrả lời cách xử lý: ' + link_('nb/noithat'));
-    if (bang === 'CanhBao') guiNhom_(d['Gửi cho'] || 'Trưởng bộ phận', '⚠️ ' + d['Nội dung'] + (d['Link'] ? '\n' + link_(d['Link']) : ''), false, 'canhbao'); // 0.14.0: bất thường cần kiểm tra
+    if (bang === 'CanhBao') { const gc = d['Gửi cho'] || 'Trưởng bộ phận'; const tx = d['Nội dung'] + (d['Link'] ? '\n' + link_(d['Link']) : ''); if (gc === 'Trưởng bộ phận') guiNhom_(gc, '⚠️ ' + tx, false, 'canhbao'); else guiGiao_(gc, tx, false, 'canhbao'); } // 0.14.0: bất thường cần kiểm tra · 0.14.7: gửi đội/người (trả lại điểm danh)
     if (bang === 'VuonRau' && d['Ngoài ngưỡng'] === 'Có') guiNhom_('Trưởng bộ phận', '⚠️ Vườn rau ' + d['Mã vườn'] + ': ' + d['Trường'] + ' = ' + d['Giá trị'] + ' (ngoài ngưỡng)');
   } catch (e) { console.error(e); }
 }

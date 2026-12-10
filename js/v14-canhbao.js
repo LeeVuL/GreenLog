@@ -48,7 +48,10 @@
 
   /* ---- chuông của Trưởng bộ phận ---- */
   const ch0 = G.dsChuong;
-  G.dsChuong = async () => { const out = await ch0(); try { if (!G.laAnhVu || !G.laAnhVu()) return out;
+  G.dsChuong = async () => { const out = await ch0(); try {
+    if (S.u && S.u.nhom === 'Tổ trưởng' && G.ddTraLai) { (await G.doc('DuyetCong', { 'Ngày': hn() }).catch(() => [])).filter((x) => x['Đội'] === S.u.doi && G.ddTraLai(x))
+      .forEach((x) => out.unshift({ ten: '↩️ Điểm danh buổi ' + String(x['Buổi']).toLowerCase() + ' bị trả lại', phu: 'Lý do: ' + x['Trả lại'] + ' · sửa rồi gửi lại', link: 'diemdanh' })); }
+    if (!G.laAnhVu || !G.laAnhVu()) return out;
     const tu = G.congNgay(hn(), -30);
     (await mayBatThuong(tu).catch(() => [])).sort((a, b) => (b._ngay + gioLuot(b)).localeCompare(a._ngay + gioLuot(a)))
       .forEach((r) => out.push({ ten: `⚠️ ${tenMay(r._ma)}: lượt có bất thường, cần kiểm tra`, phu: `${G.ngayVN(r._ngay).slice(0, 5)} ${gioLuot(r)} · ${r._nguoi} · ${that(r._bt).join('; ')}`.slice(0, 140), link: linkMay(r) }));

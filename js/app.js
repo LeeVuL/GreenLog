@@ -407,17 +407,26 @@
       m.innerHTML = dau + `<p class="mo">Tổng buổi ${st.buoi.toLowerCase()}: <b>${tsCo}</b> có mặt · ${G.so(tsCo * 0.5)} công</p>` + (Object.keys(nhom).length ? Object.keys(nhom).map((doi) => {
         const rs = nhom[doi]; const du = duyet.find((x) => x['Đội'] === doi) || {};
         const co = rs.filter((r) => r[TT] === 'Có mặt').length; const khac = rs.filter((r) => r[TT] !== 'Có mặt');
-        return `<div class="the"><div class="hang"><h3 class="gian">${esc(doi)}${doi === 'Quản lý nhà thầu' && rs[0] ? ' · ' + esc(rs[0]['Họ tên'] || tenCN(rs[0]['Mã CN'])) : ''}</h3>${du['Khóa'] === 'Có' ? '<span class="chip xanh">Đã duyệt · khóa</span>' : '<span class="chip cam">Chờ duyệt</span>'}</div>
+        return `<div class="the"><div class="hang"><h3 class="gian">${esc(doi)}${doi === 'Quản lý nhà thầu' && rs[0] ? ' · ' + esc(rs[0]['Họ tên'] || tenCN(rs[0]['Mã CN'])) : ''}</h3>${G.ddTraLai(du) ? '<span class="chip do">↩️ Đã trả lại, chờ tổ trưởng sửa</span>' : du['Khóa'] === 'Có' ? '<span class="chip xanh">Đã duyệt · khóa</span>' : '<span class="chip cam">Chờ duyệt</span>'}</div>${G.ddTraLai(du) ? `<p class="mo" style="color:var(--do);margin:4px 0">Lý do trả lại: ${esc(du['Trả lại'])} · ${esc(String(du['Lúc trả lại']).slice(11, 16))}</p>` : ''}
           <p class="mo">${du['Người gửi'] ? (doi === 'Quản lý nhà thầu' ? `<b>${esc(du['Người gửi'])}</b> tự điểm danh lúc ${esc(String(du['Giờ gửi'] || '').slice(11, 16))}` : `Gửi bởi <b>${esc(du['Người gửi'])}</b> lúc ${esc(String(du['Giờ gửi'] || '').slice(11, 16))}`) : '<b style="color:var(--do)">Chưa gửi điểm danh</b>'} · Có mặt <b>${co}</b>/${rs.length} · <b>${G.so(co * 0.5)}</b> công${du['Ghi chú'] ? `<br><b style="color:var(--cam)">${esc(du['Ghi chú'])}</b>` : ''}</p>
           ${du['Ảnh tập thể'] ? `<div>${G.xemAnh(du['Ảnh tập thể'])}</div>` : (doi !== 'Quản lý nhà thầu' ? '<p class="mo" style="color:var(--do)">Chưa có ảnh tập thể</p>' : '')}
           ${co ? `<details style="margin:8px 0"><summary style="cursor:pointer;font-weight:600">✅ ${co} người có mặt · bấm để xem tên</summary><div class="ds" style="margin-top:6px">${rs.filter((r) => r[TT] === 'Có mặt').map((r) => `<div class="muc"><div class="gian">${esc(r['Họ tên'] || tenCN(r['Mã CN']))}</div><span class="chip xanh">Có mặt</span></div>`).join('')}</div></details>` : ''}
           ${khac.length ? `<div class="ds">${khac.map((r) => `<div class="muc"><div class="gian">${esc(r['Họ tên'] || tenCN(r['Mã CN']))}${r[TT] === 'Về sớm' ? `<div class="mo">Về lúc ${esc(r['Giờ về'])} · ${esc(r['Lý do'])} · tính 0 công</div>` : ''}</div><span class="chip ${r[TT] === 'Vắng' ? 'do' : 'cam'}">${esc(r[TT])}</span></div>`).join('')}</div>` : '<p class="mo">Đủ người.</p>'}
-          ${du['Khóa'] === 'Có' || xemCu ? '' : !du['Người gửi'] ? '<button class="nut rong" disabled>Chưa gửi điểm danh, chưa duyệt được</button>' : (doi !== 'Quản lý nhà thầu' && !du['Ảnh tập thể']) ? `<button class="nut rong" disabled>Chưa có ảnh tập thể, chưa duyệt được</button><button class="nut nho rong" data-nhac="${esc(doi)}" style="margin-top:6px">📤 Nhắc tổ trưởng gửi ảnh tập thể</button>` : `<button class="nut chinh rong" data-duyet="${esc(doi)}">Duyệt và khóa buổi ${st.buoi.toLowerCase()}</button>`}</div>`;
+          ${du['Khóa'] === 'Có' || xemCu ? '' : !du['Người gửi'] ? '<button class="nut rong" disabled>Chưa gửi điểm danh, chưa duyệt được</button>' : (doi !== 'Quản lý nhà thầu' && !du['Ảnh tập thể']) ? `<button class="nut rong" disabled>Chưa có ảnh tập thể, chưa duyệt được</button><button class="nut nho rong" data-nhac="${esc(doi)}" style="margin-top:6px">📤 Nhắc tổ trưởng gửi ảnh tập thể</button>` : `<button class="nut chinh rong" data-duyet="${esc(doi)}">Duyệt và khóa buổi ${st.buoi.toLowerCase()}</button>`}
+          ${!xemCu && du['Người gửi'] && doi !== 'Quản lý nhà thầu' && !G.ddTraLai(du) ? `<button class="nut nho rong" data-tralai="${esc(doi)}" style="margin-top:6px">↩️ Trả lại tổ trưởng sửa</button>` : ''}</div>`;
       }).join('') : G.trong(`Chưa đội nào gửi điểm danh buổi ${st.buoi.toLowerCase()} ngày ${G.ngayVN(st.ngay)}.`))
         + (!xemCu && rows.some((r) => r['Trạng thái duyệt'] !== 'Đã duyệt') ? `<button class="nut chinh rong" id="khoaHet" style="margin-top:8px">Duyệt và khóa cả buổi ${st.buoi.toLowerCase()} (mọi đội)</button>` : '')
         + (xemCu ? '<p class="mo">Ngày cũ chỉ để xem. Sửa công ngày cũ dùng Phiếu sửa công trong Báo cáo → Bảng công.</p>' : `<button class="nut rong" id="suaTT" style="margin-top:8px">✏️ Anh điểm danh / sửa trực tiếp</button>`)
         + `<p class="mo">Buổi đã khóa thì tổ trưởng không sửa được nữa. Chỉ anh sửa, mọi lần sửa đều ghi nhật ký (người, giờ, giá trị cũ → mới, lý do).</p>`;
       m.querySelectorAll('[data-duyet]').forEach((b) => { b.onclick = () => chay(async () => { await API.goi('diemDanh.duyet', { ngay: st.ngay, buoi: st.buoi, doi: b.dataset.duyet }); bao('Đã duyệt, công buổi này đã khóa'); manDiemDanh(); }, b); });
+      /* 10/12: trả lại điểm danh (kể cả đã khóa) để tổ trưởng sửa và gửi lại; tổ trưởng nhận chuông + thông báo */
+      m.querySelectorAll('[data-tralai]').forEach((b) => { b.onclick = () => chay(async () => { const doi = b.dataset.tralai; const ly = await G.hoi('Lý do trả lại điểm danh ' + doi + ' (VD: chọn sai người vắng)'); if (!ly) return; const gio = API.bayGio();
+        const kh = { 'Ngày': st.ngay, 'Buổi': st.buoi, 'Đội': doi };
+        await API.goi('sua', { bang: 'DiemDanh', khoa: kh, doi: { 'Trạng thái duyệt': 'Chờ duyệt' }, lyDo: 'Trả lại tổ trưởng: ' + ly }).catch(() => {});
+        await API.goi('sua', { bang: 'DuyetCong', khoa: kh, doi: { 'Khóa': 'Không', 'Trả lại': ly, 'Lúc trả lại': gio }, lyDo: 'Trả lại tổ trưởng: ' + ly });
+        await API.goi('ghi', { bang: 'CanhBao', imLang: true, dong: { 'Mã': 'TL-' + st.ngay + '-' + st.buoi + '-' + doi + '-' + gio.slice(11, 16), 'Ngày': '', 'Loại': 'Trả lại điểm danh', 'Gửi cho': doi, 'Link': 'diemdanh',
+          'Nội dung': `↩️ Trưởng bộ phận trả lại điểm danh buổi ${st.buoi.toLowerCase()} ${G.ngayVN(st.ngay).slice(0, 5)}: ${ly}. Sửa rồi gửi lại.`, 'Người ghi': S.u.ten } }).catch(() => {});
+        bao('Đã trả lại, tổ trưởng ' + doi + ' sẽ nhận thông báo'); manDiemDanh(); }, b); });
       m.querySelectorAll('[data-nhac]').forEach((b) => { b.onclick = () => G.guiZalo('📸 ' + b.dataset.nhac + ': gửi ảnh tập thể đầu ca buổi ' + st.buoi.toLowerCase() + ' ' + G.ngayVN(st.ngay) + ' trên GreenLog để Trưởng bộ phận duyệt công.'); });
       const kh = m.querySelector('#khoaHet'); if (kh) kh.onclick = () => chay(async () => { const kq = await API.goi('diemDanh.duyet', { ngay: st.ngay, buoi: st.buoi }); bao('Đã khóa: ' + (kq.doi || []).join(', ') + ((kq.boQua || []).length ? ' · chưa có ảnh nên chưa khóa: ' + kq.boQua.join(', ') : '')); manDiemDanh(); }, kh);
       const sTT = m.querySelector('#suaTT'); if (sTT) sTT.onclick = () => suaTrucTiep(st, rows, cn.concat((S.dm.congnhan || []).filter((x) => x.tt !== 'Đã nghỉ' && (x.doi === 'Quản lý nhà thầu' || /Quản lý nhà thầu/.test(x.cd || ''))))); // 03/12: Trưởng bộ phận sửa được cả công anh Pháp
@@ -426,7 +435,7 @@
     const doiKhac = /cơ động/i.test(S.u.doi) ? 'Đội khu vực' : 'Đội cơ động';
     st.doiDD = st.doiDD || S.u.doi; const thay = st.doiDD !== S.u.doi;
     const cuaDoi = cn.filter((x) => (thay ? String(x.doi).toLowerCase() === doiKhac.toLowerCase() : String(x.doi).toLowerCase() === String(S.u.doi).toLowerCase()));
-    const daGui = duyet.find((x) => x['Đội'] === st.doiDD); const khoa = daGui && daGui['Khóa'] === 'Có';
+    const daGui = duyet.find((x) => x['Đội'] === st.doiDD); const khoa = daGui && daGui['Khóa'] === 'Có'; const biTraLai = G.ddTraLai(daGui);
     const guiKhac = thay && daGui && daGui['Người gửi'] !== S.u.ten;
     const tt = {}; const chan = {}; // chan[ma] = lý do không sửa được
     cuaDoi.forEach((x) => { tt[x.ma] = { tt: thay && /tổ trưởng/i.test(x.cd || '') ? 'Vắng' : 'Có mặt' }; });
@@ -447,7 +456,7 @@
           <div class="tt3">${[['co', 'Có mặt', 'Có'], ['vang', 'Vắng', 'Vắng'], ['som', 'Về sớm', 'Về sớm']].map((b) => `<button class="${b[0]} ${t.tt === b[1] ? 'dang' : ''}" data-ma="${x.ma}" data-tt="${b[1]}" ${chan[x.ma] ? 'disabled' : ''}>${b[2]}</button>`).join('')}</div></div>`;
       });
       const co = sua.filter((x) => tt[x.ma].tt === 'Có mặt').length;
-      m.innerHTML = dau + `<div class="chon"><button data-dd="${esc(S.u.doi)}" class="${!thay ? 'dang' : ''}">${esc(S.u.doi)} (đội tôi)</button><button data-dd="${esc(doiKhac)}" class="${thay ? 'dang' : ''}">Điểm danh giúp ${esc(doiKhac)}</button></div>`
+      m.innerHTML = dau + (biTraLai ? `<div class="the the-do"><b>↩️ Trưởng bộ phận trả lại điểm danh buổi này</b><div>Lý do: ${esc(daGui['Trả lại'])}</div><div class="mo">Sửa lại cho đúng rồi bấm gửi lại.</div></div>` : '') + `<div class="chon"><button data-dd="${esc(S.u.doi)}" class="${!thay ? 'dang' : ''}">${esc(S.u.doi)} (đội tôi)</button><button data-dd="${esc(doiKhac)}" class="${thay ? 'dang' : ''}">Điểm danh giúp ${esc(doiKhac)}</button></div>`
         + (thay ? `<div class="canh-bao">Dùng khi tổ trưởng ${esc(doiKhac)} nghỉ. Danh sách là nhân viên ${esc(doiKhac)}; tổ trưởng của đội đó đã để sẵn Vắng. Trưởng bộ phận sẽ thấy ghi chú "điểm danh giúp".${cuaDoi.length ? '' : '<br><b>Chưa có công nhân nào được xếp vào ' + esc(doiKhac) + '.</b> Trưởng bộ phận xếp đội trong mục Công nhân.'}</div>` : '')
         + (cuaDoi.length || thay ? '' : `<div class="canh-bao">Chưa có công nhân nào được xếp vào ${esc(S.u.doi)}. Trưởng bộ phận xếp đội trong mục Công nhân.</div>`)
         + (khoa ? '<div class="canh-bao" style="background:var(--xanh-nhat);color:var(--xanh)">Trưởng bộ phận đã duyệt và khóa buổi này. Cần sửa thì báo Trưởng bộ phận.</div>' : daGui && !guiKhac ? '<div class="canh-bao">Đã gửi · chờ Trưởng bộ phận duyệt. Sửa rồi gửi lại được.</div>' : '')
@@ -604,6 +613,7 @@
     }, true);
   }
   G.chiTietPhieu = chiTietPhieu;
+  G.ddTraLai = (du) => !!(du && du['Trả lại'] && du['Lúc trả lại'] && String(du['Giờ gửi'] || '') <= String(du['Lúc trả lại']));
   /* 09/12: trao đổi, cập nhật tiến độ nhiều lần trên một phiếu (chữ + ảnh), không đổi trạng thái phiếu */
   G.LOAI_TD_PHIEU = 'Trao đổi phiếu';
   G.traoDoiPhieu = async (el, p, duocGhi) => {
