@@ -2,7 +2,8 @@
    chỉ thấy Kubota đang rảnh hay đang dùng. */
 (function () {
   const G = window.GL; const S = G.S; const { esc } = G;
-  const laPhap = () => !!(S.u && S.u.nhom === 'Quản lý nhà thầu');
+  /* 10/12: "phía nhà thầu" = quản lý nhà thầu + tổ trưởng: mặc định không thấy việc nội bộ (dù chức danh gì) */
+  const laPhap = () => !!(S.u && ['Quản lý nhà thầu', 'Tổ trưởng'].includes(S.u.nhom));
   G.anNoiBo = laPhap;
   const NHOM_NB = ['Bãi biển', 'Compost', 'Cây nội thất', 'Vị Garden'];
   const BANG_NB = ['VeSinhBien', 'KiemTraBien', 'MaySangCat', 'VuonRau', 'ThuHoach', 'CayNoiThat', 'VuonUomNoiThat', 'PhanCompost', 'RacHuuCo', 'KubotaLuot', 'KubotaChuyen'];
@@ -31,8 +32,10 @@
     if (cot) { const t = G.kubotaNgan ? await G.kubotaNgan().catch(() => '—') : '—'; cot.innerHTML = `<h2 style="margin:0 0 8px">🚜 Kubota</h2><div style="font-size:18px">${esc(t)}</div>`; }
   };
   /* Ảnh trong ngày: chỉ ảnh việc nhà thầu */
-  if (G.man.anhngay) { const f = G.man.anhngay.fn; G.man.anhngay.fn = async (...a) => { if (laPhap()) G.man.anhngay.loc = 'Nhà thầu'; await f(...a);
-    if (laPhap()) { const m = document.getElementById('noiDung'); m && m.querySelectorAll('[data-l]').forEach((b) => b.remove()); } }; }
+  /* 10/12: mặc định mọi người phía nhà thầu (quản lý nhà thầu, tổ trưởng…) không thấy việc nội bộ */
+  G.laPhiaNhaThau = laPhap;
+  if (G.man.anhngay) { const f = G.man.anhngay.fn; G.man.anhngay.fn = async (...a) => { if (G.laPhiaNhaThau()) G.man.anhngay.loc = 'Nhà thầu'; await f(...a);
+    if (G.laPhiaNhaThau()) { const m = document.getElementById('noiDung'); m && m.querySelectorAll('[data-l]').forEach((b) => b.remove()); } }; }
   /* thẻ "28 loại việc" ở Báo cáo */
   const doiChu = () => { if (!laPhap()) return; const t = 'Từng loại việc nhà thầu: định kỳ, phun/bón, vườn ươm cây bụi, đào tạo…'; document.querySelectorAll('.vao-bcviec .mo').forEach((x) => { if (x.textContent !== t) x.textContent = t; }); };
   new MutationObserver(doiChu).observe(document.body, { childList: true, subtree: true });
