@@ -474,7 +474,7 @@
       const thuCong = !/^HN:|^DK:|^P:/.test(g['Mã nguồn'] || '') || /^HN:CD/.test(g['Mã nguồn'] || '');
       if (b.dataset.k === 'Xong' && thuCong && !g['Ảnh'] && !b.dataset.daAnh) { e.stopImmediatePropagation(); formXongViec(g, () => { b.dataset.daAnh = '1'; g['Ảnh'] = 'x'; b.click(); }); }
       if (b.dataset.k === 'Làm một phần' && !b.dataset.daPt) { setTimeout(async () => { const c = await G.chonDS('Hôm nay làm được khoảng bao nhiêu?', PT); if (!c) return; b.dataset.daPt = '1';
-        await API.goi('sua', { bang: 'GiaoViecNgay', khoa: { 'Mã': g['Mã'] }, doi: { 'Tiến độ': c.ten.replace(/\D/g, ''), 'Bắt đầu': g['Bắt đầu'] || hn() } }).catch(() => {});
+        await API.goi('sua', { bang: 'GiaoViecNgay', khoa: { 'Mã': g['Mã'] }, doi: { 'Trạng thái': 'Làm một phần', 'Tiến độ': c.ten.replace(/\D/g, ''), 'Bắt đầu': g['Bắt đầu'] || hn() } }).catch(() => {});
         await API.goi('ghi', { bang: 'TienDoViec', dong: { 'Mã': G.ma('TD'), 'Ngày': '', 'Đội': g['Đội'], 'Mã GV': g['Mã'], 'Chuỗi': g['Chuỗi'] || g['Mã'], 'Nội dung': g['Nội dung'], 'Vị trí': g['Vị trí'] || '', 'Bắt đầu': g['Bắt đầu'] || hn(), 'Tiến độ': c.ten.replace(/\D/g, ''), 'Kết quả': 'Làm một phần', 'Ảnh': '', 'Ghi chú': '', 'Người ghi': '' } }).catch(() => {});
         bao('Đã ghi ' + c.ten + ' · mai tự hiện lại'); }, 600); }
     }, true);

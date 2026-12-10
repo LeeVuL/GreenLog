@@ -180,7 +180,7 @@
       const nutX = m.querySelector(`[data-kq="${g['Mã']}"][data-k="Xong"]`); if (!nutX) return;
       const dong = nutX.closest('.dong-cham'); if (!dong || dong.querySelector('.dn-xongvt')) return;
       dong.insertAdjacentHTML('beforeend', `<div class="dn-phu dn-xongvt"><span class="gian">📍 ${con.length ? `Còn <b>${con.length}</b>/${vt.length} vị trí đang làm` : `✓ Đã xong cả ${vt.length} vị trí`}</span>${con.length ? `<button type="button" class="nut nho chinh" data-xvt="${esc(g['Mã'])}">Đánh dấu vị trí xong</button>` : ''}</div>`);
-      if (!con.length && !nutX.classList.contains('dang')) nutX.click();
+      if (!con.length && !dong.querySelector('[data-kq].dang')) nutX.click(); // 10/12: không đè lựa chọn "Làm tiếp mai" của tổ trưởng
       const b = dong.querySelector('[data-xvt]'); if (!b) return;
       b.onclick = () => G.xongViTriDK(ma, con, (n) => {
         const conLai = con.length - n; const k = conLai ? 'Làm một phần' : 'Xong';

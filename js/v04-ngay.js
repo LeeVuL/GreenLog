@@ -63,7 +63,9 @@
     const thieu = []; if (!dc.some((x) => x['Đội'] === doi)) thieu.push(['Điểm danh chiều', 'diemdanh']); /* 0.4.9 mục 162: chỉ đòi số chuyến khi kế hoạch hôm nay của đội có việc vận chuyển */ if (!vc.length && gv.some((g) => /vận chuyển|vanchuyen|CN04/i.test((g['Nội dung'] || '') + ' ' + (g['Mã nguồn'] || '') + ' ' + (g['Mã việc'] || '')))) thieu.push(['Số chuyến vận chuyển', 'vanchuyen']);
     /* 0.4.7 mục 129: số nước do khách sạn theo dõi, không bắt nhà thầu ghi khi chốt ngày */
     if (tuoi.length < S.dm.vitri.filter((v) => v.ap === 'Có').length && doi === 'Đội khu vực') thieu.push([`Tưới: còn ${S.dm.vitri.filter((v) => v.ap === 'Có').length - tuoi.length} vị trí chưa ghi`, 'tuoi']);
-    const st = {}; gv.forEach((g) => { st[g['Mã']] = g['Trạng thái'] === 'Xong' || /^HN:DV11/.test(g['Mã nguồn'] || '') ? 'Xong' : ''; }); // 03/12: nhổ cỏ là việc duy trì — chốt ngày mặc định Xong
+    /* 10/12: giữ lựa chọn (Xong / Làm tiếp mai / Chưa làm, lý do) khi màn tải lại giữa chừng; trước đây tải lại là mất chọn, việc định kỳ tự nhảy về Xong */
+    const kST = hn() + '|' + doi; if (!G._chotST || G._chotST.k !== kST) G._chotST = { k: kST, v: {}, ly: {} };
+    const st = G._chotST.v; gv.forEach((g) => { if (!st[g['Mã']]) st[g['Mã']] = g['Trạng thái'] === 'Xong' || /^HN:DV11/.test(g['Mã nguồn'] || '') ? 'Xong' : g['Trạng thái'] === 'Làm một phần' ? 'Làm một phần' : ''; if (G._chotST.ly[g['Mã']]) g._ly = G._chotST.ly[g['Mã']]; }); // 03/12: nhổ cỏ là việc duy trì — chốt ngày mặc định Xong
     if (chot) { m.innerHTML = `<div class="the the-xanh"><b>Đã chốt ngày ${esc(String(chot['Giờ']).slice(11, 16))}</b><div class="mo">${esc(chot['Trạng thái'])} · ${esc(chot['Tóm tắt'] || '')}</div></div><a class="nut rong" href="#/nhatky/${hn()}">Xem trang nhật ký thi công hôm nay</a>`; return; }
     m.innerHTML = `${thieu.length ? `<div class="the the-do"><b>Còn thiếu số liệu</b>${thieu.map((x) => `<a class="the-viec" href="#/${x[1]}" style="margin:6px 0 0"><span class="gian">${esc(x[0])}</span>›</a>`).join('')}</div>` : ''}
       <div class="the"><h2>Kết quả từng việc</h2>${gv.map((g) => `<div class="dong-cham" style="display:block"><b>${esc(g['Nội dung'])}</b><div class="mo">${esc(g['Người'])}${g['Vị trí'] ? ' · ' + esc(g['Vị trí']) : ''}</div>
@@ -72,7 +74,7 @@
       <button class="nut chinh rong" id="chot" style="margin-bottom:30px">Chốt ngày, khóa và tạo trang nhật ký</button>`;
     m.querySelectorAll('[data-kq]').forEach((b) => { b.onclick = async () => { const ma = b.dataset.kq; const k = b.dataset.k; st[ma] = k;
       m.querySelectorAll(`[data-kq="${ma}"]`).forEach((x) => x.classList.toggle('dang', x === b));
-      if (k === 'Chưa làm' || k === 'Làm một phần') { const g = gv.find((x) => x['Mã'] === ma); const ly = await G.chonDS('Lý do', ['☔ Mưa', 'Thiếu vật tư', 'Máy hỏng', 'Thiếu người', 'Ưu tiên việc khác', 'Khác']); if (ly) g._ly = ly.ten; } }; });
+      if (k === 'Chưa làm' || k === 'Làm một phần') { const g = gv.find((x) => x['Mã'] === ma); const ly = await G.chonDS('Lý do', ['☔ Mưa', 'Thiếu vật tư', 'Máy hỏng', 'Thiếu người', 'Ưu tiên việc khác', 'Việc nhiều ngày', 'Khác']); if (ly) { g._ly = ly.ten; G._chotST.ly[ma] = ly.ten; } } }; });
     const lay = G.form(m.querySelector('#f'), [{ k: 'gc', nhan: 'Ghi chú cuối ngày', loai: 'mota' }]);
     m.querySelector('#chot').onclick = (e) => chay(async () => {
       if (gv.some((g) => !st[g['Mã']])) throw new Error('Chọn kết quả cho từng việc');
@@ -87,7 +89,7 @@
       }
       const tt = `${gv.filter((g) => st[g['Mã']] === 'Xong').length}/${gv.length} việc xong`;
       await API.goi('ghiNhieu', { bang: 'NgayLamViec', thay: ['Ngày', 'Đội', 'Loại'], dong: [{ 'Ngày': hn(), 'Đội': doi, 'Loại': 'Chốt ngày', 'Giờ': API.bayGio(), 'Đúng hạn': gioNay() <= '17:30' ? 'Có' : 'Trễ', 'Tóm tắt': tt, 'Ghi chú': v.gc, 'Trạng thái': 'Chờ anh chốt', 'Người ghi': S.u.ten }] });
-      bao('Đã chốt ngày · Trưởng bộ phận duyệt lần cuối');
+      bao('Đã chốt ngày · Trưởng bộ phận duyệt lần cuối'); G._chotST = null;
       const zc = `🌇 KẾT QUẢ ${doi.toUpperCase()} ${G.ngayVN(hn())}: ${tt}\n${gv.map((g) => `• ${g['Nội dung']}: ${st[g['Mã']]}${g._ly ? ' (' + g._ly + ')' : ''}`).join('\n')}${v.gc ? '\nGhi chú: ' + v.gc : ''}`;
       await (G.guiAnhNgay ? G.guiAnhNgay('cuoi', doi, zc) : G.guiZalo(zc, '')).catch(() => {});
       G.taiLai();
