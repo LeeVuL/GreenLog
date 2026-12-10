@@ -32,7 +32,8 @@
       lieu: 'Rệp sáp 0,02–0,025% = 3,2–4 g/bình 16 L; rệp muội 60–100 g/ha ≈ 2–3 g/bình 16 L', ghi: 'Cách ly 3 ngày (khoai tây 5 ngày; cũ ghi 5).' },
     TP14: { ten: 'Vaniva 450SC', cl: null, dk: 'Syngenta · Cyclobutrifluram 450 g/L', den: '', tt: CDC, url: 'https://danhmuc.thuocbvtv.com/thuoc/detail/3138/vaniva-450sc',
       lieu: '', ghi: 'Có trong danh mục nhưng là thuốc trừ TUYẾN TRÙNG (nhóm thuốc trừ sâu), không phải thuốc trừ nấm thối rễ. Chưa đối chiếu được liều, cách ly.' },
-    TP15: { ten: 'Tox Bait', cl: null, dk: '', den: '', tt: CDC, url: '', lieu: '', ghi: 'Chưa tìm được bản đăng ký. Cần ảnh nhãn (tên, số đăng ký) để đối chiếu.' },
+    TP15: { ten: 'Toxbait 60AB (Tox Bait)', cl: 0, dk: 'Metaldehyde 60 g/kg · bả diệt ốc', den: '', tt: HL, url: '',
+      lieu: 'Rải bả, không pha: cây cạn, hoa kiểng 2 kg/1.000 m² (2 g/m²) quanh gốc, chiều mát', ghi: 'Theo bảng Trưởng bộ phận cung cấp 11/12/2026. Không phun nên không tính cách ly; giữ trẻ em, thú cưng xa chỗ rải. Có bản 120AB hàm lượng gấp đôi: kiểm tra bao bì.' },
     'VTM-T02': { ten: 'Benevia 100OD', cl: 5, dk: '4855/CNĐKT-BVTV', den: '16/01/2028', tt: HL, url: U(4649, 'benevia-100-od'),
       lieu: 'Bọ trĩ xoài 0,15% = 24 mL/bình 16 L', ghi: 'Cách ly 3–5 ngày tùy cây; app lấy 5.' },
     'VTM-T05': { ten: 'Marshal 200SC', cl: 14, dk: '1403/CNĐKT-BVTV', den: '14/02/2027', tt: LT, url: U(4655, 'marshal-200sc'),
@@ -47,15 +48,15 @@
       lieu: 'Hồ tiêu chết nhanh 0,3% = 48 g/bình 16 L (600–1000 L nước/ha)', ghi: 'Trang Syngenta Việt Nam: mọi cây đăng ký đều cách ly 14 ngày (cũ ghi 7).' },
     'VTM-T13': { ten: 'Antracol 70WP', cl: 7, dk: '3487/CNĐKT-BVTV', den: '26/10/2025', tt: HET, url: U(115, 'antracol-70wp'),
       lieu: '0,25–0,4% (40–64 g/bình 16 L) theo nhãn cũ', ghi: 'Giấy đăng ký Antracol 70WP hết hạn 26/10/2025. Không mua mới (Antracol 70WG là đăng ký khác).' },
-    'VTM-T03': { ten: 'Reasgant', cl: null, tt: CDC, ghi: 'Chưa đối chiếu (đang chờ xác minh dạng 5WG hay 3.6EC).' },
+    'VTM-T03': { ten: 'Reasgant 3.6EC', cl: 7, dk: 'Abamectin', den: '', tt: HL, url: '', lieu: '5–8 mL/bình 16 L (0,15–0,25 L/ha); phun chiều mát', ghi: 'Theo bảng Trưởng bộ phận cung cấp 11/12/2026. Chai mL là bản 3.6EC (cách ly 7 ngày); bản 5WG cách ly 17 ngày.' },
     'VTM-T04': { ten: 'Karate 2.5EC', cl: 3, dk: 'Syngenta Việt Nam · Lambda-cyhalothrin 25 g/L', den: '', tt: HL, url: 'https://www.syngenta.com.vn/karater-25ec',
       lieu: 'Sâu ăn lá, bọ trĩ 10–20 mL/bình 16 L (0,25–0,5 L/ha, 400 L nước); rầy nâu, bọ xít muỗi 20–40 mL', ghi: 'Liều, cách ly 3 ngày do Trưởng bộ phận cung cấp 11/12/2026. Không pha với chất kiềm (vôi, Boóc-đô). Rất độc với cá, ong: không phun gần hồ, khi cây đang hoa.' },
-    'VTM-T09': { ten: 'Excel Basa 50EC', cl: null, tt: CDC, ghi: 'Chưa đối chiếu.' },
-    'VTM-T14': { ten: 'Confidon 200SL', cl: null, tt: CDC, ghi: 'Chưa tìm thấy tên "Confidon"; có thể là Confidor 200SL (Bayer). Cần ảnh nhãn.' },
-    'VTM-T15': { ten: 'Nilmite 550SC', cl: null, tt: CDC, ghi: 'Chưa đối chiếu.' },
-    'VTM-T17': { ten: 'Tocbait 60AB', cl: null, tt: CDC, ghi: 'Chưa đối chiếu.' },
-    'VTM-T18': { ten: 'Sieugon 85GR', cl: null, tt: CDC, ghi: 'Chưa đối chiếu.' },
-    'VTM-T19': { ten: 'Newco 500SL', cl: null, tt: CDC, ghi: 'Chưa đối chiếu.' },
+    'VTM-T09': { ten: 'Excel Basa 50EC', cl: 14, dk: 'Fenobucarb 50%', den: '', tt: HL, url: '', lieu: '25–50 mL/bình 16 L, phun tập trung thân gốc (trị rầy)', ghi: 'Theo bảng Trưởng bộ phận cung cấp 11/12/2026.' },
+    'VTM-T14': { ten: 'Confidor (Imidacloprid)', cl: 7, dk: 'Imidacloprid', den: '', tt: HL, url: '', lieu: 'Bản 100SL: 10–14 mL/bình 16 L', ghi: 'Theo bảng Trưởng bộ phận cung cấp 11/12/2026 cho Confidor 100SL. Danh mục kho ghi "Confidon 200SL": nếu chai là 200SL (gấp đôi hàm lượng) thì liều chỉ còn khoảng 5–7 mL/bình 16 L. Kiểm tra nhãn chai.' },
+    'VTM-T15': { ten: 'Nilmite 550SC', cl: 7, dk: 'Fenbutatin oxide 550 g/L · đặc trị nhện', den: '', tt: HL, url: '', lieu: 'Hoa kiểng, cây ăn trái 30–40 mL/100 L ≈ 5–6,5 mL/bình 16 L, ướt 2 mặt lá', ghi: 'Theo bảng Trưởng bộ phận cung cấp 11/12/2026. Không pha với chất kiềm, thuốc gốc đồng, phân bón lá nhiều đạm.' },
+    'VTM-T17': { ten: 'Toxbait 60AB (Tocbait)', cl: 0, dk: 'Metaldehyde 60 g/kg · cùng sản phẩm TP15', den: '', tt: HL, url: '', lieu: 'Rải 2 kg/1.000 m² quanh gốc', ghi: 'Theo bảng Trưởng bộ phận cung cấp 11/12/2026: Tocbait = Toxbait 60AB.' },
+    'VTM-T18': { ten: 'Sieugon 85GR', cl: 7, dk: 'Alpha-cypermethrin + Fenobucarb + Isoprocarb · hạt rải', den: '', tt: HL, url: '', lieu: 'Rải gốc, không pha: 5–7 kg/ha (0,5–0,7 kg/1.000 m²)', ghi: 'Theo bảng Trưởng bộ phận cung cấp 11/12/2026.' },
+    'VTM-T19': { ten: 'Newco 500SL', cl: null, dk: 'MCPA (muối amine) 500 g/L · thuốc trừ cỏ lá rộng', den: '', tt: 'Còn hiệu lực', url: '', lieu: 'Cỏ: 45–70 mL/bình 20–25 L (lúa)', ghi: 'Theo bảng Trưởng bộ phận cung cấp 11/12/2026: nhãn ghi cách ly "không xác định". Dùng bình phun riêng, không để tạt sang cây cảnh lá rộng.' },
   };
   G.DC = DC;
   /* thư viện dịch hại (TPX-…): sửa cách ly theo nhãn đã đối chiếu */
@@ -89,6 +90,7 @@
     { ma: 'CT-SDT-02', tt: 'Ngưng', ghi: 'Virtako 40WG hết hạn đăng ký 08/10/2025', url: DC['VTM-T08'].url },
     { ma: 'CT-TT-03', tt: 'Ngưng', ghi: 'Antracol 70WP hết hạn đăng ký 26/10/2025', url: DC['VTM-T13'].url },
     { ma: 'CT-TR-03', dl: { 'VTM-T12': 48 }, tt: 'Chờ duyệt', ghi: 'Trang Syngenta: hồ tiêu chết nhanh 0,3% = 48 g/bình 16 L (cũ 40 g), cách ly 14 ngày. Thối rễ cây cảnh không có trong phạm vi đăng ký: anh duyệt nếu dùng', url: 'https://www.syngenta.com.vn/ridomil-goldr-68wg' },
+    { ma: 'CT-OC-01', dl: { TP15: 2 }, tt: 'Đã duyệt', ghi: 'Toxbait 60AB (Metaldehyde 60 g/kg): rải 2 kg/1.000 m² = 2 g/m² quanh gốc, chiều mát. Theo bảng TBP 11/12/2026' },
     { ma: 'CT-TR-02', tt: 'Thiếu căn cứ', ghi: 'Vaniva 450SC là thuốc trừ tuyến trùng (Cyclobutrifluram), không trị nấm thối rễ. Chỉ dùng khi xác định có tuyến trùng, cần liều theo nhãn', url: DC.TP14.url },
   ];
   G.CT_DC = CT_DC;
