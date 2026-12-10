@@ -15,7 +15,7 @@
   /* mã vật tư → đối chiếu. cl = cách ly (ngày) dùng trong app (lấy số DÀI NHẤT trong các cây đã đăng ký); null = chưa có căn cứ */
   const DC = {
     TP06: { ten: 'Decis 2.5EC', cl: 6, dk: '4326/CNĐKT-BVTV', den: '04/06/2023', tt: HET, url: U(128, 'decis-25ec'),
-      lieu: '0,075% (12 mL/bình 16 L) theo nhãn cũ', ghi: 'Decis 2.5EC Repel = Deltamethrin 25 g/L, Bayer Việt Nam (đại lý còn bán). Giấy đăng ký 4326/CNĐKT-BVTV hết hạn 04/06/2023, không thấy bản mới trên hệ thống Cục BVTV. Nếu nhãn chai anh đang có ghi số đăng ký còn hạn thì gửi ảnh để mở lại.' },
+      lieu: 'Sâu ăn lá 0,075% = 12 mL/bình 16 L; lúa 16–25 mL/bình 25 L; cách ly 6 ngày', ghi: 'Decis 2.5EC Repel = Deltamethrin 25 g/L, Bayer Việt Nam (đại lý còn bán). Giấy đăng ký 4326/CNĐKT-BVTV hết hạn 04/06/2023, không thấy bản mới trên hệ thống Cục BVTV. Nếu nhãn chai anh đang có ghi số đăng ký còn hạn thì gửi ảnh để mở lại.' },
     TP07: { ten: 'Movento 150OD', cl: 7, dk: '3484/CNĐKT-BVTV', den: '16/01/2028', tt: HL, url: U(144, 'movento-150od'),
       lieu: '16 mL/bình 16 L (0,1%)', ghi: 'Cách ly theo nhãn: khoai tây 7 ngày; dưa hấu, nhãn 5 ngày. App lấy 7 ngày.' },
     TP08: { ten: 'Aliette 800WG', cl: 7, dk: '2202/CNĐKT-BVTV', den: '10/02/2031', tt: HL, url: U(6647, 'aliette-800wg'),
@@ -48,7 +48,8 @@
     'VTM-T13': { ten: 'Antracol 70WP', cl: 7, dk: '3487/CNĐKT-BVTV', den: '26/10/2025', tt: HET, url: U(115, 'antracol-70wp'),
       lieu: '0,25–0,4% (40–64 g/bình 16 L) theo nhãn cũ', ghi: 'Giấy đăng ký Antracol 70WP hết hạn 26/10/2025. Không mua mới (Antracol 70WG là đăng ký khác).' },
     'VTM-T03': { ten: 'Reasgant', cl: null, tt: CDC, ghi: 'Chưa đối chiếu (đang chờ xác minh dạng 5WG hay 3.6EC).' },
-    'VTM-T04': { ten: 'Karate 2.5EC', cl: null, tt: CDC, dk: 'Syngenta · Lambda-cyhalothrin', url: 'https://www.syngenta.com.vn/karater-25ec', ghi: 'Trang Syngenta Việt Nam không ghi liều, cách ly. Cần ảnh mặt sau nhãn chai.' },
+    'VTM-T04': { ten: 'Karate 2.5EC', cl: 3, dk: 'Syngenta Việt Nam · Lambda-cyhalothrin 25 g/L', den: '', tt: HL, url: 'https://www.syngenta.com.vn/karater-25ec',
+      lieu: 'Sâu ăn lá, bọ trĩ 10–20 mL/bình 16 L (0,25–0,5 L/ha, 400 L nước); rầy nâu, bọ xít muỗi 20–40 mL', ghi: 'Liều, cách ly 3 ngày do Trưởng bộ phận cung cấp 11/12/2026. Không pha với chất kiềm (vôi, Boóc-đô). Rất độc với cá, ong: không phun gần hồ, khi cây đang hoa.' },
     'VTM-T09': { ten: 'Excel Basa 50EC', cl: null, tt: CDC, ghi: 'Chưa đối chiếu.' },
     'VTM-T14': { ten: 'Confidon 200SL', cl: null, tt: CDC, ghi: 'Chưa tìm thấy tên "Confidon"; có thể là Confidor 200SL (Bayer). Cần ảnh nhãn.' },
     'VTM-T15': { ten: 'Nilmite 550SC', cl: null, tt: CDC, ghi: 'Chưa đối chiếu.' },
