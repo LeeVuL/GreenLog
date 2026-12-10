@@ -83,8 +83,10 @@
   /* ================= nạp danh mục ================= */
   G.VT20 = VT20; G.CT_SEED = CT_SEED;
   let vtRows = null; let ctRows = null;
+  /* đọc mới nhất từ máy chủ (không dùng bản lưu trên máy) khi cần kiểm tra trùng hoặc sau khi sửa */
+  const docMoi = async (bang, gioiHan, moi) => { try { const r = await API.goi('docNhieu', { ds: [{ bang, gioiHan, moi: moi || undefined }] }); return r[bang] || []; } catch (e) { return []; } };
   G.vtNap = async (ep) => {
-    if (!vtRows || ep) vtRows = await G.doc('VatTuDanhMuc', null, 2000).catch(() => []);
+    if (!vtRows || ep) vtRows = await docMoi('VatTuDanhMuc', 2000, !!ep);
     const ds = S.dm.thuoc = S.dm.thuoc || [];
     vtRows.forEach((r) => { const ma = r['Mã vật tư']; if (!ma) return; let t = ds.find((x) => x.ma === ma);
       const qc = { sl: num(r['Quy cách SL']), dv: dvChuan(r['Quy cách ĐV']), bao: r['Bao bì'] || '', chu: r['Quy cách'] || '' };
@@ -97,7 +99,7 @@
     /* bỏ dòng tự sinh từ thư viện (TPX-…) nếu đã có mã thật cùng tên */
     S.dm.thuoc = ds.filter((t) => !(String(t.ma).startsWith('TPX-') && ds.some((y) => y !== t && !String(y.ma).startsWith('TPX-') && chuan(y.ten) === chuan(t.ten))));
     return vtRows; };
-  G.ctNap = async (ep) => { if (!ctRows || ep) ctRows = await G.doc('CongThucPha', null, 3000).catch(() => []); return ctRows; };
+  G.ctNap = async (ep) => { if (!ctRows || ep) ctRows = await docMoi('CongThucPha', 3000, !!ep); return ctRows; };
   const thuocMa = (ma) => (S.dm.thuoc || []).find((t) => t.ma === ma);
   const conDung = (t) => t && t.tt !== 'Ngưng dùng' && t.tt !== 'Chờ xác minh';
   /* gom thành phần thành công thức, chỉ phiên bản mới nhất của mỗi mã */
@@ -207,7 +209,7 @@
   /* ================= THÊM VỊ TRÍ CHO LƯỢT ĐÃ GHI (chỉ chia lại, không cộng thuốc) ================= */
   const LP = 'Loại (Phun thuốc/Phun phân bón lá/Bón gốc)';
   G.pbThemVT = async (maNK) => {
-    const d = await G.docNhieu([{ bang: 'NhatKyPhunBon', gioiHan: 3000 }, { bang: 'NhatKyPhunBonChiTiet', gioiHan: 8000 }]);
+    const d = await API.goi('docNhieu', { ds: [{ bang: 'NhatKyPhunBon', gioiHan: 3000, moi: true }, { bang: 'NhatKyPhunBonChiTiet', gioiHan: 8000, moi: true }] });
     const goc = (d.NhatKyPhunBon || []).find((r) => r['Mã NK'] === maNK); if (!goc) throw new Error('Không tìm thấy lượt ' + maNK);
     if (!laTBP() && goc['Người ghi'] && goc['Người ghi'] !== S.u.ten) throw new Error('Chỉ người ghi lượt này hoặc Trưởng bộ phận được sửa');
     const luot = goc['Mã lượt']; const rows = luot ? (d.NhatKyPhunBon || []).filter((r) => r['Mã lượt'] === luot) : [goc];
