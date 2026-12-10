@@ -114,13 +114,17 @@
   }
   G.suaDM = suaDM;
   /* in trang A4 đúng mẫu (không thêm khung, giữ màu nền khi in) */
-  G.inA4 = (tieuDe, html) => { const w = window.open('', '_blank'); if (!w) throw new Error('Trình duyệt chặn cửa sổ in. Cho phép cửa sổ bật lên rồi thử lại.');
+  G.inA4 = (tieuDe, html) => { html = G.doiTenHien(html); const w = window.open('', '_blank'); if (!w) throw new Error('Trình duyệt chặn cửa sổ in. Cho phép cửa sổ bật lên rồi thử lại.');
     w.document.write(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>${esc(tieuDe)}</title><style>*{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body>${html}<script>setTimeout(()=>print(),900)<\/script></body></html>`); w.document.close(); };
   /* tên hiển thị: "vườn rau" → "Vị Garden" ở mọi nơi (dữ liệu cũ giữ nguyên) */
   const RE_VR = /([Vv])ườn rau/g;
-  const doiChu = (goc) => { if (!goc) return; if (goc.nodeType === 3) { if (RE_VR.test(goc.nodeValue)) goc.nodeValue = goc.nodeValue.replace(RE_VR, 'Vị Garden'); return; }
-    const w = document.createTreeWalker(goc, NodeFilter.SHOW_TEXT); let n; const ds = []; while ((n = w.nextNode())) ds.push(n); ds.forEach((x) => { RE_VR.lastIndex = 0; if (RE_VR.test(x.nodeValue)) { x.nodeValue = x.nodeValue.replace(RE_VR, 'Vị Garden'); } }); };
-  new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((x) => doiChu(x)))).observe(document.documentElement, { childList: true, subtree: true });
+  /* 10/12: cụm "Public" hiển thị là "Khu công cộng" ở mọi nơi (dữ liệu, mã cụm giữ nguyên) */
+  const RE_PB = /\bPublic\b/g; const laEN = () => document.documentElement.lang === 'en';
+  G.doiTenHien = (t) => (typeof t !== 'string' ? t : (laEN() ? t : t.replace(RE_PB, 'Khu công cộng')).replace(RE_VR, 'Vị Garden'));
+  const sua1 = (x) => { const v = x.nodeValue; if (!v || !(v.includes('ườn rau') || v.includes('Public'))) return; const m = G.doiTenHien(v); if (m !== v) x.nodeValue = m; };
+  const doiChu = (goc) => { if (!goc) return; if (goc.nodeType === 3) return sua1(goc);
+    const w = document.createTreeWalker(goc, NodeFilter.SHOW_TEXT); let n; const ds = []; while ((n = w.nextNode())) ds.push(n); ds.forEach(sua1); };
+  new MutationObserver((ms) => ms.forEach((m) => { if (m.type === 'characterData') sua1(m.target); else m.addedNodes.forEach((x) => doiChu(x)); })).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
   /* ---------- khung: thanh bên (máy tính) + thanh dưới nổi có ＋ (điện thoại) ---------- */
   const MENU = () => [

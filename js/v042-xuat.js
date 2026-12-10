@@ -28,7 +28,7 @@
     return { t: 's', v: s };
   };
   G.xlsxKieu = kieu; // để kiểm thử
-  G.xlsx = async (file, sheets) => {
+  G.xlsx = async (file, sheets) => { if (G.doiTenHien) sheets = (sheets || []).map((sh) => Object.assign({}, sh, { hang: (sh.hang || []).map((h) => (Array.isArray(h) ? h.map((c) => G.doiTenHien(c)) : h)) }));
     if (!window.JSZip) throw new Error('Thiếu thư viện nén');
     const z = new window.JSZip(); const dung = new Set();
     const sh = sheets.map((s, i) => { let t = ten(s.ten || 'Sheet' + (i + 1)).replace(/[[\]]/g, '').slice(0, 31) || 'Sheet' + (i + 1); let k = 2; const goc = t; while (dung.has(t.toLowerCase())) t = goc.slice(0, 28) + ' ' + k++; dung.add(t.toLowerCase());
