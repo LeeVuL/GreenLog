@@ -93,7 +93,9 @@
   G.chonLoi = () => G.chonHaiBuoc('Chọn lỗi', nhomTheo(G.S.dm.loi, (l) => l.nhom, (l) => ({ ten: l.ten, phu: 'Gợi ý: ' + l.muc, muc: l.muc, nhom: l.nhom })), { goiY: 'Tìm lỗi, ví dụ: béc, cỏ dại, cành gãy', choKhac: true });
   G.chonCay = (chiTrong) => G.chonHaiBuoc('Chọn cây', nhomTheo(G.S.dm.cay.filter((c) => !chiTrong || c.trong !== 'Không'), (c) => c.nhom, (c) => ({ ma: c.ma, ten: c.ten, phu: c.kh, nhom: c.nhom })), { goiY: 'Tìm cây, tên Việt hoặc tên khoa học', choKhac: true });
   G.nhomThuoc = (t) => (/^\s*PHÂN BÓN/i.test(t.nhom || '') ? (/lá|kích thích|sinh trưởng|điều hòa/i.test(t.nhom) ? 'Phân bón lá, kích thích' : 'Phân bón gốc') : /thuốc/i.test(t.nhom) && !/phân bón lá/i.test(t.nhom) ? 'Thuốc bảo vệ thực vật' : /lá/i.test(t.nhom) ? 'Phân bón lá, kích thích' : /phân/i.test(t.nhom) ? 'Phân bón gốc' : 'Phụ gia, khác');
-  G.chonThuoc = () => G.chonHaiBuoc('Chọn thuốc / phân', nhomTheo(G.S.dm.thuoc.filter((t) => t.tt !== 'Ngưng dùng'), G.nhomThuoc, (t) => ({ ma: t.ma, ten: t.ten, phu: (t.tt === 'Chờ duyệt' ? 'Chờ duyệt · ' : '') + 'cách ly ' + t.cachLy + ' ngày', t })), { goiY: 'Tìm tên thuốc, phân' });
+  G.coCL = (t) => t && t.cachLy !== null && t.cachLy !== undefined && t.cachLy !== '';
+  G.clChu = (t) => !G.coCL(t) ? 'chưa có thông tin cách ly' : +t.cachLy > 0 ? 'cách ly ' + t.cachLy + ' ngày' : 'không cách ly';
+  G.chonThuoc = () => G.chonHaiBuoc('Chọn thuốc / phân', nhomTheo(G.S.dm.thuoc.filter((t) => t.tt !== 'Ngưng dùng'), G.nhomThuoc, (t) => ({ ma: t.ma, ten: t.ten, phu: (t.tt === 'Chờ duyệt' ? 'Chờ duyệt · ' : '') + G.clChu(t), t })), { goiY: 'Tìm tên thuốc, phân' });
   G.chonDS = (tieuDe, ds, choKhac) => G.chonHaiBuoc(tieuDe, [{ ten: tieuDe, ds: ds.map((x) => (typeof x === 'string' ? { ten: x } : x)) }], choKhac ? { choKhac: true, goiY: 'Tìm hoặc gõ tên cây' } : undefined);
 
   /* ô chọn: nút hiện giá trị đã chọn, bấm mở bộ chọn */
