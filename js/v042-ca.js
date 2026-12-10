@@ -70,7 +70,7 @@
   }
 
   /* ---------- Ảnh trong ngày cho cả bộ phận (mục 77) ---------- */
-  G.man.anhngay = { ten: 'Ảnh trong ngày', ic: 'chup_anh', nhom: 'Theo dõi', ph: 'homnay', cap: 3, fn: async (ngay) => {
+  G.man.anhngay = { ten: 'Ảnh trong ngày', ic: 'chup_anh', nhom: 'Theo dõi', /* 10/12: hai tổ trưởng và anh Pháp cũng xem được */ ph: () => G.q('homnay') >= 3 || ['Tổ trưởng', 'Quản lý nhà thầu'].includes(S.u && S.u.nhom), cap: 1, fn: async (ngay) => {
     ngay = ngay || hn(); const loc = G.man.anhngay.loc || 'tat';
     const m = G.khung('📷 Ảnh trong ngày', G.thu(new Date(ngay)) + ', ' + G.ngayVN(ngay), '#/');
     const tt = await G.trangThaiHomNay(ngay).catch(() => ({}));
