@@ -50,9 +50,9 @@
 
   /* ===== khối nhập ===== */
   const html0 = G.ktct.html;
-  G.ktct.html = (key, nhom, loai, n, vd0) => html0(key, nhom, loai, n, vd0).replace('chọn phương án đã duyệt, nhập số bình', 'chọn thuốc, app gợi ý liều, nhập số bình');
+  G.ktct.html = (key, nhom, loai, n, vd0) => html0(key, nhom, loai, n, vd0).replace('data-ktct="1"', `data-ktct="1" data-n="${+n || 0}"`).replace('chọn phương án đã duyệt, nhập số bình', 'chọn thuốc, app gợi ý liều, nhập số bình');
   G.ktct.gan = (el) => { if (el.dataset.ganKT) return; el.dataset.ganKT = 1; const loai = el.dataset.loai; const key = el.dataset.viec || loai;
-    const st = el._st = { loai, nhom: el.dataset.nhom, vd: el.dataset.vd || '', V: num(API.LS.get(LS_V, '')) || 16, nb: '', rows: [], ko: false, raiA: '' };
+    const st = el._st = { loai, nhom: el.dataset.nhom, vd: el.dataset.vd || '', V: num(API.LS.get(LS_V, '')) || 16, nb: '', rows: [], ko: false, raiA: '', them: [], n0: +el.dataset.n || 0 };
     const ganGoiY = (r, giuDL) => { r.gy = goiY(r.t); const chon = r.gy.find((g) => st.vd && g.vd === st.vd) || r.gy[0]; r.rai = laRai(r.t) || !!(chon && chon.coso === 'Theo diện tích');
       if (chon) { r.g = chon; r.dv = chon.dv; r.goc = chon.coso === 'Theo bình' ? chon.dl * st.V / (chon.V0 || 16) : chon.dl; if (!giuDL) r.dl = Math.round(r.goc * 1000) / 1000; if (!st.vd && loai === 'Phun thuốc') st.vd = chon.vd; }
       else { const l = lieuNhan(r.t); r.g = null; r.dv = l ? l.dv : dvMacDinh(r.t); r.goc = l ? l.dl * st.V / 16 : 0; if (!giuDL) r.dl = l ? Math.round(r.goc * 1000) / 1000 : ''; } };
@@ -76,7 +76,10 @@
         ${cb.length ? `<div class="canh-bao" style="margin-top:8px;border-color:var(--do,#c0392b)"><b>⚠️ Cảnh báo pha thuốc</b><ul style="margin:4px 0 0 18px;padding:0">${cb.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><div class="mo" style="margin-top:4px">Vẫn lưu được. Lưu xong app báo Trưởng bộ phận.</div></div>` : ''}
         ${coBinh ? `<div class="hang" style="gap:8px;margin-top:8px;align-items:flex-end"><label class="o" style="margin:0;width:110px"><span>Bình (L)</span><input type="number" step="any" min="1" inputmode="decimal" data-k="V" value="${esc(st.V)}"></label>
           <label class="o gian" style="margin:0"><span>Số bình đã phun</span><input type="number" step="0.5" min="0" inputmode="decimal" data-k="nb" value="${esc(st.nb)}" placeholder="VD: 3 hoặc 2,5"></label></div>
-          ${num(st.nb) ? `<div class="mo" style="margin-top:4px">Tổng nước <b>${so(W)} L</b></div>` : ''}` : ''}
+          ${num(st.nb) ? `<div class="mo" style="margin-top:4px">Tổng nước <b>${so(W)} L</b>${st.n0 ? ` · chia đều cho <b>${st.n0 + st.them.length} vị trí</b>` : ''}</div>` : ''}` : ''}
+        ${st.n0 ? `<div style="margin-top:8px">${st.them.length ? `<div class="mo">Phun thêm ngoài kế hoạch (cùng lượt pha): <b>${st.them.map((m) => esc((G.vt && (G.vt(m) || {}).ten) || m)).join(', ')}</b></div>` : ''}
+          <button type="button" class="nut nho" data-vtthem="1" style="margin-top:4px">＋ Vị trí phun thêm ngoài kế hoạch${st.them.length ? ' (' + st.them.length + ')' : ''}</button>
+          <div class="mo" style="font-size:12px">Số bình nhập là TỔNG của cả lượt, gồm cả vị trí thêm. Khi ghi việc phát sinh ở các vị trí này thì đánh dấu "Lượt này không dùng thuốc, phân" để không cộng thuốc 2 lần.</div></div>` : ''}
         ${vds.length > 1 ? `<div class="mo" style="margin-top:8px">Trị vấn đề</div><div class="chon boc" style="margin:4px 0">${vds.map((v) => `<button type="button" data-vd="${esc(v)}" class="${st.vd === v ? 'dang' : ''}">${esc(v)}</button>`).join('')}</div>` : ''}
         ${clThieu.length ? `<div class="mo" style="color:var(--cam);margin-top:4px">Chưa có thông tin cách ly: ${clThieu.map(esc).join(', ')}</div>` : ''}`;
       el.querySelector('.ktct-noi').insertAdjacentHTML('beforeend', `<label class="hang" style="gap:6px;margin-top:6px"><input type="checkbox" data-ko="1" ${st.ko ? 'checked' : ''}> <span class="mo">Lượt này không dùng thuốc, phân</span></label>`); };
@@ -88,7 +91,11 @@
       else if (b.dataset.xoa != null) { st.rows.splice(+b.dataset.xoa, 1); ve(); }
       else if (b.dataset.gy) { const [i, j] = b.dataset.gy.split(':').map(Number); const r = st.rows[i]; const g = r.gy[j]; r.g = g; r.dv = g.dv; r.goc = g.coso === 'Theo bình' ? g.dl * st.V / (g.V0 || 16) : g.dl; r.dl = Math.round(r.goc * 1000) / 1000; if (loai === 'Phun thuốc') st.vd = g.vd; ve(); }
       else if (b.dataset.dv) { const [i, u] = b.dataset.dv.split(':'); st.rows[+i].dv = u; ve(); }
-      else if (b.dataset.vd != null) { st.vd = b.dataset.vd; ve(); } });
+      else if (b.dataset.vd != null) { st.vd = b.dataset.vd; ve(); }
+      else if (b.dataset.vtthem) { const s2 = { cum: '', mat: 'Cả 3', chon: new Set(st.them) };
+        G.hop('＋ Vị trí phun thêm ngoài kế hoạch', '<p class="mo" style="margin-top:0">Chọn các vị trí đã phun cùng lượt pha này. Thuốc, nước chia đều cho tất cả vị trí.</p><div id="lv"></div><button class="nut chinh rong" id="l" style="margin-top:10px">Xong</button>', (o, dong) => {
+          G.luoiVT(o.querySelector('#lv'), { ds: (S.dm.vitri || []).filter((v) => v.ap === 'Có'), st: s2, coMat: true });
+          o.querySelector('#l').onclick = () => { st.them = [...s2.chon]; dong(); ve(); }; }); } });
     el.addEventListener('change', (e) => { const x = e.target;
       if (x.dataset.ko) { st.ko = x.checked; ve(); return; }
       if (x.dataset.k === 'V') { const cu = num(st.V); const moi = num(x.value); if (!(moi > 0)) { ve(); return; } st.V = moi; API.LS.set(LS_V, moi);
@@ -113,11 +120,11 @@
     API.LS.set(LS_R + (viec || st.loai), st.rows.map((r) => ({ ma: r.t.ma, dv: r.dv, dl: r.goc && Math.abs(num(r.dl) - r.goc) > 1e-6 ? r.dl : '' })));
     const cb = G.ktCanhBao(st.rows);
     return { viec, bon: false, ds, binh: binh.length ? Math.round(nb * 100) / 100 : '', sp: ds.map((x) => x.sp).join(' + '), cachLy: Math.max(0, ...ds.map((a) => +a.cachLy || 0)), loai: st.loai, vd: st.vd,
-      ct, V: binh.length ? V : '', n: binh.length ? n : '', r: binh.length ? rr : '', W: binh.length ? W : '', A: '', doiThuoc: !ct, canhBao: cb }; };
+      vtThem: st.them.slice(), ct, V: binh.length ? V : '', n: binh.length ? n : '', r: binh.length ? rr : '', W: binh.length ? W : '', A: '', doiThuoc: !ct, canhBao: cb }; };
 
   /* ===== lưu xong: có cảnh báo thì báo Trưởng bộ phận ===== */
   const ghi0 = G.ghiPhanThuoc;
-  if (ghi0) G.ghiPhanThuoc = async (pb, ...a) => { const kq = await ghi0(pb, ...a);
+  if (ghi0) G.ghiPhanThuoc = async (pb, ...a) => { if (pb && pb.vtThem && pb.vtThem.length && Array.isArray(a[0])) a[0] = [...new Set(a[0].concat(pb.vtThem))]; const kq = await ghi0(pb, ...a);
     if (pb && pb.canhBao && pb.canhBao.length) { const ng = (S.u && S.u.ten) || ''; const vts = a[0] || []; const vt = vts.slice(0, 3).map((m) => (G.vt && (G.vt(m) || {}).ten) || m).join(', ') + (vts.length > 3 ? ' +' + (vts.length - 3) : '');
       try { await API.goi('ghi', { bang: 'CanhBao', imLang: true, dong: { 'Mã': 'CB-PT-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), 'Ngày': '', 'Gửi cho': 'Trưởng bộ phận', 'Người ghi': ng, 'Loại': 'Pha thuốc', 'Mã bản ghi': pb.viec || '', 'Link': 'phunbon',
         'Nội dung': `${ng} pha ${pb.sp}${pb.binh ? ' (' + String(pb.binh).replace('.', ',') + ' bình ' + pb.V + ' L)' : ''}${vt ? ' · ' + vt : ''}: ${pb.canhBao.join('; ')}. Cần kiểm tra.` } }); } catch (e) { console.warn(e); } }
