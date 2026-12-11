@@ -609,6 +609,7 @@
         hd.querySelector('[data-x=tra]').onclick = async (e) => { const g = await G.hoi('Lý do trả lại'); if (g !== null) lam({ hd: 'traLai', ghiChu: g }, 'Đã trả lại')(e); };
       }
       { const z = h(G.nutZalo('zaloP')); z.onclick = () => G.guiZalo(G.textPhieu(p), 'phieu/' + p['Mã phiếu']); hd.appendChild(z); }
+      if (G.suaPhieu && G.laAnhVu && G.laAnhVu()) { const b = h('<button class="nut rong" style="margin-top:8px">✏️ Sửa phiếu</button>'); b.onclick = () => { dong(); G.suaPhieu(p); }; hd.appendChild(b); }
       if (duyet && G.lapLaiTu) { const b = h('<button class="nut rong" style="margin-top:8px">🔁 Lặp lại việc này</button>'); b.onclick = () => { dong(); G.lapLaiTu(p); }; hd.appendChild(b); }
     }, true);
   }
