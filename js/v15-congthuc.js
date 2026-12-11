@@ -152,6 +152,7 @@
         const vds = G.ctVanDe(loai); const pa = G.ctPhuongAn(loai, st.nhom, st.vd || (loai === 'Phun thuốc' ? '__' : ''));
         if (!st.ct && !st.tu && cu && pa.some((c) => c.ma === cu.ma)) st.ct = pa.find((c) => c.ma === cu.ma);
         if (st.ct && !pa.some((c) => c.ma === st.ct.ma && c.pb === st.ct.pb)) st.ct = null;
+        if (!st.ct && !st.tu && pa.length === 1) st.ct = pa[0];
         const c = st.ct; const V0 = c ? c.V0 : 0; if (!st.V) st.V = V0 || 16;
         const theoBinh = !c || c.coso === 'Theo bình'; const W = theoBinh ? num(st.n) * num(st.V) + num(st.r) : 0;
         const dsTP = c ? c.tp.map((x) => { const t = thuocMa(x.ma); const tinh = theoBinh ? x.dl * W / c.V0 : x.dl * num(st.A) / c.A0; return { ma: x.ma, ten: t.tenNgan || t.ten, dl: x.dl, dv: x.dv, tinh: Math.round(tinh * 1000) / 1000, t }; })
@@ -160,14 +161,18 @@
         const g = loai === 'Phun thuốc' && st.vd ? (S.dm.dhThuoc || []).find((x) => x.dh === st.vd) : null;
         const clThieu = dsTP.filter((x) => x.t && (x.t.cachLy == null || x.t.cachLy === '')).map((x) => x.ten);
         el.querySelector('.ktct-noi').innerHTML = st.ko ? '<p class="mo">Lượt này không dùng thuốc, phân.</p>' : `
-          ${loai === 'Phun thuốc' ? `<div class="mo" style="margin-top:8px">Vấn đề</div><div class="chon boc" style="margin:4px 0">${vds.map((v) => `<button type="button" data-vd="${esc(v)}" class="${st.vd === v ? 'dang' : ''}">${esc(v)}</button>`).join('')}</div>` : ''}
+          ${loai === 'Phun thuốc' ? (() => { const co = vds.filter((v) => G.ctPhuongAn(loai, st.nhom, v).length); const khac = vds.filter((v) => !co.includes(v)); const hien = st.vdKhac ? co.concat(khac) : co.concat(khac.filter((v) => v === st.vd));
+            return `<div class="mo" style="margin-top:8px">Vấn đề</div><div class="chon boc" style="margin:4px 0">${hien.map((v) => `<button type="button" data-vd="${esc(v)}" class="${st.vd === v ? 'dang' : ''}">${esc(v)}</button>`).join('')}${khac.length && !st.vdKhac ? '<button type="button" data-vdk="1">＋ Vấn đề khác</button>' : ''}</div>`; })() : ''}
           ${st.vd || loai !== 'Phun thuốc' ? (pa.length ? `<div class="mo" style="margin-top:6px">Phương án đã duyệt · chọn 1</div>${pa.map((p, i) => `<button type="button" class="nut rong ${c && c.ma === p.ma ? 'chinh' : ''}" data-pa="${i}" style="text-align:left;margin-top:6px;display:block">
-              <b>Phương án ${i + 1}: ${esc(p.ten)}</b><div class="mo" style="${c && c.ma === p.ma ? 'color:inherit' : ''}">${p.tp.map((x) => `${esc((thuocMa(x.ma) || {}).tenNgan || x.ten)} ${so(x.dl)} ${esc(x.dv)}`).join(' + ')} / ${p.coso === 'Theo bình' ? 'bình ' + so(p.V0) + ' L' : so(p.A0) + ' m²'} · ${esc(p.pt)}${p.ghi ? ' · ' + esc(p.ghi) : ''}</div></button>`).join('')}`
+              <b>Phương án ${i + 1}: ${esc(p.ten)}</b><div class="mo" style="${c && c.ma === p.ma ? 'color:inherit' : ''}">${p.tp.map((x) => `${esc((thuocMa(x.ma) || {}).tenNgan || x.ten)} ${so(x.dl)} ${esc(x.dv)}`).join(' + ')} / ${p.coso === 'Theo bình' ? 'bình ' + so(p.V0) + ' L' : so(p.A0) + ' m²'} · ${esc(p.pt)}${p.ghi && !/^ĐC \d/.test(p.ghi) ? ' · ' + esc(p.ghi) : ''}</div></button>`).join('')}`
             : `<div class="canh-bao" style="margin-top:6px">Chưa có gợi ý đã xác minh${g && g.ghi ? ' · ' + esc(g.ghi) : ''}.</div>`) : '<p class="mo">Chọn vấn đề để xem phương án.</p>'}
           <button type="button" class="nut nho rong" data-tu="1" style="margin-top:6px">${st.tu ? '↩ Dùng phương án đã duyệt' : '✍️ Không theo công thức (tự chọn vật tư)'}</button>
           ${st.tu ? `<div style="margin-top:6px">${st.tp.map((x, i) => `<div class="dong-sp"><b style="font-size:13px">${esc(x.t.tenNgan || x.t.ten)}</b><input type="number" step="any" inputmode="decimal" data-tl="${i}" value="${esc(x.dl)}" placeholder="lượng/bình"><button type="button" class="xx" data-tx="${i}">✕</button></div>
               <div class="chon boc" style="margin:-2px 0 8px">${DV.map((u) => `<button type="button" data-tu2="${i}" data-v="${u}" class="${x.dv === u ? 'dang' : ''}">${u}/bình</button>`).join('')}</div>`).join('')}<button type="button" class="nut nho" data-them="1">＋ Chọn vật tư</button><div class="mo">Quy cách chai, gói chỉ là bao bì, không điền thành liều.</div></div>` : ''}
-          ${c || st.tu ? `${theoBinh ? `<div class="hang" style="gap:8px;margin-top:8px;flex-wrap:wrap"><label class="o" style="margin:0;width:110px"><span>Dung tích bình (L)</span><input type="number" step="any" inputmode="decimal" data-k="V" value="${esc(st.V)}"></label>
+          ${c || st.tu ? (theoBinh && !st.chiTiet ? `<label class="o" style="margin-top:8px"><span>Số bình ${so(st.V)} L đã phun</span><input type="number" step="0.5" min="0" inputmode="decimal" data-k="nb" value="${esc(st.nb != null ? st.nb : (num(st.n) + (num(st.V) ? num(st.r) / num(st.V) : 0)) || '')}" placeholder="VD: 3 hoặc 2,5"></label>
+              <div class="the" style="background:#fff;margin:8px 0 0;padding:8px"><b>Tổng nước: ${so(W)} L</b> · ${dsTP.map((x) => `${esc(x.ten)} <b>${so(st.thuc[x.ma] != null ? st.thuc[x.ma] : x.tinh)} ${esc(x.dv)}</b>`).join(' + ')}
+              ${clThieu.length ? `<div class="mo" style="color:var(--cam)">Chưa có thông tin cách ly: ${clThieu.map(esc).join(', ')}</div>` : ''}</div>
+              <button type="button" class="nut nho" data-ctiet="1" style="margin-top:6px">✏️ Bình khác ${so(st.V)} L / chỉnh lượng thực dùng</button>` : `${theoBinh ? `<div class="hang" style="gap:8px;margin-top:8px;flex-wrap:wrap"><label class="o" style="margin:0;width:110px"><span>Dung tích bình (L)</span><input type="number" step="any" inputmode="decimal" data-k="V" value="${esc(st.V)}"></label>
               <label class="o" style="margin:0;width:110px"><span>Số bình đầy</span><input type="number" step="1" min="0" inputmode="numeric" data-k="n" value="${esc(st.n)}"></label>
               <label class="o" style="margin:0;width:130px"><span>Bình cuối chưa đầy (L)</span><input type="number" step="any" min="0" inputmode="decimal" data-k="r" value="${esc(st.r)}" placeholder="bỏ trống nếu đầy"></label></div>`
             : `<label class="o" style="margin-top:8px"><span>Diện tích thực hiện (m²)</span><input type="number" step="any" min="0" inputmode="decimal" data-k="A" value="${esc(st.A)}"></label>`}
@@ -175,19 +180,22 @@
             <div class="the" style="background:#fff;margin:8px 0 0;padding:8px">${theoBinh ? `<b>Tổng nước: ${so(W)} L</b>` : `<b>Diện tích: ${so(st.A)} m²</b>`}
               ${dsTP.map((x, i) => `<div class="hang" style="gap:6px;align-items:center;margin-top:4px"><div class="gian">${esc(x.ten)} <span class="mo">theo ${x.tay ? 'liều tự nhập' : 'công thức'}: ${so(x.tinh)} ${esc(x.dv)}</span></div>
                 <label class="o" style="margin:0;width:120px"><span style="font-size:11px">Thực dùng (${esc(x.dv)})</span><input type="number" step="any" min="0" inputmode="decimal" data-th="${i}" value="${esc(st.thuc[x.ma] != null ? st.thuc[x.ma] : Math.round(x.tinh * 1000) / 1000)}"></label></div>`).join('')}
-              ${clThieu.length ? `<div class="mo" style="color:var(--cam)">Chưa có thông tin cách ly: ${clThieu.map(esc).join(', ')}</div>` : ''}</div>` : ''}`;
+              ${clThieu.length ? `<div class="mo" style="color:var(--cam)">Chưa có thông tin cách ly: ${clThieu.map(esc).join(', ')}</div>` : ''}</div>${theoBinh && st.chiTiet ? '<button type="button" class="nut nho" data-ctiet="1" style="margin-top:6px">↩ Thu gọn</button>' : ''}`) : ''}`;
         el.querySelector('.ktct-noi').insertAdjacentHTML('beforeend', `<label class="hang" style="gap:6px;margin-top:6px"><input type="checkbox" data-ko="1" ${st.ko ? 'checked' : ''}> <span class="mo">Lượt này không dùng thuốc, phân</span></label>`);
       };
       el._ve = ve;
       el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || !el.contains(b)) return;
         if (b.dataset.vd != null) { st.vd = b.dataset.vd; st.ct = null; st.thuc = {}; ve(); }
         else if (b.dataset.pa != null) { st.ct = G.ctPhuongAn(loai, st.nhom, st.vd || (loai === 'Phun thuốc' ? '__' : ''))[+b.dataset.pa]; st.tu = false; st.thuc = {}; if (st.ct.coso === 'Theo bình' && !num(API.LS.get(LS_V, ''))) st.V = st.ct.V0; ve(); }
+        else if (b.dataset.vdk) { st.vdKhac = true; ve(); }
+        else if (b.dataset.ctiet) { st.chiTiet = !st.chiTiet; st.nb = null; ve(); }
         else if (b.dataset.tu) { st.tu = !st.tu; st.ct = null; st.thuc = {}; ve(); }
         else if (b.dataset.them) { Promise.resolve(G.chonThuoc()).then((t) => { if (t && t.t) { st.tp.push({ t: t.t, dl: '', dv: 'mL' }); ve(); } }); }
         else if (b.dataset.tx != null) { st.tp.splice(+b.dataset.tx, 1); ve(); }
         else if (b.dataset.tu2 != null) { st.tp[+b.dataset.tu2].dv = b.dataset.v; ve(); } });
       el.addEventListener('change', (e) => { const x = e.target;
         if (x.dataset.ko) { st.ko = x.checked; ve(); return; }
+        if (x.dataset.k === 'nb') { const v = num(x.value); st.nb = x.value; st.n = Math.floor(v); st.r = Math.round((v - Math.floor(v)) * num(st.V) * 100) / 100 || ''; st.thuc = {}; ve(); return; }
         if (x.dataset.k) { st[x.dataset.k] = x.value; if (x.dataset.k === 'V' && num(x.value)) API.LS.set(LS_V, num(x.value)); st.thuc = {}; ve(); return; }
         if (x.dataset.tl != null) { st.tp[+x.dataset.tl].dl = x.value; st.thuc = {}; ve(); return; }
         if (x.dataset.th != null) { const it = st._ds[+x.dataset.th]; st.thuc[it.ma] = x.value; } });
