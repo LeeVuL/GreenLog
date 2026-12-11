@@ -70,9 +70,15 @@
     (S.dm.dhThuoc || []).forEach((g) => ['chinh', 'luan'].forEach((k) => { const s = g[k]; if (!s || g['_dc' + k]) return; let m = s;
       m = m.replace(/(Paramax[^0-9]*)16\s*ml/i, '$110 ml').replace(/(Aliette[^0-9]*)40\s*g/i, /thối rễ/i.test(g.dh) ? '$132 g' : '$127 g').replace(/(Amistar\s*Top[^0-9]*)10\s*ml/i, '$116 ml');
       if (m !== s) { g[k] = m; g['_dc' + k] = 1; } })); };
+  /* "Công thức pha sẵn" (danh mục thuốc, form phun cũ) lấy từ công thức ĐÃ DUYỆT hiện hành thay cho bảng Sheet cũ */
+  G.ctDongCu = () => { const S0 = S.dm; if (!S0 || !G.ctDS) return; const ds = G.ctDS().moi.filter((c) => c.tt === 'Đã duyệt' && !G.ctThieu(c).length); if (!ds.length) return;
+    S0.congThuc = [].concat(...ds.map((c) => c.tp.map((t) => { const th = (S0.thuoc || []).find((z) => z.ma === t.ma) || {};
+      return { 'Mã CT': c.ma, 'Tên công thức': c.ten, 'Loại': c.loai, 'Vấn đề': c.vd, 'Cơ sở tính': c.coso, 'Mã vật tư': t.ma, 'Sản phẩm': th.tenNgan || th.ten || t.ten || t.ma, 'Định lượng': t.dl,
+        'Liều / bình': c.coso === 'Theo bình' ? t.dl : '', 'ĐVT': t.dv, 'Đang dùng': 'Có', 'Trạng thái duyệt': 'Đã duyệt' }; }))); };
+  const ctNap0 = G.ctNap; if (ctNap0) G.ctNap = async (...a) => { const r = await ctNap0(...a); try { G.ctDongCu(); } catch (e) {} return r; };
   const nap0 = G.vtNap; if (nap0) G.vtNap = async (...a) => { const r = await nap0(...a); G.dcAp(); return r; };
   const bs = G.boSungDM; if (bs) G.boSungDM = async (...a) => { const r = await bs(...a); G.dcAp(); return r; };
-  let lan = 0; const t0 = setInterval(() => { lan++; if (S && S.dm && S.dm.thuoc && S.dm.thuoc.length) G.dcAp(); if (lan > 20) clearInterval(t0); }, 1500);
+  let lan = 0; const t0 = setInterval(() => { lan++; if (S && S.dm && S.dm.thuoc && S.dm.thuoc.length) { G.dcAp(); try { G.ctDongCu(); } catch (e) {} } if (lan > 20) clearInterval(t0); }, 1500);
 
   /* ===== công thức cần đổi (phiên bản mới) ===== */
   const CT_DC = [
@@ -94,6 +100,12 @@
     { ma: 'CT-TR-02', tt: 'Thiếu căn cứ', ghi: 'Vaniva 450SC là thuốc trừ tuyến trùng (Cyclobutrifluram), không trị nấm thối rễ. Chỉ dùng khi xác định có tuyến trùng, cần liều theo nhãn', url: DC.TP14.url },
   ];
   G.CT_DC = CT_DC;
+  /* công thức mới (chưa có trong bảng cũ) */
+  const CT_MOI = [
+    { ma: 'CT-NHEN-01', ten: 'Nhện đỏ · Nilmite', loai: 'Phun thuốc', nhom: 'Tất cả', vd: 'Nhện đỏ', pt: 'Phun ướt đều cả 2 mặt lá (nhện ở mặt dưới), chiều mát', coso: 'Theo bình', V0: 16, A0: '',
+      tp: [['VTM-T15', 6, 'mL']], tt: 'Đã duyệt', ghi: 'Nilmite 550SC (Fenbutatin oxide 550 g/L): hoa kiểng 30–40 mL/100 L ≈ 5–6,5 mL/bình 16 L, cách ly 7 ngày. Không pha với chất kiềm, thuốc gốc đồng, phân bón lá nhiều đạm. Theo bảng TBP 11/12/2026' },
+  ];
+  G.CT_MOI = CT_MOI;
   const num = (v) => +String(v == null ? '' : v).replace(',', '.') || 0;
   /* áp đối chiếu: VatTuDanhMuc (cách ly, nguồn) + công thức phiên bản mới. Chạy lại không tạo trùng */
   G.dcCapNhat = async () => {
@@ -105,6 +117,12 @@
       if (String(r['Cách ly (ngày)']) === String(cl) && String(r['Ghi chú'] || '').includes(MOC)) continue;
       await API.goi('sua', { bang: 'VatTuDanhMuc', khoa: { 'Mã vật tư': r['Mã vật tư'] }, doi, lyDo: 'Đối chiếu Cục BVTV ' + NGAY }); suaVT++; }
     const moi = G.ctDS().moi;
+    for (const c of CT_MOI) { if (moi.some((y) => y.ma === c.ma)) continue;
+      await API.goi('ghiNhieu', { bang: 'CongThucPha', imLang: true, dong: c.tp.map((x, i) => { const th = (S.dm.thuoc || []).find((z) => z.ma === x[0]) || {};
+        return { 'Mã CT': c.ma, 'Phiên bản': 1, 'STT': i + 1, 'Tên công thức': c.ten, 'Loại': c.loai, 'Nhóm cây': c.nhom, 'Vấn đề': c.vd, 'Phương thức': c.pt, 'Cơ sở tính': c.coso, 'Dung tích bình chuẩn (L)': c.V0, 'Diện tích chuẩn (m²)': c.A0,
+          'Mã vật tư': x[0], 'Sản phẩm': th.tenNgan || th.ten || x[0], 'Định lượng': x[1], 'Liều / bình': x[1], 'ĐVT': x[2], 'Nguồn đối chiếu': 'Nhãn do Trưởng bộ phận cung cấp 11/12/2026',
+          'Trạng thái duyệt': c.tt, 'Người duyệt': 'Trưởng bộ phận (bảng nhãn 11/12/2026)', 'Lúc duyệt': API.bayGio(), 'Ghi chú': MOC + ': ' + c.ghi, 'Đang dùng': 'Có' }; }) });
+      moiCT++; }
     for (const x of CT_DC) { const c = moi.find((y) => y.ma === x.ma); if (!c || String(c.ghi).includes(MOC)) continue; const pb = c.pb + 1; const tt = x.tt || c.tt;
       await API.goi('ghiNhieu', { bang: 'CongThucPha', imLang: true, dong: c.tp.map((t, i) => { const dl = x.dl && x.dl[t.ma] != null ? x.dl[t.ma] : t.dl; const th = (S.dm.thuoc || []).find((z) => z.ma === t.ma) || {};
         return { 'Mã CT': c.ma, 'Phiên bản': pb, 'STT': i + 1, 'Tên công thức': c.ten, 'Loại': c.loai, 'Nhóm cây': c.nhom, 'Vấn đề': c.vd, 'Phương thức': c.pt, 'Cơ sở tính': c.coso, 'Dung tích bình chuẩn (L)': c.V0, 'Diện tích chuẩn (m²)': c.A0 || '',
@@ -117,7 +135,7 @@
 
   /* tự áp 1 lần khi Trưởng bộ phận mở app (lệnh cập nhật theo nhãn 11/12/2026) */
   let tuChay = false; const tAuto = setInterval(async () => { if (tuChay || !(G.laAnhVu && G.laAnhVu()) || !(S.dm && S.dm.thuoc && S.dm.thuoc.length)) return; tuChay = true;
-    try { await G.ctNap(true); if (!G.ctDS().moi.length) { tuChay = false; return; } clearInterval(tAuto); const can = G.ctDS().moi.some((c) => CT_DC.some((x) => x.ma === c.ma) && !String(c.ghi).includes(MOC)); if (!can) return;
+    try { await G.ctNap(true); if (!G.ctDS().moi.length) { tuChay = false; return; } clearInterval(tAuto); const ds0 = G.ctDS().moi; const can = ds0.some((c) => CT_DC.some((x) => x.ma === c.ma) && !String(c.ghi).includes(MOC)) || CT_MOI.some((x) => !ds0.some((c) => c.ma === x.ma)); if (!can) return;
       const r = await G.dcCapNhat(); if (r.suaVT || r.moiCT) bao(`Đã áp đối chiếu thuốc BVTV: ${r.suaVT} vật tư, ${r.moiCT} công thức`); } catch (e) { tuChay = false; } }, 6000);
   /* ===== hiển thị: màn Công thức pha thêm bảng đối chiếu + nút cập nhật ===== */
   const MAU = { [HL]: 'xanh', [HET]: 'do', [LT]: 'cam', [CDC]: '' };
