@@ -130,7 +130,7 @@
       try { await API.goi('ghi', { bang: 'CanhBao', imLang: true, dong: { 'Mã': maCB, 'Ngày': '', 'Gửi cho': 'Trưởng bộ phận', 'Người ghi': ng, 'Loại': 'Pha thuốc', 'Mã bản ghi': pb.viec || '', 'Link': 'phunbon',
         'Nội dung': `${ng} pha ${pb.sp}${pb.binh ? ' (' + String(pb.binh).replace('.', ',') + ' bình ' + pb.V + ' L)' : ''}${vt ? ' · ' + vt : ''}: ${pb.canhBao.join('; ')}. Cần kiểm tra.` } }); } catch (e) { console.warn(e); }
       /* 12/12: tự đưa vào mục "Lưu ý trong họp" của họp thứ Hai (⚠ Pha kỵ) */
-      try { await API.goi('ghi', { bang: 'DuaVaoHop', dong: { 'Mã': G.ma('GH'), 'Ngày': '', 'Loại': 'Pha kỵ', 'Liên kết': '#/phunbon', 'Tiêu đề': maCB, 'Nội dung': `Pha thuốc sai · ${ng}: ${pb.sp}${vt ? ' · ' + vt : ''} → ${pb.canhBao.join('; ')}`, 'Đội': (S.u && S.u.doi) || '', 'Trạng thái': 'Chờ họp', 'Người ghi': ng } }); } catch (e) { console.warn(e); } }
+      try { await API.goi('ghi', { bang: 'DuaVaoHop', dong: { 'Mã': G.ma('GH'), 'Ngày': '', 'Loại': 'Pha kỵ', 'Liên kết': '#/phunbon', 'Tiêu đề': maCB, 'Nội dung': `Pha thuốc sai · ${ng}: ${pb.sp}${vt ? ' · ' + vt : ''} → ${pb.canhBao.join('; ')}`, 'Đội': (S.u && S.u.doi) || 'Đội cơ động', 'Trạng thái': 'Chờ họp', 'Người ghi': ng } }); } catch (e) { console.warn(e); } }
     return kq; };
 
   /* 12/12: cảnh báo pha thuốc đã có trước bản này → đưa vào họp một lần (Trưởng bộ phận mở app) */
@@ -138,7 +138,7 @@
     const d = await API.goi('docNhieu', { ds: [{ bang: 'CanhBao', loc: { 'Ngày': { tu: G.congNgay(API.ngay(), -30) } } }, { bang: 'DuaVaoHop', gioiHan: 1000 }] });
     const co = new Set((d.DuaVaoHop || []).map((x) => x['Tiêu đề'])); let n = 0;
     for (const x of (d.CanhBao || []).filter((x) => x['Loại'] === 'Pha thuốc' && !co.has(x['Mã']))) {
-      await API.goi('ghi', { bang: 'DuaVaoHop', dong: { 'Mã': G.ma('GH'), 'Ngày': '', 'Loại': 'Pha kỵ', 'Liên kết': '#/phunbon', 'Tiêu đề': x['Mã'], 'Nội dung': 'Pha thuốc sai · ' + String(x['Nội dung'] || '').replace(/\. Cần kiểm tra\.$/, ''), 'Đội': '', 'Trạng thái': 'Chờ họp', 'Người ghi': x['Người ghi'] || '' } }); n++; }
+      await API.goi('ghi', { bang: 'DuaVaoHop', dong: { 'Mã': G.ma('GH'), 'Ngày': '', 'Loại': 'Pha kỵ', 'Liên kết': '#/phunbon', 'Tiêu đề': x['Mã'], 'Nội dung': 'Pha thuốc sai · ' + String(x['Nội dung'] || '').replace(/\. Cần kiểm tra\.$/, ''), 'Đội': (((S.dm && S.dm.nguoi) || []).find((u) => u.ten === x['Người ghi']) || {}).doi || 'Đội cơ động', 'Trạng thái': 'Chờ họp', 'Người ghi': x['Người ghi'] || '' } }); n++; }
     return n; };
   setTimeout(() => { try { if (S.u && G.laAnhVu && G.laAnhVu() && !localStorage.getItem('pvh1212')) G.phaVaoHop().then(() => localStorage.setItem('pvh1212', '1')).catch(() => {}); } catch (e) { /* bỏ qua */ } }, 6000);
 
