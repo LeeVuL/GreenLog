@@ -79,10 +79,10 @@
   G.anhTrongNgay = async (ngay) => { ngay = ngay || hn();
     const [tt, d] = await Promise.all([G.trangThaiHomNay(ngay).catch(() => ({})), G.docNhieu(THEM.map(([b]) => (((window.GL_SB_COT || {})[b] || []).includes('Ngày') && b !== 'Phieu' ? { bang: b, loc: { 'Ngày': ngay } } : { bang: b, gioiHan: 500 }))).catch(() => ({}))]);
     const nhom = []; const da = new Set();
-    const them = (k, ten, ds, link, nb) => { const anh = G.anhCua(ds).filter((a) => a.url && !da.has(a.url) && da.add(a.url)); if (anh.length) nhom.push({ k, ten, ds, anh, link, ai: aiCua(ds), nb }); };
-    Object.keys(tt).forEach((k) => them(k, tenViec(k), tt[k].ds, '#/xemviec/' + encodeURIComponent(k) + '/' + ngay, /^nb\//.test(k)));
+    const them = (k, ten, ds, link, nb, bang) => { const anh = G.anhCua(ds).filter((a) => a.url && !da.has(a.url) && da.add(a.url)); anh.forEach((a) => { a.bang = bang; }); if (anh.length) nhom.push({ k, ten, ds, anh, link, ai: aiCua(ds), nb, bang }); };
+    Object.keys(tt).forEach((k) => them(k, tenViec(k), tt[k].ds, '#/xemviec/' + encodeURIComponent(k) + '/' + ngay, /^nb\//.test(k), ((G.NGUON_VIEC || {})[k] || [])[0]));
     THEM.forEach(([b, ten, link]) => { const ds = (d[b] || []).filter((r) => trongNgay(r, ngay)); const nb = ds.filter((r) => G.phamVi && G.phamVi(b, r) === 'NB'); const pqc = ds.filter((r) => !nb.includes(r));
-      them('x/' + b, ten, pqc, link, false); them('x/' + b + '/nb', ten, nb, link, true); });
+      them('x/' + b, ten, pqc, link, false, b); them('x/' + b + '/nb', ten, nb, link, true, b); });
     return nhom; };
 
   /* ---------- Ảnh trong ngày cho cả bộ phận (mục 77) ---------- */
@@ -92,12 +92,34 @@
     const ds0 = await G.anhTrongNgay(ngay).catch(() => []);
     const nhom = ds0.filter((g) => loc === 'tat' || (g.nb ? 'Nội bộ' : 'Nhà thầu') === loc);
     const tong = nhom.reduce((a, g) => a + g.anh.length, 0); const nguoi = new Set(nhom.flatMap((g) => g.ai.split(', ').filter(Boolean)));
-    const fig = (a) => `<figure><img src="${esc(a.url)}" alt="" loading="lazy" onclick="GL.phongAnh(this.src)"><figcaption>${esc(String(a.r['Người ghi'] || a.r['Người tạo'] || a.r['Người báo'] || '').split(' ').pop())}</figcaption></figure>`;
+    const tatAnh = nhom.flatMap((g) => g.anh); tatAnh.forEach((a, i) => { a.i = i; });
+    const fig = (a) => `<figure data-ai="${a.i}"><img src="${esc(a.url)}" alt="" loading="lazy" onclick="GL.phongAnh(this.src)"><figcaption>${esc(String(a.r['Người ghi'] || a.r['Người tạo'] || a.r['Người báo'] || '').split(' ').pop())}</figcaption></figure>`;
     m.innerHTML = `<div class="hang" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><input type="date" id="ng" value="${ngay}" style="max-width:180px"><div class="chon">${[['tat', 'Tất cả'], ['Nội bộ', 'Nội bộ'], ['Nhà thầu', 'Nhà thầu']].map(([a, b]) => `<button data-l="${a}" class="${loc === a ? 'dang' : ''}">${b}</button>`).join('')}</div></div>
-      <p class="mo">${tong} ảnh · ${nhom.length} việc · ${nguoi.size} người</p>
+      <div class="hang" style="justify-content:space-between;align-items:center"><p class="mo" style="margin:0">${tong} ảnh · ${nhom.length} việc · ${nguoi.size} người</p>${G.laAnhVu() && tong ? '<button class="nut nho" id="chonXoa">🗑 Chọn ảnh để xóa</button>' : ''}</div>
       ${nhom.map((g, i) => `<div class="the"><div class="hang" style="justify-content:space-between"><b>${esc(g.ten)} <span class="mo">· ${g.anh.length} ảnh</span></b>${g.link ? `<a class="nut nho" href="${g.link}">${g.k.startsWith('x/') ? 'Mở ›' : 'Xem từng lần ghi ›'}</a>` : ''}</div><div class="mo">${g.k.startsWith('x/') ? '' : esc(G.klViec(g.k, g.ds)) + ' · '}${esc(g.ai)}</div>
         <div class="xv-anh">${g.anh.slice(0, 24).map(fig).join('')}</div>${g.anh.length > 24 ? `<button class="nut nho rong" data-them="${i}" style="margin-top:6px">Xem thêm ${g.anh.length - 24} ảnh</button>` : ''}</div>`).join('') || '<div class="the mo">Chưa có ảnh nào trong ngày.</div>'}`;
     m.querySelectorAll('[data-them]').forEach((b) => { b.onclick = () => { const g = nhom[+b.dataset.them]; b.previousElementSibling.innerHTML = g.anh.map(fig).join(''); b.remove(); }; });
+    /* 12/12: Trưởng bộ phận chọn ảnh trùng/sai để gỡ khỏi bản ghi (ghi lý do vào nhật ký thay đổi) */
+    const nutX = m.querySelector('#chonXoa');
+    if (nutX) { const chon = new Set(); let bat = false; let thanh = null;
+      const veThanh = () => { if (!thanh) { thanh = G.h('<div class="thanh-xoa" style="position:fixed;left:0;right:0;bottom:0;z-index:50;background:#fff;border-top:1px solid #ddd;padding:10px 14px;display:flex;gap:8px;align-items:center;box-shadow:0 -2px 8px #0002"><b class="gian" id="slx"></b><button class="nut" id="huyX">Hủy</button><button class="nut chinh" id="xoaX" style="background:#C0392B;border-color:#C0392B">Xóa</button></div>'); document.body.appendChild(thanh);
+          thanh.querySelector('#huyX').onclick = tat; thanh.querySelector('#xoaX').onclick = (e) => chay(xoa, e.target); }
+        thanh.querySelector('#slx').textContent = chon.size ? `Đã chọn ${chon.size} ảnh` : 'Chạm vào ảnh cần xóa'; thanh.querySelector('#xoaX').disabled = !chon.size; };
+      const tat = () => { bat = false; chon.clear(); m.querySelectorAll('figure.chon-xoa').forEach((f) => { f.classList.remove('chon-xoa'); f.style.outline = ''; }); if (thanh) { thanh.remove(); thanh = null; } nutX.textContent = '🗑 Chọn ảnh để xóa'; };
+      nutX.onclick = () => { if (bat) return tat(); bat = true; nutX.textContent = 'Thôi chọn'; veThanh(); };
+      m.addEventListener('click', (e) => { if (!bat) return; const f = e.target.closest('figure[data-ai]'); if (!f) return; e.preventDefault(); e.stopPropagation(); const i = +f.dataset.ai;
+        if (chon.has(i)) { chon.delete(i); f.classList.remove('chon-xoa'); f.style.outline = ''; } else { chon.add(i); f.classList.add('chon-xoa'); f.style.outline = '4px solid #C0392B'; f.style.outlineOffset = '-4px'; } veThanh(); }, true);
+      window.addEventListener('hashchange', () => { if (thanh) { thanh.remove(); thanh = null; } }, { once: true });
+      async function xoa() {
+        const ds = [...chon].map((i) => tatAnh[i]); if (!ds.length) return;
+        if (thanh) thanh.style.display = 'none'; const dongY = await G.xacNhan(`Xóa ${ds.length} ảnh đã chọn khỏi bản ghi? Bản ghi vẫn giữ, chỉ gỡ ảnh. App lưu lại ai xóa, lúc nào.`, 'Xóa ảnh'); if (thanh) thanh.style.display = 'flex'; if (!dongY) return;
+        const theoDong = new Map(); ds.forEach((a) => { if (!a.bang) return; const key = a.r; if (!theoDong.has(key)) theoDong.set(key, { bang: a.bang, r: a.r, cot: {} }); const x = theoDong.get(key); (x.cot[a.loai] = x.cot[a.loai] || new Set()).add(a.url); });
+        let ok = 0; let loi = 0;
+        for (const x of theoDong.values()) { const khoa = {}; const c0 = ((window.GL_SB_COT || {})[x.bang] || [])[0]; if (c0 && x.r[c0]) khoa[c0] = x.r[c0]; ['Người ghi', 'Giờ', 'Giờ ghi'].forEach((c) => { if (x.r[c]) khoa[c] = x.r[c]; });
+          const doi = {}; Object.keys(x.cot).forEach((c) => { const v = x.r[c]; if (!Array.isArray(v)) khoa[c] = v; const raw = Array.isArray(v) ? v : API.dsAnh(v); const con = raw.filter((a) => !x.cot[c].has(API.anhUrl(a))); doi[c] = Array.isArray(v) ? con : con.join(' | '); });
+          try { const kq = await API.goi('sua', { bang: x.bang, khoa, doi, lyDo: 'Trưởng bộ phận xóa ảnh trùng/sai (Ảnh trong ngày)' }); if (kq && kq.n === 0) loi++; else ok++; } catch (er) { loi++; console.warn(er); } }
+        tat(); bao(`Đã xóa ảnh ở ${ok} bản ghi` + (loi ? ` · ${loi} bản ghi chưa xóa được` : ''), !!loi); G.taiLai(); }
+    }
     m.querySelector('#ng').onchange = (e) => { location.hash = '#/anhngay/' + e.target.value; };
     m.querySelectorAll('[data-l]').forEach((b) => { b.onclick = () => { G.man.anhngay.loc = b.dataset.l; G.taiLai(); }; });
   } };

@@ -83,7 +83,7 @@
   } };
 
   /* ================= VIỆC: ô có ✓ giờ, người (mục 14) · bỏ rác hữu cơ · Vị Garden · túi thuốc dừa · Hoa Giấy N2/N4 ================= */
-  const NGUON = { // link → [bảng, lọc thêm]
+  const NGUON = G.NGUON_VIEC = { // link → [bảng, lọc thêm]
     tuoi: ['Tuoi'], 'cum/DV10': ['ViecHangNgay', { 'Mã việc': 'DV10' }], 'cum/DV11': ['ViecHangNgay', { 'Mã việc': 'DV11' }], vanchuyen: ['VanChuyen'], phatsinh: ['ViecPhatSinh'], donghonuoc: ['DongHoNuoc'],
     vuonuom: ['VuonUom', { 'Vườn ươm': 'Vườn ươm cây bụi' }], 'nb/bien': ['VeSinhBien', (r) => r['Buổi'] !== 'Bên kia hàng rào'], 'nb/hangrao': ['VeSinhBien', { 'Buổi': 'Bên kia hàng rào' }], 'nb/ktbien': ['KiemTraBien'], 'nb/may': ['MaySangCat'], 'nb/vuonrau': ['VuonRau'], 'nb/thuhoach': ['ThuHoach'],
     'nb/noithat': ['CayNoiThat'], 'nb/vuonuomnt': ['VuonUomNoiThat'], 'nb/compost': ['PhanCompost'], 'nb/rac': ['RacHuuCo'], tuithuoc: ['TuiThuocDua'],
