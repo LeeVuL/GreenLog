@@ -596,6 +596,7 @@
   const anhPhieu = async (ma) => { try { const p = (await G.doc('Phieu', { 'Mã phiếu': ma })).find((x) => x['Mã phiếu'] === ma); if (!p) return [];
     return ['Ảnh trước', 'Ảnh trong', 'Ảnh sau'].flatMap((k) => String(p[k] || '').split(' | ').map((x) => x.trim()).filter(Boolean)); } catch (e) { return []; } };
   G.guiZalo = async function (text, duong, anh) {
+    try { const n = API.soChoGui ? API.soChoGui() : 0; if (n && !(await G.xacNhan(`Còn ${n} mục trên máy CHƯA lên máy chủ (mất sóng hoặc hết phiên đăng nhập). Trưởng bộ phận sẽ chưa thấy trên app. Vẫn gửi Zalo?`))) return; } catch (e) { /* bỏ qua */ }
     let ds = Array.isArray(anh) ? anh : String(anh || '').split(' | ').filter(Boolean);
     if (!ds.length && /^phieu\//.test(duong || '')) ds = await anhPhieu(String(duong).slice(6));
     if (!ds.length || !navigator.share || !navigator.canShare) return goc(text, duong);

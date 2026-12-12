@@ -473,7 +473,7 @@
   })();
   const coIDB = typeof indexedDB !== 'undefined';
   const toi = () => (window.GL && GL.S && GL.S.u && (GL.S.u.gmail || GL.S.u.email || GL.S.u.ten)) || '';
-  let CHO = []; let CHO_SAN = null; // gương trong bộ nhớ của hàng đợi trên máy
+  let CHO = []; let CHO_SAN = null; let HET_PHIEN = false; // gương trong bộ nhớ của hàng đợi trên máy
   const napCho = () => CHO_SAN || (CHO_SAN = (coIDB ? IDB.het('hang').catch(() => []) : Promise.resolve([])).then((ds) => { CHO = ds || []; return CHO; }));
   const BAN_DOC = {}; // bảng → dòng đọc gần nhất (để kiểm tra trước khi lưu tức thì)
   const GAN_DAY = []; // lệnh đã gửi xong trong 2 phút gần đây: còn phủ lên dữ liệu cũ tới khi số mới về
@@ -587,7 +587,8 @@
         if (!x || x.sau > Date.now()) break; // giữ đúng thứ tự: lệnh đầu chưa tới giờ thử lại thì chờ
         let j; try { j = await guiMot(x.action, x.body, x.cid); }
         catch (e) { x.lan = (x.lan || 0) + 1; x.sau = Date.now() + Math.min(300000, 2000 * Math.pow(2, x.lan)); await IDB.dat('hang', x).catch(() => {}); break; }
-        if (!j.ok && j.loi === 'HET_PHIEN') break; // giữ lại, gửi sau khi đăng nhập lại
+        if (!j.ok && j.loi === 'HET_PHIEN') { HET_PHIEN = true; break; } // giữ lại, gửi sau khi đăng nhập lại
+        HET_PHIEN = false;
         if (j.ok) { await IDB.xoa('hang', x.cid); CHO = CHO.filter((y) => y.cid !== x.cid); GAN_DAY.push(Object.assign({ daGui: Date.now() }, x)); daGui++;
           if (j.hoan && !(x.body && x.body.imLang)) window.dispatchEvent(new CustomEvent('gl-hoan', { detail: j.hoan })); }
         else { x.tt = 'loi'; x.loi = String(j.loi || 'Máy chủ từ chối'); await IDB.dat('hang', x, true).catch(() => {});
@@ -599,8 +600,9 @@
     const u = toi(); const cua = CHO.filter((x) => x.uid === u); const loi = cua.filter((x) => x.tt === 'loi');
     const lau = cua.filter((x) => x.tt === 'cho' && (navigator.onLine === false || Date.now() - x.t > 15000));
     const khac = CHO.filter((x) => x.uid && x.uid !== u && x.tt === 'cho').length;
-    const chu = loi.length ? `⚠️ ${loi.length} mục chưa lưu được lên máy chủ · bấm để xem` : lau.length ? `⏳ ${cua.filter((x) => x.tt === 'cho').length} mục đã lưu trên máy, đang chờ gửi lên máy chủ` : khac ? `ℹ️ Máy này còn ${khac} mục của tài khoản khác chưa gửi (người đó đăng nhập lại để gửi)` : '';
-    document.querySelectorAll('.bang-hang').forEach((b) => { b.textContent = chu; b.style.display = chu ? '' : 'none'; b.style.cursor = loi.length ? 'pointer' : ''; b.onclick = loi.length ? xemLoi : null; });
+    const nCho = cua.filter((x) => x.tt === 'cho').length;
+    const chu = loi.length ? `⚠️ ${loi.length} mục chưa lưu được lên máy chủ · bấm để xem` : HET_PHIEN && nCho ? `🔑 Phiên đăng nhập hết hạn: ${nCho} mục (điểm danh, báo cáo…) CHƯA lên máy chủ, Trưởng bộ phận chưa thấy. Bấm để đăng nhập lại, app tự gửi.` : lau.length ? `⏳ ${cua.filter((x) => x.tt === 'cho').length} mục đã lưu trên máy, đang chờ gửi lên máy chủ` : khac ? `ℹ️ Máy này còn ${khac} mục của tài khoản khác chưa gửi (người đó đăng nhập lại để gửi)` : '';
+    document.querySelectorAll('.bang-hang').forEach((b) => { b.textContent = chu; b.style.display = chu ? '' : 'none'; b.style.cursor = loi.length || (HET_PHIEN && nCho) ? 'pointer' : ''; b.onclick = loi.length ? xemLoi : HET_PHIEN && nCho ? () => { try { API.dangXuat(); } catch (e) { /* bỏ qua */ } location.reload(); } : null; });
   }
   function xemLoi() {
     const u = toi(); const loi = CHO.filter((x) => x.uid === u && x.tt === 'loi'); if (!loi.length) return;
@@ -667,6 +669,7 @@
       return goiThat(action, body);
     },
     soHang: () => (coIDB ? CHO.filter((x) => x.uid === toi() && x.tt === 'cho').length : hang().length),
+    soChoGui() { const u = toi(); return CHO.filter((x) => x.uid === u && x.tt !== 'xong').length + (coIDB ? 0 : hang().length); },
     baoHang() { if (coIDB) { capNhatBang(); return; } const n = hang().length; document.querySelectorAll('.bang-hang').forEach((b) => { b.textContent = n ? `📶 Mất sóng: ${n} mục đang chờ gửi, tự gửi khi có mạng` : ''; b.style.display = n ? '' : 'none'; }); },
     async guiHang() {
       if (coIDB) return dongBo();
