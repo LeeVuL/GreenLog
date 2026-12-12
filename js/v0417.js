@@ -90,7 +90,7 @@
         o.querySelector('#bo').onclick = tiep;
         o.querySelector('#l').onclick = (e) => chay(async () => { const f = lay(); if (f.kt < f.bd) throw new Error('Giờ kết thúc trước giờ bắt đầu'); const bd_ = f.bd.replace('T', ' '), kt_ = f.kt.replace('T', ' ');
           const r = await API.goi('ghi', { bang: 'SuKien', dong: { 'Mã SK': '', 'Tên': f.ten, 'Loại': f.loai, 'Bắt đầu': bd_, 'Kết thúc': kt_, 'Mã vị trí': f.vt.ma || '', 'Vị trí khác': f.vt.ma ? '' : f.vt.ten || '', 'Số khách': f.sk || '', 'Yêu cầu': f.yc || '', 'Nguồn tin': f.ng || '', 'File đính kèm': file || '', 'Đội phụ trách': f.doi, 'Ảnh trước tiệc': '', 'Ảnh sau tiệc': '', 'Trạng thái': 'Sắp tới' } });
-          if (o.querySelector('#phieu').checked) await API.goi('phieu.tao', { loai: 'Chuẩn bị sự kiện: ' + f.ten, nhom: 'Sự kiện', muc: 'Cao', vt: f.vt.ma || '', vtKhac: f.vt.ma ? '' : f.vt.ten, giao: f.doi, nguon: 'Sự kiện', moTa: [f.yc, `Sự kiện ${G.gioVN(bd_)}`, f.sk ? f.sk + ' khách' : ''].filter(Boolean).join(' · '), anh: [], han: G.congNgay(bd_.slice(0, 10), -1) }).catch((er) => bao('Đã lưu sự kiện, chưa tạo được phiếu: ' + er.message, true));
+          if (o.querySelector('#phieu').checked) await API.goi('phieu.tao', { loai: 'Chuẩn bị sự kiện: ' + f.ten, nhom: 'Sự kiện', muc: 'Cao', vt: f.vt.ma || '', vtKhac: f.vt.ma ? '' : f.vt.ten, giao: f.doi, nguon: 'Sự kiện', maSK: (r && r['Mã SK']) || '', moTa: [f.yc, `Sự kiện ${G.gioVN(bd_)}`, f.sk ? f.sk + ' khách' : ''].filter(Boolean).join(' · '), anh: [], han: G.congNgay(bd_.slice(0, 10), -1) }).catch((er) => bao('Đã lưu sự kiện, chưa tạo được phiếu: ' + er.message, true));
           bao('Đã lưu ' + f.ten + (r && r['Mã SK'] ? ' (' + r['Mã SK'] + ')' : '')); tiep(); }, e.target); }); };
     ve();
   }

@@ -57,7 +57,16 @@
         const doi = {}; Object.keys(moi).forEach((k) => { if (String(moi[k] || '') !== String(s[k] || '')) doi[k] = moi[k]; });
         if (!Object.keys(doi).length) throw new Error('Chưa đổi gì');
         await API.goi('sua', { bang: 'SuKien', khoa: { 'Mã SK': s['Mã SK'] }, doi, lyDo: o.querySelector('#lyDo').value.trim() || 'Trưởng bộ phận sửa sự kiện' });
-        dong(); document.querySelectorAll('.lop-phu').forEach((x) => x.remove()); bao('Đã sửa sự kiện'); G.taiLai(); }, e.target);
+        /* đồng bộ phiếu "Chuẩn bị sự kiện" đang mở của sự kiện này (tên, yêu cầu, giờ, số khách, đội, hạn) */
+        let soPhieu = 0; try { const ds = ((await API.goi('docNhieu', { ds: [{ bang: 'Phieu', moi: true }] })) || {}).Phieu || [];
+          const ten0 = 'Chuẩn bị sự kiện: ' + (s['Tên'] || ''); const sau = Object.assign({}, s, doi);
+          for (const p of ds.filter((x) => (x['Mã sự kiện'] === s['Mã SK'] || x['Loại lỗi'] === ten0) && !['Đã duyệt', 'Đã đóng', 'Hủy'].includes(x['Trạng thái']))) {
+            const bd = String(sau['Bắt đầu'] || ''); const d2 = { 'Loại lỗi': 'Chuẩn bị sự kiện: ' + sau['Tên'], 'Mô tả': [sau['Yêu cầu'], bd ? 'Sự kiện ' + (G.gioVN ? G.gioVN(bd) : bd) : '', sau['Số khách'] ? sau['Số khách'] + ' khách' : ''].filter(Boolean).join(' · '), 'Mã sự kiện': s['Mã SK'] };
+            if (doi['Đội phụ trách']) d2['Giao cho'] = doi['Đội phụ trách']; if (doi['Bắt đầu'] && bd) d2['Hạn'] = G.congNgay(bd.slice(0, 10), -1) + ' 16:00';
+            if (doi['Mã vị trí'] != null) { d2['Mã vị trí'] = doi['Mã vị trí']; d2['Vị trí khác'] = doi['Vị trí khác'] || ''; }
+            const that = {}; Object.keys(d2).forEach((k) => { if (String(d2[k] || '') !== String(p[k] || '')) that[k] = d2[k]; });
+            if (Object.keys(that).length) { await API.goi('sua', { bang: 'Phieu', khoa: { 'Mã phiếu': p['Mã phiếu'] }, doi: that, lyDo: 'Đồng bộ theo sự kiện đã sửa' }); soPhieu++; } } } catch (er) { console.warn(er); }
+        dong(); document.querySelectorAll('.lop-phu').forEach((x) => x.remove()); bao('Đã sửa sự kiện' + (soPhieu ? ` và cập nhật ${soPhieu} phiếu chuẩn bị` : '')); G.taiLai(); }, e.target);
     }, true);
   };
 })();
