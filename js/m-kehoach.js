@@ -55,11 +55,16 @@
         o.querySelector('#l1').onclick = luu('Ảnh trước tiệc', a1); o.querySelector('#l2').onclick = luu('Ảnh sau tiệc', a2);
       }, true); }; });
     const b = m.querySelector('#moi');
-    if (b) b.onclick = () => hop('Tạo sự kiện', '<div id="f"></div><button class="nut chinh rong" id="l">Lưu</button>', (o, dong) => {
+    if (b) b.onclick = () => hop('Tạo sự kiện', '<div id="f"></div><label class="o" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="phieu" checked style="width:20px;height:20px"> Tạo phiếu chuẩn bị (hạn 16:00 ngày trước sự kiện)</label><button class="nut chinh rong" id="l">Lưu</button>', (o, dong) => {
       const lay = G.form(o.querySelector('#f'), [{ k: 'ten', nhan: 'Tên sự kiện', loai: 'chu', bb: true }, { k: 'loai', nhan: 'Loại', loai: 'chips', ds: S.dm.loaiSuKien, bb: true },
         { k: 'bd', nhan: 'Bắt đầu', loai: 'ngaygio', bb: true }, { k: 'kt', nhan: 'Kết thúc', loai: 'ngaygio', bb: true }, { k: 'vt', nhan: 'Vị trí', loai: 'vitri', bb: true }, { k: 'sk', nhan: 'Số khách', loai: 'so' },
         { k: 'yc', nhan: 'Yêu cầu', loai: 'mota' }, { k: 'ng', nhan: 'Nguồn tin', loai: 'chips', ds: ['Sales', 'Marketing', 'F&B', 'Khác'] }, { k: 'doi', nhan: 'Đội phụ trách', loai: 'chips', ds: ['Đội cơ động', 'Đội khu vực', 'Nhân viên nội bộ'], bb: true }]);
-      o.querySelector('#l').onclick = (e) => chay(async () => { const v = lay(); if (v.kt < v.bd) throw new Error('Giờ kết thúc trước giờ bắt đầu'); await API.goi('ghi', { bang: 'SuKien', dong: { 'Mã SK': '', 'Tên': v.ten, 'Loại': v.loai, 'Bắt đầu': v.bd, 'Kết thúc': v.kt, 'Mã vị trí': v.vt.ma || '', 'Vị trí khác': v.vt.ma ? '' : v.vt.ten, 'Số khách': v.sk, 'Yêu cầu': v.yc, 'Nguồn tin': v.ng, 'Đội phụ trách': v.doi, 'Trạng thái': 'Sắp diễn ra' } }); dong(); bao('Đã tạo sự kiện. App tự nhắc T–3, T–1, ảnh trước và sau tiệc.'); G.taiLai(); }, e.target);
+      o.querySelector('#l').onclick = (e) => chay(async () => { const v = lay(); if (v.kt < v.bd) throw new Error('Giờ kết thúc trước giờ bắt đầu'); const r = await API.goi('ghi', { bang: 'SuKien', dong: { 'Mã SK': '', 'Tên': v.ten, 'Loại': v.loai, 'Bắt đầu': v.bd, 'Kết thúc': v.kt, 'Mã vị trí': v.vt.ma || '', 'Vị trí khác': v.vt.ma ? '' : v.vt.ten, 'Số khách': v.sk, 'Yêu cầu': v.yc, 'Nguồn tin': v.ng, 'Đội phụ trách': v.doi, 'Trạng thái': 'Sắp diễn ra' } });
+        /* 12/12: nút "+ Tạo sự kiện" trước đây không tạo phiếu chuẩn bị (chỉ luồng tạo từ ảnh/file mới tạo) → nay tạo giống nhau */
+        let coPhieu = false; if (o.querySelector('#phieu') && o.querySelector('#phieu').checked) { try { const bd = String(v.bd || ''); const han = G.congNgay(bd.slice(0, 10), -1) + ' 16:00';
+          const kp = await API.goi('phieu.tao', { loai: 'Chuẩn bị sự kiện: ' + v.ten, nhom: 'Sự kiện', muc: 'Cao', vt: v.vt.ma || '', vtKhac: v.vt.ma ? '' : v.vt.ten, giao: v.doi, nguon: 'Sự kiện', maSK: (r && r['Mã SK']) || '', moTa: [v.yc, 'Sự kiện ' + (G.gioVN ? G.gioVN(bd) : bd), v.sk ? v.sk + ' khách' : ''].filter(Boolean).join(' · '), anh: [], han: G.congNgay(bd.slice(0, 10), -1) });
+          if (kp && kp.ma) await API.goi('sua', { bang: 'Phieu', khoa: { 'Mã phiếu': kp.ma }, doi: { 'Hạn': han }, lyDo: 'Hạn chuẩn bị: trước ngày sự kiện' }); coPhieu = true; } catch (er) { bao('Đã lưu sự kiện, chưa tạo được phiếu: ' + er.message, true); } }
+        dong(); bao('Đã tạo sự kiện' + (coPhieu ? ' và phiếu chuẩn bị' : '') + '. App tự nhắc T–3, T–1, ảnh trước và sau tiệc.'); G.taiLai(); }, e.target);
     });
   } };
 
