@@ -69,18 +69,35 @@
           dong(); bao('Đã gửi yêu cầu làm lại · người làm nhận phiếu'); }, e.target); }); }; });
   }
 
+  /* 12/12: ảnh từ các màn KHÔNG nằm trong ô Việc (phun thuốc, định kỳ, tăng ca, phiếu, dịch hại…) — trước đây Ảnh trong ngày bỏ sót */
+  const THEM = [['NhatKyPhunBon', 'Phun thuốc / phân bón', '#/phunbon'], ['TienDoViec', 'Định kỳ – tiến độ', '#/dinhky'], ['TangCa', 'Tăng ca', ''], ['DuyetCong', 'Duyệt công', ''],
+    ['Phieu', 'Phiếu công việc', '#/phieu'], ['DichHai', 'Dịch hại', ''], ['DichHaiCapNhat', 'Dịch hại – cập nhật', ''], ['DeXuatThuoc', 'Đề xuất thuốc', ''], ['SoTrongCay', 'Sổ trồng cây', '#/sotrongcay'],
+    ['SuKien', 'Sự kiện', ''], ['DiemDanh', 'Điểm danh', ''], ['ChamDiem', 'Chấm điểm', ''], ['BatThuong', 'Cây nội thất bất thường', ''], ['MayHong', 'Báo máy hỏng', ''], ['SuaChuaMay', 'Sửa chữa máy', ''],
+    ['KhoGiaoDich', 'Kho vật tư', ''], ['DungCuMuon', 'Mượn dụng cụ', ''], ['CayDacBietCS', 'Cây đặc biệt', ''], ['KubotaLuot', 'Xe Kubota', ''], ['BaoTriMay', 'Bảo trì máy', '']];
+  const trongNgay = (r, ngay) => r['Ngày'] === ngay || Object.keys(r).some((c) => /^(Giờ|Lúc|Ngày|Bắt đầu)/.test(c) && typeof r[c] === 'string' && r[c].startsWith(ngay));
+  const aiCua = (ds) => [...new Set(ds.map((r) => r['Người ghi'] || r['Người tạo'] || r['Người báo'] || r['Người duyệt'] || r['Người cập nhật'] || r['Người tick'] || '').filter(Boolean))].join(', ');
+  G.anhTrongNgay = async (ngay) => { ngay = ngay || hn();
+    const [tt, d] = await Promise.all([G.trangThaiHomNay(ngay).catch(() => ({})), G.docNhieu(THEM.map(([b]) => (((window.GL_SB_COT || {})[b] || []).includes('Ngày') && b !== 'Phieu' ? { bang: b, loc: { 'Ngày': ngay } } : { bang: b, gioiHan: 500 }))).catch(() => ({}))]);
+    const nhom = []; const da = new Set();
+    const them = (k, ten, ds, link, nb) => { const anh = G.anhCua(ds).filter((a) => a.url && !da.has(a.url) && da.add(a.url)); if (anh.length) nhom.push({ k, ten, ds, anh, link, ai: aiCua(ds), nb }); };
+    Object.keys(tt).forEach((k) => them(k, tenViec(k), tt[k].ds, '#/xemviec/' + encodeURIComponent(k) + '/' + ngay, /^nb\//.test(k)));
+    THEM.forEach(([b, ten, link]) => { const ds = (d[b] || []).filter((r) => trongNgay(r, ngay)); const nb = ds.filter((r) => G.phamVi && G.phamVi(b, r) === 'NB'); const pqc = ds.filter((r) => !nb.includes(r));
+      them('x/' + b, ten, pqc, link, false); them('x/' + b + '/nb', ten, nb, link, true); });
+    return nhom; };
+
   /* ---------- Ảnh trong ngày cho cả bộ phận (mục 77) ---------- */
   G.man.anhngay = { ten: 'Ảnh trong ngày', ic: 'chup_anh', nhom: 'Theo dõi', /* 10/12: hai tổ trưởng và anh Pháp cũng xem được */ ph: () => G.q('homnay') >= 3 || ['Tổ trưởng', 'Quản lý nhà thầu'].includes(S.u && S.u.nhom), cap: 1, fn: async (ngay) => {
     ngay = ngay || hn(); const loc = G.man.anhngay.loc || 'tat';
     const m = G.khung('📷 Ảnh trong ngày', G.thu(new Date(ngay)) + ', ' + G.ngayVN(ngay), '#/');
-    const tt = await G.trangThaiHomNay(ngay).catch(() => ({}));
-    const nhom = (k) => (/^nb\//.test(k) ? 'Nội bộ' : 'Nhà thầu');
-    const ks = Object.keys(tt).filter((k) => G.anhCua(tt[k].ds).length && (loc === 'tat' || nhom(k) === loc));
-    const tong = ks.reduce((a, k) => a + G.anhCua(tt[k].ds).length, 0);
+    const ds0 = await G.anhTrongNgay(ngay).catch(() => []);
+    const nhom = ds0.filter((g) => loc === 'tat' || (g.nb ? 'Nội bộ' : 'Nhà thầu') === loc);
+    const tong = nhom.reduce((a, g) => a + g.anh.length, 0); const nguoi = new Set(nhom.flatMap((g) => g.ai.split(', ').filter(Boolean)));
+    const fig = (a) => `<figure><img src="${esc(a.url)}" alt="" loading="lazy" onclick="GL.phongAnh(this.src)"><figcaption>${esc(String(a.r['Người ghi'] || a.r['Người tạo'] || a.r['Người báo'] || '').split(' ').pop())}</figcaption></figure>`;
     m.innerHTML = `<div class="hang" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><input type="date" id="ng" value="${ngay}" style="max-width:180px"><div class="chon">${[['tat', 'Tất cả'], ['Nội bộ', 'Nội bộ'], ['Nhà thầu', 'Nhà thầu']].map(([a, b]) => `<button data-l="${a}" class="${loc === a ? 'dang' : ''}">${b}</button>`).join('')}</div></div>
-      <p class="mo">${tong} ảnh · ${ks.length} việc</p>
-      ${ks.map((k) => `<div class="the"><div class="hang" style="justify-content:space-between"><b>${esc(tenViec(k))}</b><a class="nut nho" href="#/xemviec/${encodeURIComponent(k)}/${ngay}">Xem từng lần ghi ›</a></div><div class="mo">${esc(G.klViec(k, tt[k].ds))} · ${esc(tt[k].ai)}</div>
-        <div class="xv-anh">${G.anhCua(tt[k].ds).slice(0, 12).map((a) => `<figure><img src="${esc(a.url)}" alt="" loading="lazy" onclick="GL.phongAnh(this.src)"><figcaption>${esc(String(a.r['Người ghi'] || '').split(' ').pop())}</figcaption></figure>`).join('')}</div></div>`).join('') || '<div class="the mo">Chưa có ảnh nào trong ngày.</div>'}`;
+      <p class="mo">${tong} ảnh · ${nhom.length} việc · ${nguoi.size} người</p>
+      ${nhom.map((g, i) => `<div class="the"><div class="hang" style="justify-content:space-between"><b>${esc(g.ten)} <span class="mo">· ${g.anh.length} ảnh</span></b>${g.link ? `<a class="nut nho" href="${g.link}">${g.k.startsWith('x/') ? 'Mở ›' : 'Xem từng lần ghi ›'}</a>` : ''}</div><div class="mo">${g.k.startsWith('x/') ? '' : esc(G.klViec(g.k, g.ds)) + ' · '}${esc(g.ai)}</div>
+        <div class="xv-anh">${g.anh.slice(0, 24).map(fig).join('')}</div>${g.anh.length > 24 ? `<button class="nut nho rong" data-them="${i}" style="margin-top:6px">Xem thêm ${g.anh.length - 24} ảnh</button>` : ''}</div>`).join('') || '<div class="the mo">Chưa có ảnh nào trong ngày.</div>'}`;
+    m.querySelectorAll('[data-them]').forEach((b) => { b.onclick = () => { const g = nhom[+b.dataset.them]; b.previousElementSibling.innerHTML = g.anh.map(fig).join(''); b.remove(); }; });
     m.querySelector('#ng').onchange = (e) => { location.hash = '#/anhngay/' + e.target.value; };
     m.querySelectorAll('[data-l]').forEach((b) => { b.onclick = () => { G.man.anhngay.loc = b.dataset.l; G.taiLai(); }; });
   } };
@@ -107,7 +124,7 @@
   const tqFn = G.man[''] && G.man[''].fn;
   if (tqFn) G.man[''].fn = async (...a) => {
     await tqFn(...a); if (!G.laAnhVu()) return; const m = document.getElementById('noiDung'); if (!m) return;
-    const tt = await G.trangThaiHomNay().catch(() => ({})); const n = Object.values(tt).reduce((x, y) => x + G.anhCua(y.ds).length, 0);
+    const n = (await G.anhTrongNgay().catch(() => [])).reduce((x, g) => x + g.anh.length, 0);
     m.querySelectorAll('.vao-anh').forEach((x) => x.remove());
     G.oNhanh(m).insertAdjacentHTML('afterbegin', `<a class="the vao-anh" href="#/anhngay"><b>📷 Ảnh hôm nay</b><span class="mo">${n} ảnh · xem nhanh theo việc, theo người</span></a>`);
   };
