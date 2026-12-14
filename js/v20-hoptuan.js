@@ -36,7 +36,7 @@
     [/^Trồng cây/, 3, 'sotrongcay'], [/^Vườn ươm/, 4, 'vuonuom'], [/^Phun|^Bón/, 2, 'phunbon'], [/^Vận chuyển/, 6, 'vanchuyen'], [/^Việc phát sinh/, 0, ''], [/./, 1, '']];
   const nhomDK = (maV) => (/^DV(09|10|11)$/.test(maV) ? 1 : 2);
   async function tongHop(ph, doi) {
-    const th = await G.tongHopTuan(ph.baoCao.tu, { pqc: true, doi, haiMat: true, tatCa: true });
+    const th = await G.tongHopTuan(ph.baoCao.tu, { pqc: true, doi, tatCa: true });
     const kq = { ph, doi, th, thieu: (th.thieu || []).slice() };
     const d = await G.docNhieu([{ bang: 'KeHoachTuan', loc: { 'Tuần': [ph.doiChieu.tu, ph.baoCao.tu, ph.keHoach.tu] } }, { bang: 'HoanViec', gioiHan: 3000 }, { bang: 'Phieu', gioiHan: 2000 },
       { bang: 'ViecPhatSinh', loc: { 'Ngày': { tu: ph.baoCao.tu, den: ph.baoCao.den } } }, { bang: 'NhacNho', gioiHan: 1500 }, { bang: 'DuaVaoHop', gioiHan: 800 }, { bang: 'KhoKhan', loc: { 'Ngày': { tu: ph.baoCao.tu, den: cn(ph.baoCao.den, 1) } } },
