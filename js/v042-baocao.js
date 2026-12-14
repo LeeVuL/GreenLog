@@ -68,6 +68,7 @@
     const p = a.filter((x) => x != null && x !== '').map((x) => decodeURIComponent(String(x))).join('/');
     if (!p) return danhSach();
     const b = BC.find((x) => x.k === p); if (!b) return danhSach();
+    if (G.veCTV) return G.veCTV(b); /* 0.19 (yêu cầu 6): giao diện chi tiết công việc dùng chung */
     const st = G.man.bcviec.st = G.man.bcviec.st || { ky: 'thang' }; const [tu, den] = khoang(st.ky, st.tu, st.den);
     const m = G.khung('📊 ' + b.ten, `${G.ngayVN(tu)} → ${G.ngayVN(den)}`, '#/bcviec');
     m.innerHTML = '<div class="the mo">Đang tổng hợp…</div>';
