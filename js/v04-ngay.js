@@ -83,8 +83,12 @@
       for (const g of gv) {
         await API.goi('sua', { bang: 'GiaoViecNgay', khoa: { 'Mã': g['Mã'] }, doi: { 'Trạng thái': st[g['Mã']], 'Lý do': g._ly || '', 'Giờ cập nhật': API.bayGio() } });
         const [loai, maN] = String(g['Mã nguồn']).split(':');
-        if (loai === 'KHT' && st[g['Mã']] === 'Xong') await API.goi('sua', { bang: 'KeHoachTuan', khoa: { 'Mã KHT': maN }, doi: { 'Trạng thái': 'Hoàn thành', 'Ngày xong': hn() } }).catch(() => {});
-        if (loai === 'KHT' && st[g['Mã']] === 'Chưa làm') await API.goi('ghi', { bang: 'HoanViec', dong: { 'Mã': G.ma('HV'), 'Ngày': '', 'Tuần': G.thu2(), 'Mã KHT': maN, 'Nội dung': g['Nội dung'], 'Đội': doi, 'Lý do': g._ly || 'Khác', 'Làm bù': G.congNgay(hn(), 1), 'Ghi chú': 'Từ chốt ngày', 'Người ghi': '' } }).catch(() => {});
+        /* 15/12: chốt ca chỉ kết thúc phần việc NGÀY đó. Việc định kỳ theo cụm (có Mã việc) không bị đóng cả tuần, không tạo hoãn mỗi ngày;
+           kết quả tuần do nhật ký tự tổng hợp. Việc đơn lẻ (không Mã việc) vẫn đóng như cũ. */
+        const khtG = loai === 'KHT' ? ((await G.doc('KeHoachTuan', { 'Mã KHT': maN }).catch(() => []))[0] || {}) : {}; const theoCum = !!(khtG['Mã việc'] || khtG['Cụm']);
+        if (loai === 'KHT' && theoCum && st[g['Mã']] === 'Xong') await API.goi('sua', { bang: 'KeHoachTuan', khoa: { 'Mã KHT': maN }, doi: { 'Hoạt động gần nhất': hn() } }).catch(() => {});
+        if (loai === 'KHT' && !theoCum && st[g['Mã']] === 'Xong') await API.goi('sua', { bang: 'KeHoachTuan', khoa: { 'Mã KHT': maN }, doi: { 'Trạng thái': 'Hoàn thành', 'Ngày xong': hn() } }).catch(() => {});
+        if (loai === 'KHT' && !theoCum && st[g['Mã']] === 'Chưa làm') await API.goi('ghi', { bang: 'HoanViec', dong: { 'Mã': G.ma('HV'), 'Ngày': '', 'Tuần': G.thu2(), 'Mã KHT': maN, 'Nội dung': g['Nội dung'], 'Đội': doi, 'Lý do': g._ly || 'Khác', 'Làm bù': G.congNgay(hn(), 1), 'Ghi chú': 'Từ chốt ngày', 'Người ghi': '' } }).catch(() => {});
         if (loai === 'NN' && st[g['Mã']] === 'Xong') await API.goi('sua', { bang: 'NhacNho', khoa: { 'Mã': maN }, doi: { 'Trạng thái': 'Đã xong', 'Xử lý': 'Xong trong ngày ' + G.ngayVN(hn()) } }).catch(() => {});
       }
       const tt = `${gv.filter((g) => st[g['Mã']] === 'Xong').length}/${gv.length} việc xong`;

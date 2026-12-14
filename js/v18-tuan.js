@@ -24,13 +24,16 @@
   };
 
   /* ---------- việc định kỳ theo cụm ---------- */
-  function dinhKy(ticks, kh, t, tt) {
-    const tickCo = (den0) => ticks.some((r) => { const n = ngayTick(r); return n && n >= G.congNgay(den0, -6) && n <= den0; });
-    const coTruoc = tickCo(tt.den);
+  function dinhKy(ticks, kh, t, tt, opt) {
+    opt = opt || {};
+    /* 15/12: 'có dữ liệu tuần đối chiếu' xét riêng TỪNG việc, không suy từ việc khác */
+    const tickCo = (maV, den0) => ticks.some((r) => { if (r['Mã việc'] !== maV) return false; const n = ngayTick(r); return n && n >= G.congNgay(den0, -6) && n <= den0; });
     const viecs = [...new Set(ticks.map((r) => r['Mã việc']).concat(kh.filter((x) => x['Mã việc']).map((x) => x['Mã việc'])))].filter(Boolean);
     const out = [];
     viecs.forEach((maV) => {
-      const dsVT = (G.dsVT(maV) || []).filter((v) => v.ap !== 'Không'); if (!dsVT.length) return;
+      const coTruoc = tickCo(maV, tt.den);
+      /* họp tuần: opt.haiMat → căn villa xong khi đủ mặt trước + mặt sau (không đòi hông; dữ liệu hông vẫn giữ) */
+      const dsVT = (G.dsVT(maV) || []).filter((v) => v.ap !== 'Không' && !(opt.haiMat && G.laVilla(v) && G.mat && G.mat(v.ten) === 'Hông')); if (!dsVT.length) return;
       const donVi = (v) => (G.laVilla(v) ? v.kv : v.ma);
       /* hoàn tất của từng vị trí trong 1 đợt: lần Xong ĐẦU TIÊN (làm thêm lần 2 không cộng) */
       const xongVT = (kyTen) => { const o = {}; ticks.filter((r) => r['Mã việc'] === maV && r['Kỳ'] === kyTen && ttTick(r) === 'Xong').forEach((r) => { const n = ngayTick(r); if (n && (!o[r['Mã vị trí']] || n < o[r['Mã vị trí']])) o[r['Mã vị trí']] = n; }); return o; };
@@ -50,12 +53,12 @@
         const hd = ticks.filter((r) => r['Mã việc'] === maV && vtCum.has(r['Mã vị trí']) && (() => { const n = String(r['Ngày'] || r['Bắt đầu'] || '').slice(0, 10); return n >= t.tu && n <= t.den; })());
         const dang = [...new Set(hd.map((r) => donVi(G.vt(r['Mã vị trí']) || { kv: '', ma: r['Mã vị trí'] })))].filter((u) => !nay.includes(u) && !(dvL[u] && dvL[u] <= t.den));
         const dk = kh.some((x) => x['Mã việc'] === maV && (x['Cụm'] === cum || vts.some((v) => String(x['Mã vị trí'] || '').split(',').includes(v.ma))) && (x['Tuần'] === t.tu));
-        if (!nay.length && !truoc.length && !dang.length && !dk) return;
+        if (!opt.tatCa && !nay.length && !truoc.length && !dang.length && !dk) return;
         const ten = laV ? (u) => 'V' + G.soVilla(u) : (u) => (G.vt(u) || {}).ten || u;
         const gon = (us) => { if (!laV) return us.map(ten).join(', '); const so = us.map((u) => G.soVilla(u)).sort((a, b) => a - b); const kq = []; let a = so[0], b = so[0];
           for (let i = 1; i <= so.length; i++) { if (so[i] === b + 1) b = so[i]; else { kq.push(a === b ? 'V' + a : `V${a}–${b}`); a = so[i]; b = so[i]; } } return kq.join(', '); };
         out.push({ loai: 'Định kỳ', viec: (G.dvTen ? G.dvTen(maV) : maV), maV, kv: cum, dv, nay: nay.length, truoc: truoc.length, coTruoc, luyKe: luyKe.length, tong: units.length, dot: kyN.ten,
-          chiTiet: nay.length ? 'Xong: ' + gon(nay) : '', dangLam: dang.length ? `Đang làm ${dang.length} ${dv}: ${gon(dang)}` : '', dk,
+          dangDS: dang, conLai: units.length - luyKe.length, chiTiet: nay.length ? 'Xong: ' + gon(nay) : '', dangLam: dang.length ? `Đang làm ${dang.length} ${dv}: ${gon(dang)}` : '', dk,
           cau: G.cauSoSanh(nay.length, truoc.length, coTruoc, dv) + ` Lũy kế đợt này ${luyKe.length}/${units.length} ${dv}.` });
       });
     });
@@ -67,22 +70,22 @@
     { bang: 'VanChuyen', viec: (r) => 'Vận chuyển · ' + (r['Nhóm'] || r['Loại hàng'] || 'khác'), kv: (r) => r['Đội'] || 'Chung', dv: () => 'chuyến', gt: (r) => num(r['Số chuyến']) },
     { bang: 'NhatKyPhunBon', ngay: 'Ngày giờ', viec: (r) => r[LOAI_PB] || 'Phun, bón', kv: cumCua, dv: () => 'bình', gt: (r) => num(r['Số bình']) },
     { bang: 'ViecHangNgay', viec: (r) => (G.dvTen ? G.dvTen(r['Mã việc']) : r['Mã việc']), kv: (r) => r['Cụm'] || cumCua(r), dv: () => 'lượt', gt: () => 1 },
-    { bang: 'ViecPhatSinh', viec: (r) => 'Việc phát sinh' + (r['Loại việc'] ? ' · ' + r['Loại việc'] : ''), kv: cumCua, dv: () => 'giờ', gt: (r) => num(r['Số giờ']) },
+    { bang: 'ViecPhatSinh', viec: (r) => 'Việc phát sinh' + (r['Loại việc'] ? ' · ' + r['Loại việc'] : ''), kv: cumCua, dv: () => 'việc', gt: () => 1 },
     { bang: 'VuonUom', viec: (r) => 'Vườn ươm · ' + (r['Loại ghi'] || r['Việc'] || ''), kv: (r) => r['Vườn ươm'] || 'Vườn ươm', dv: (r) => String(r['ĐVT'] || 'cây').toLowerCase(), gt: (r) => num(r['Số lượng']), bo: (r) => !+num(r['Số lượng']) },
     { bang: 'SoTrongCay', ngay: 'Thời gian', viec: () => 'Trồng cây', kv: (r) => r['Khu vực'] || cumCua(r), dv: (r) => String(r['ĐVT'] || 'cây').toLowerCase(), gt: (r) => num(r['Số lượng']) },
     { bang: 'VeSinhBien', viec: () => 'Vệ sinh bãi biển', kv: () => 'Bãi biển', dv: () => 'kg rác', gt: (r) => num(r['kg rác']), nb: true },
     { bang: 'RacHuuCo', viec: () => 'Thu gom rau củ làm compost', kv: () => 'Bếp, bar', dv: () => 'kg', gt: (r) => num(r['kg rác thu gom']), nb: true },
     { bang: 'ThuHoach', viec: () => 'Thu hoạch Vị Garden', kv: () => 'Vị Garden', dv: () => 'kg', gt: (r) => num(r['kg']), nb: true },
   ];
-  function khoiLuong(d, t, tt, pqc) {
+  function khoiLuong(d, t, tt, pqc, opt) {
     const out = []; const kyN = API.ky(t.den);
     KL.forEach((k) => { if (pqc && k.nb) return; let ds = d[k.bang] || []; if (pqc && G.locPQC) ds = G.locPQC(k.bang, ds); const c = k.ngay || 'Ngày';
       const ng = (r) => String(r[c] || '').slice(0, 10); ds = ds.filter((r) => !(k.bo && k.bo(r)));
-      const coTruoc = ds.some((r) => ng(r) >= tt.tu && ng(r) <= tt.den);
+      if (opt && opt.doi && G.doiCuaDong) ds = ds.filter((r) => G.doiCuaDong(k.bang, r) === opt.doi);
       const nhom = {}; ds.forEach((r) => { const n = ng(r); if (!n || n < kyN.tu && n < tt.tu) return; const key = [k.viec(r), k.kv(r), k.dv(r)].join('|'); const g = nhom[key] = nhom[key] || { nay: 0, truoc: 0, luyKe: 0 }; const v = k.gt(r);
-        if (n >= t.tu && n <= t.den) g.nay += v; if (n >= tt.tu && n <= tt.den) g.truoc += v; if (n >= kyN.tu && n <= t.den) g.luyKe += v; });
+        if (n >= t.tu && n <= t.den) g.nay += v; if (n >= tt.tu && n <= tt.den) { g.truoc += v; g.coTruoc = true; } if (n >= kyN.tu && n <= t.den) g.luyKe += v; });
       Object.keys(nhom).forEach((key) => { const g = nhom[key]; if (!g.nay && !g.truoc) return; const [viec, kv, dv] = key.split('|');
-        out.push({ loai: 'Khối lượng', viec, kv, dv, nay: g.nay, truoc: g.truoc, coTruoc, luyKe: g.luyKe, dot: kyN.ten, cau: G.cauSoSanh(g.nay, g.truoc, coTruoc, dv) + ` Lũy kế kỳ ${kyN.ten} ${vn(g.luyKe)} ${dv}.` }); });
+        const coTruoc = g.coTruoc; out.push({ loai: 'Khối lượng', viec, kv, dv, nay: g.nay, truoc: g.truoc, coTruoc, luyKe: g.luyKe, dot: kyN.ten, cau: G.cauSoSanh(g.nay, g.truoc, coTruoc, dv) + ` Lũy kế kỳ ${kyN.ten} ${vn(g.luyKe)} ${dv}.` }); });
     });
     return out.sort((a, b) => a.viec.localeCompare(b.viec, 'vi') || a.kv.localeCompare(b.kv, 'vi'));
   }
@@ -93,11 +96,12 @@
     const kyA = API.ky(tt.tu).tu < API.ky(t.den).tu ? API.ky(tt.tu).tu : API.ky(t.den).tu; const loc = { 'Ngày': { tu: kyA, den: t.den } };
     const d = await G.docNhieu([{ bang: 'TickDinhKy', gioiHan: 20000 }, { bang: 'KeHoachTuan', gioiHan: 5000 }, { bang: 'VanChuyen', loc }, { bang: 'NhatKyPhunBon', loc: { 'Ngày giờ': { tu: kyA, den: t.den + ' 99' } } },
       { bang: 'ViecHangNgay', loc }, { bang: 'ViecPhatSinh', loc }, { bang: 'VuonUom', loc }, { bang: 'SoTrongCay', loc: { 'Thời gian': { tu: kyA, den: t.den + ' 99' } } }, { bang: 'VeSinhBien', loc }, { bang: 'RacHuuCo', loc }, { bang: 'ThuHoach', loc }]);
+    const thieu = (d._thieu || []).slice(); /* nguồn tải lỗi hoặc chạm giới hạn: báo, không coi là 0 */
     Object.keys(d).forEach((k) => { d[k] = d[k] || []; });
     let ticks = d.TickDinhKy.filter((r) => { const n = String(r['Ngày'] || '').slice(0, 10); return n >= kyA && n <= t.den; }); let kh = d.KeHoachTuan;
     if (opt.pqc && G.locPQC) { ticks = G.locPQC('TickDinhKy', ticks); kh = G.locPQC('KeHoachTuan', kh); }
-    if (opt.doi) kh = kh.filter((x) => (x['Đội/Người'] || x['Đội']) === opt.doi);
-    return { t, tt, dinhKy: dinhKy(ticks, kh, t, tt), khoiLuong: khoiLuong(d, t, tt, opt.pqc) };
+    if (opt.doi) { kh = kh.filter((x) => (x['Đội/Người'] || x['Đội']) === opt.doi); if (G.doiCuaDong) ticks = ticks.filter((r) => G.doiCuaDong('TickDinhKy', r) === opt.doi); }
+    return { t, tt, thieu, dinhKy: dinhKy(ticks, kh, t, tt, opt), khoiLuong: khoiLuong(d, t, tt, opt.pqc, opt), _d: d };
   };
   const tieuDe = (th) => `Tuần ${G.ngayVN(th.t.tu).slice(0, 5)}–${G.ngayVN(th.t.den).slice(0, 5)} so với tuần ${G.ngayVN(th.tt.tu).slice(0, 5)}–${G.ngayVN(th.tt.den).slice(0, 5)}`;
   G.htmlTongHopTuan = (th, gon) => `<div class="the th-tuan"><div class="hang" style="gap:8px;flex-wrap:wrap"><h2 class="gian" style="margin:0">📈 Kết quả tuần · tự tổng hợp từ nhật ký</h2>${gon ? '' : '<button class="nut nho" data-thx="1">⬇ Xuất Excel</button>'}</div>

@@ -18,7 +18,10 @@
   G.ma = (p) => p + new Date().toISOString().slice(2, 10).replace(/-/g, '') + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
   const docDuoc = (x) => { const b = API.BANG[x.bang]; return b && q(b[0]) >= 1; };
   G.doc = async (bang, loc, gioiHan) => (docDuoc({ bang }) ? (await API.goi('docNhieu', { ds: [{ bang, loc, gioiHan }] }))[bang] || [] : []);
-  G.docNhieu = async (ds) => { const r = await API.goi('docNhieu', { ds: ds.filter(docDuoc) }); ds.forEach((x) => { if (!r[x.bang]) r[x.bang] = []; }); return r; };
+  G.docNhieu = async (ds) => { const r = await API.goi('docNhieu', { ds: ds.filter(docDuoc) });
+    /* 15/12: ghi lại nguồn tải lỗi / chạm giới hạn dòng để màn họp không coi là số 0 */
+    const thieu = []; ds.forEach((x) => { const k = x.ten || x.bang; if (!Array.isArray(r[k])) { if (docDuoc(x)) thieu.push(k); r[k] = []; } else if (x.gioiHan && r[k].length >= x.gioiHan) thieu.push(k + ' (chạm giới hạn ' + x.gioiHan + ' dòng)'); if (!r[x.bang]) r[x.bang] = []; });
+    try { Object.defineProperty(r, '_thieu', { value: thieu, enumerable: false }); } catch (e) { /* bỏ qua */ } return r; };
   G.congNgay = G.congNgay || ((d, n) => API.ngay(new Date(new Date(d).getTime() + n * 864e5)));
   G.laAnhVu = () => q('homnay') >= 3;
 

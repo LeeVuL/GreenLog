@@ -163,8 +163,10 @@
     o.querySelector('#l').onclick = (e) => chay(async () => { const v = lay(); const bu = v.bu === 'Chọn ngày' ? v.ngay : 'Tuần sau';
       await API.goi('ghi', { bang: 'HoanViec', dong: { 'Mã': G.ma('HV'), 'Ngày': '', 'Tuần': tuan, 'Mã KHT': x['Mã KHT'], 'Nội dung': x['Nội dung'], 'Đội': doi || x['Đội/Người'] || '', 'Lý do': v.ly, 'Làm bù': bu, 'Ghi chú': v.gc, 'Người ghi': '' } });
       await API.goi('sua', { bang: 'KeHoachTuan', khoa: { 'Mã KHT': x['Mã KHT'] }, doi: { 'Trạng thái': 'Hoãn' } });
-      const tuanSau = G.congNgay(tuan, 7); // tự chuyển sang kế hoạch tuần mới
-      await API.goi('ghi', { bang: 'KeHoachTuan', dong: { 'Mã KHT': '', 'Tuần': tuanSau, 'Nội dung': x['Nội dung'], 'Mã việc': x['Mã việc'] || '', 'Cụm': x['Cụm'] || '', 'Mã vị trí': x['Mã vị trí'] || '', 'Đội/Người': x['Đội/Người'] || doi, 'Từ ngày': v.bu === 'Chọn ngày' ? v.ngay : tuanSau, 'Hạn': G.congNgay(tuanSau, 6), 'Mức độ': x['Mức độ'] || 'Trung bình', 'Nguồn': 'Hoãn từ tuần ' + G.ngayVN(tuan).slice(0, 5), 'Trạng thái': 'Đăng ký' } }).catch(() => {});
+      /* 15/12: ngày làm bù thuộc tuần nào thì gắn tuần đó; đã có bản chuyển từ cùng Mã KHT thì không tạo bản thứ hai */
+      const tuanSau = v.bu === 'Chọn ngày' ? thu2(v.ngay) : G.congNgay(tuan, 7);
+      const daCo = (await G.doc('KeHoachTuan', { 'Tuần': tuanSau }).catch(() => [])).some((k) => k['Từ KHT'] === x['Mã KHT'] || (x['Mã việc'] && k['Mã việc'] === x['Mã việc'] && k['Cụm'] === x['Cụm'] && (k['Đội/Người'] || '') === (x['Đội/Người'] || doi) && k['Trạng thái'] !== 'Đã bỏ'));
+      if (!daCo) await API.goi('ghi', { bang: 'KeHoachTuan', dong: { 'Từ KHT': x['Mã KHT'], 'Mã KHT': '', 'Tuần': tuanSau, 'Nội dung': x['Nội dung'], 'Mã việc': x['Mã việc'] || '', 'Cụm': x['Cụm'] || '', 'Mã vị trí': x['Mã vị trí'] || '', 'Đội/Người': x['Đội/Người'] || doi, 'Từ ngày': v.bu === 'Chọn ngày' ? v.ngay : tuanSau, 'Hạn': G.congNgay(tuanSau, 6), 'Mức độ': x['Mức độ'] || 'Trung bình', 'Nguồn': 'Hoãn từ tuần ' + G.ngayVN(tuan).slice(0, 5), 'Trạng thái': 'Đăng ký' } }).catch(() => {});
       dong(); bao('Đã giải trình hoãn · tự chuyển sang kế hoạch tuần mới'); G.taiLai(); }, e.target);
   });
 
@@ -229,6 +231,7 @@
     return `<style>${css}</style>${s}`;
   }
 
+  G._hopCu = { bienBan: (...a) => bienBan(...a), soLieuTuan: (...a) => soLieuTuan(...a) };
   /* ---------- phun xong gặp mưa: phun lại cùng vị trí/công thức, thống kê hao do mưa (mục 35) ---------- */
   const pbFn = G.man.phunbon.fn;
   G.man.phunbon = Object.assign(G.man.phunbon, { fn: async (a, b) => {
