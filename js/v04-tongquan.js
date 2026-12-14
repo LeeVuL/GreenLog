@@ -46,7 +46,8 @@
     const dung = (ma) => { const t = G.dungNuoc((d.DongHoNuoc || []).filter((x) => x['Mã đồng hồ'] === ma)); const o = {}; Object.keys(t).forEach((n) => { if (trongKhoang(n, tu, den)) o[n] = t[n]; }); return o; }; // mục 94: bỏ ngày hỏng, thay mới tính lại
     const t1 = dung('DH01'), t2 = dung('DH02'); const ta = Object.values(t1).reduce((a, b) => a + b, 0), tt = Object.values(t2).reduce((a, b) => a + b, 0);
     out.nuoc = { so: ta, tong: tt, tyLe: tt ? Math.round(ta / tt * 100) : 0, phu: `Tái sử dụng ${so(ta, 0)} m³ chiếm tỷ lệ ${tt ? Math.round(ta / tt * 100) : 0}% · Tổng tưới ${so(tt, 0)} m³`, chuoi: t2,
-      dong: Object.keys(t2).sort().map((n) => ({ 'Ngày': n, 'Nước sau xử lý (m³)': t1[n] || 0, 'Tổng nước tưới (m³)': t2[n], 'Tái sử dụng (%)': t2[n] ? Math.round((t1[n] || 0) / t2[n] * 100) : 0 })), cot: ['Ngày', 'Nước sau xử lý (m³)', 'Tổng nước tưới (m³)', 'Tái sử dụng (%)'] };
+      bieuDo: [{ ten: '💧 Tổng nước tưới (đồng hồ DH02)', chuoi: t2, dv: 'm³', mau: '#2E86C1' }, { ten: '♻️ Nước tái sử dụng (sau xử lý, đồng hồ DH01)', chuoi: t1, dv: 'm³', mau: '#27AE60' }],
+      dong: [...new Set(Object.keys(t2).concat(Object.keys(t1)))].sort().map((n) => ({ 'Ngày': n, 'Nước sau xử lý (m³)': t1[n] || 0, 'Tổng nước tưới (m³)': t2[n] || 0, 'Tái sử dụng (%)': t2[n] ? Math.round((t1[n] || 0) / t2[n] * 100) : 0 })), cot: ['Ngày', 'Nước sau xử lý (m³)', 'Tổng nước tưới (m³)', 'Tái sử dụng (%)'] };
     // vườn ươm sân vườn: đã ươm / đã xuất
     const vu = (d.VuonUom || []).filter((r) => r['Vườn ươm'] === 'Vườn ươm cây bụi' && trongKhoang(r['Ngày'], tu, den));
     const uom = vu.filter((r) => r['Loại ghi'] === 'Ươm vào' || /Ươm mới/.test(r['Việc'])); const xuat = vu.filter((r) => r['Loại ghi'] === 'Xuất vườn' || /Xuất cây/.test(r['Việc']));
@@ -206,14 +207,20 @@
     const [tu, den] = stCT.khoang === 'tuy' ? [stCT.tu || G.dauThang(), stCT.den || hn()] : G.khoang(stCT.khoang);
     const bv = G.tinhBV(await G.taiBV(tu, den), tu, den); const x = bv[key];
     const soNgay = Math.round((new Date(den) - new Date(tu)) / 864e5) + 1; const theoThang = soNgay > 62;
-    const nhom = {}; Object.keys(x.chuoi).forEach((n) => { const kk = theoThang ? n.slice(0, 7) : n; nhom[kk] = (nhom[kk] || 0) + x.chuoi[n]; });
+    const gom = (ch) => { const o = {}; Object.keys(ch || {}).forEach((n) => { const kk = theoThang ? n.slice(0, 7) : n; o[kk] = (o[kk] || 0) + (+ch[n] || 0); }); return o; };
+    const nhom = gom(x.chuoi);
     const truc = []; if (theoThang) { for (let d = tu.slice(0, 7); d <= den.slice(0, 7); d = API.ngay(new Date(+d.slice(0, 4), +d.slice(5, 7), 1)).slice(0, 7)) truc.push(d); } else { for (let d = tu; d <= den; d = G.congNgay(d, 1)) truc.push(d); }
     const mx = Math.max(1, ...truc.map((t) => nhom[t] || 0));
     m.innerHTML = `<div class="chon">${[['ngay', 'Hôm nay'], ['thang', 'Từ đầu tháng'], ['ky', 'Kỳ 20→19'], ['nam', 'Từ đầu năm'], ['tuy', 'Tùy chọn']].map(([kk, t]) => `<button data-kh="${kk}" class="${stCT.khoang === kk ? 'dang' : ''}">${t}</button>`).join('')}</div>
       ${stCT.khoang === 'tuy' ? `<div class="luoi2" style="margin-bottom:10px"><label class="o"><span>Từ ngày</span><input type="date" id="tu" value="${tu}"></label><label class="o"><span>Đến ngày</span><input type="date" id="den" value="${den}"></label></div>` : ''}
       <div class="the"><div class="mo">${G.ngayVN(tu)} → ${G.ngayVN(den)}</div><div class="so-lon">${giaTri(b, x)}</div><div class="mo">${esc(x.phu || '')}</div>
-        <div class="bd-cot" style="margin-top:12px">${truc.map((t) => `<div title="${esc(t)}: ${so(nhom[t] || 0, 2)}" style="height:${Math.round((nhom[t] || 0) / mx * 100)}%"></div>`).join('')}</div>
-        <div class="bd-nhan"><span>${esc(theoThang ? truc[0] : G.ngayVN(truc[0]).slice(0, 5))}</span><span>${theoThang ? 'theo tháng' : 'theo ngày'}</span><span>${esc(theoThang ? truc[truc.length - 1] : G.ngayVN(truc[truc.length - 1]).slice(0, 5))}</span></div></div>
+        ${x.bieuDo ? '' : `<div class="bd-cot" style="margin-top:12px">${truc.map((t) => `<div title="${esc(t)}: ${so(nhom[t] || 0, 2)}" style="height:${Math.round((nhom[t] || 0) / mx * 100)}%"></div>`).join('')}</div>
+        <div class="bd-nhan"><span>${esc(theoThang ? truc[0] : G.ngayVN(truc[0]).slice(0, 5))}</span><span>${theoThang ? 'theo tháng' : 'theo ngày'}</span><span>${esc(theoThang ? truc[truc.length - 1] : G.ngayVN(truc[truc.length - 1]).slice(0, 5))}</span></div>`}</div>
+      ${(x.bieuDo || []).map((bd) => { const g = gom(bd.chuoi); const m2 = Math.max(1, ...truc.map((t) => g[t] || 0)); const tong = truc.reduce((a, t) => a + (g[t] || 0), 0); const coNgay = truc.filter((t) => g[t] > 0).length;
+        return `<div class="the"><div class="hang" style="justify-content:space-between"><b>${esc(bd.ten)}</b><b style="color:${bd.mau}">${so(tong, 0)} ${bd.dv}</b></div><div class="mo">TB ${so(coNgay ? tong / coNgay : 0, 0)} ${bd.dv}/${theoThang ? 'tháng' : 'ngày'} có số · cao nhất ${so(m2 > 1 || tong ? m2 : 0, 0)} ${bd.dv}</div>
+        <div class="bd-cot" style="margin-top:10px">${truc.map((t) => `<div title="${esc(theoThang ? t : G.ngayVN(t))}: ${so(g[t] || 0, 0)} ${bd.dv}" style="height:${Math.round((g[t] || 0) / m2 * 100)}%;background:${bd.mau}"></div>`).join('')}</div>
+        <div class="bd-nhan"><span>${esc(theoThang ? truc[0] : G.ngayVN(truc[0]).slice(0, 5))}</span><span>${theoThang ? 'theo tháng' : 'theo ngày'}</span><span>${esc(theoThang ? truc[truc.length - 1] : G.ngayVN(truc[truc.length - 1]).slice(0, 5))}</span></div>
+        ${tong ? '' : '<div class="mo" style="color:#B9770E">Chưa có lượng nước trong khoảng này: kiểm tra chỉ số đồng hồ có được ghi và có thay đổi không.</div>'}</div>`; }).join('')}
       <div class="hang" style="margin:6px 0"><input type="search" id="loc" placeholder="Lọc trong bảng…" class="gian"><button class="nut nho" id="xl">⬇ Xuất Excel</button></div>
       <div class="the cuon-ngang"><table class="bang" id="bang"><tr>${x.cot.map((c) => `<th>${esc(c)}</th>`).join('')}</tr>${x.dong.slice().sort((a, c) => (String(a['Ngày'] || a['Thời gian']) < String(c['Ngày'] || c['Thời gian']) ? 1 : -1)).map((r) => `<tr>${x.cot.map((c) => `<td>${esc(c === 'Ngày' ? G.ngayVN(r[c]) : r[c])}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${x.cot.length}" class="mo">Chưa có ghi chép</td></tr>`}</table></div>`;
     m.querySelectorAll('[data-kh]').forEach((bt) => { bt.onclick = () => { stCT.khoang = bt.dataset.kh; G.taiLai(); }; });
