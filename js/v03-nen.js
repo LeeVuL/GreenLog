@@ -21,7 +21,7 @@
     const v = G.vt(ds[0]); return v ? `${v.ten} · ${v.kv}` : (khac || ma || '');
   };
   G.laVilla = (v) => /^Villa \d+$/.test(v.kv);
-  G.mat = (ten) => (/trước/i.test(ten) ? 'Trước' : /hông/i.test(ten) ? 'Hông' : /sau/i.test(ten) ? 'Sau' : '');
+  G.mat = (ten) => (/trước/i.test(ten) ? 'Trước' : /sau/i.test(ten) ? 'Sau' : /hông/i.test(ten) ? 'Hông' : ''); /* 14/12: "Phía sau + hông villa" là mặt Sau */
   G.matNgan = (ten) => { const m = G.mat(ten); return m ? 'mặt ' + m.toLowerCase() : ''; };
   G.soVilla = (kv) => +String(kv).replace(/\D/g, '') || 0;
 

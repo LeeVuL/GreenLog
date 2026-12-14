@@ -36,16 +36,19 @@
       const xongVT = (kyTen) => { const o = {}; ticks.filter((r) => r['Mã việc'] === maV && r['Kỳ'] === kyTen && ttTick(r) === 'Xong').forEach((r) => { const n = ngayTick(r); if (n && (!o[r['Mã vị trí']] || n < o[r['Mã vị trí']])) o[r['Mã vị trí']] = n; }); return o; };
       const xongDV = (kyTen) => { const x = xongVT(kyTen); const o = {}; const nh = {}; dsVT.forEach((v) => { (nh[donVi(v)] = nh[donVi(v)] || []).push(v); });
         Object.keys(nh).forEach((u) => { const ds = nh[u].map((v) => x[v.ma]); if (ds.every(Boolean)) o[u] = ds.sort().pop(); }); return o; };
-      const kyN = API.ky(t.den); const kyT = API.ky(tt.den); const dvN = xongDV(kyN.ten); const dvT = kyT.ten === kyN.ten ? dvN : xongDV(kyT.ten);
+      /* tuần có thể vắt qua ngày 20 (2 kỳ): tính hoàn tất theo từng kỳ rồi gộp; lũy kế theo kỳ đang chạy (kỳ của ngày cuối tuần, không quá hôm nay) */
+      const gop2 = (a, b) => { const o = Object.assign({}, b); Object.keys(a).forEach((u) => { if (!o[u] || a[u] < o[u]) o[u] = a[u]; }); return o; };
+      const theoKy = (x) => { const k1 = API.ky(x.tu).ten, k2 = API.ky(x.den).ten; return k1 === k2 ? xongDV(k1) : gop2(xongDV(k1), xongDV(k2)); };
+      const kyN = API.ky(t.den < API.ngay() ? t.den : API.ngay()); const dvL = xongDV(kyN.ten); const dvN = theoKy(t); const dvT = theoKy(tt);
       const cums = [...new Set(dsVT.map((v) => v.cum))];
       cums.forEach((cum) => {
         const vts = dsVT.filter((v) => v.cum === cum); const units = [...new Set(vts.map(donVi))]; const laV = vts.every((v) => G.laVilla(v)); const dv = laV ? 'căn' : 'vị trí';
         const trongTuan = (o, a, b) => units.filter((u) => o[u] && o[u] >= a && o[u] <= b);
-        const nay = trongTuan(dvN, t.tu, t.den); const truoc = trongTuan(dvT, tt.tu, tt.den); const luyKe = units.filter((u) => dvN[u] && dvN[u] <= t.den);
+        const nay = trongTuan(dvN, t.tu, t.den); const truoc = trongTuan(dvT, tt.tu, tt.den); const luyKe = units.filter((u) => dvL[u] && dvL[u] <= t.den);
         /* hoạt động chưa xong: có nhật ký đang làm hoặc xong một phần trong tuần */
         const vtCum = new Set(vts.map((v) => v.ma));
         const hd = ticks.filter((r) => r['Mã việc'] === maV && vtCum.has(r['Mã vị trí']) && (() => { const n = String(r['Ngày'] || r['Bắt đầu'] || '').slice(0, 10); return n >= t.tu && n <= t.den; })());
-        const dang = [...new Set(hd.map((r) => donVi(G.vt(r['Mã vị trí']) || { kv: '', ma: r['Mã vị trí'] })))].filter((u) => !nay.includes(u) && !(dvN[u] && dvN[u] <= t.den));
+        const dang = [...new Set(hd.map((r) => donVi(G.vt(r['Mã vị trí']) || { kv: '', ma: r['Mã vị trí'] })))].filter((u) => !nay.includes(u) && !(dvL[u] && dvL[u] <= t.den));
         const dk = kh.some((x) => x['Mã việc'] === maV && (x['Cụm'] === cum || vts.some((v) => String(x['Mã vị trí'] || '').split(',').includes(v.ma))) && (x['Tuần'] === t.tu));
         if (!nay.length && !truoc.length && !dang.length && !dk) return;
         const ten = laV ? (u) => 'V' + G.soVilla(u) : (u) => (G.vt(u) || {}).ten || u;
