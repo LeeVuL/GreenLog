@@ -581,7 +581,7 @@
      ====================================================================================== */
   const BANG_XEM = [['GiaoViecNgay', 'Việc giao trong ngày', 'Ngày'], ['TickDinhKy', 'Việc định kỳ theo vị trí', 'Ngày'], ['NhatKyPhunBon', 'Nhật ký phun, bón', 'Ngày giờ'], ['DiemDanh', 'Điểm danh', 'Ngày'], ['Phieu', 'Phiếu giao việc', 'Giờ tạo'],
     ['ViecPhatSinh', 'Việc phát sinh', 'Ngày'], ['VanChuyen', 'Vận chuyển', 'Ngày'], ['Tuoi', 'Tưới nước', 'Ngày'], ['ViecHangNgay', 'Vệ sinh, nhổ cỏ', 'Ngày'], ['TienDoViec', 'Tiến độ việc nhiều ngày', 'Ngày'],
-    ['SoTrongCay', 'Trồng cây', 'Ngày trồng'], ['DichHai', 'Dịch hại', 'Ngày phát hiện'], ['VeSinhBien', 'Vệ sinh bãi biển', 'Ngày'], ['MaySangCat', 'Máy sàng cát', 'Ngày'], ['KubotaLuot', 'Kubota', 'Ngày'],
+    ['SoTrongCay', 'Trồng cây', 'Thời gian'], ['DichHai', 'Dịch hại', 'Ngày phát hiện'], ['VeSinhBien', 'Vệ sinh bãi biển', 'Ngày'], ['MaySangCat', 'Máy sàng cát', 'Ngày'], ['KubotaLuot', 'Kubota', 'Ngày'],
     ['CayNoiThat', 'Cây nội thất', 'Ngày'], ['VuonRau', 'Vị Garden chăm sóc', 'Ngày'], ['ThuHoach', 'Thu hoạch Vị Garden', 'Ngày'], ['RacHuuCo', 'Rác hữu cơ', 'Ngày'], ['VuonUom', 'Vườn ươm cây bụi', 'Ngày'], ['VuonUomNoiThat', 'Vườn ươm nội thất', 'Ngày'],
     ['KhoGiaoDich', 'Kho: nhập, xuất', 'Ngày'], ['DungCu', 'Dụng cụ', 'Ngày giao'], ['DungCuLichSu', 'Lịch sử dụng cụ', 'Giờ'], ['KiemTraDC', 'Kiểm tra dụng cụ', 'Ngày giao'], ['BaoTriPH', 'Bảo trì máy', 'Ngày tạo'], ['MayHong', 'Máy hỏng', 'Ngày báo'],
     ['NgayLamViec', 'Bắt đầu, chốt ngày, kết thúc ca', 'Ngày'], ['DaoTao', 'Đào tạo', 'Ngày'], ['GopY', 'Góp ý app', 'Giờ'],

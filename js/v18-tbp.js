@@ -91,7 +91,7 @@
     const maCot = cot.find((k) => /^Mã (NK|GD|PS|ĐX|DH|phiếu|KT)$|^Mã$/.test(k));
     const cotA = ((window.GL_SB_COT || {})[bang] || []).filter(anhCot)[0] || (rows.some((r) => r['Ảnh']) ? 'Ảnh' : '');
     const nguoi = dsNguoi();
-    const kieuO = (k) => { if (/^Ngày/.test(k) && !/Ngày giờ/.test(k)) return 'ngay'; if (k === 'Ngày giờ') return 'ngaygio'; if (COT_NGUOI.includes(k)) return 'nguoi'; if (k === 'Mã vị trí') return 'vitri'; if (k === 'Mã việc') return 'viec';
+    const kieuO = (k) => { if (/^Ngày/.test(k) && !/Ngày giờ/.test(k)) return 'ngay'; if (k === 'Ngày giờ' || k === 'Thời gian') return 'ngaygio'; if (COT_NGUOI.includes(k)) return 'nguoi'; if (k === 'Mã vị trí') return 'vitri'; if (k === 'Mã việc') return 'viec';
       if ((mau.gio || []).includes(k) || /^Giờ|^Bắt đầu$|^Kết thúc$/.test(k)) return 'gio'; if ((mau.so || []).includes(k) || (G.kieuCot && rows.length && G.kieuCot(rows, k) === 'so')) return 'so';
       const vs = [...new Set(rows.map((r) => r[k]).filter((v) => v !== '' && v != null).map(String))]; return vs.length && vs.length <= 25 ? 'goi' : 'chu'; };
     const goi = (k) => [...new Set(rows.map((r) => r[k]).filter((v) => v !== '' && v != null).map(String))].slice(0, 25);
@@ -118,7 +118,7 @@
         const d = {}; o.querySelectorAll('[data-k]').forEach((el) => { d[el.dataset.k] = String(el.value || '').replace('T', el.type === 'datetime-local' ? ' ' : 'T').trim(); });
         Object.keys(vt).forEach((k) => { const g = vt[k].gt || vt[k].v || (vt[k].lay && vt[k].lay()); d[k] = g && g.ma ? g.ma : ''; if (g && !g.ma && g.ten && cot.includes('Vị trí khác')) d['Vị trí khác'] = g.ten; });
         const ly = o.querySelector('#ntLy').value.trim(); if (!ly) throw new Error('Ghi lý do nhập bổ sung');
-        const ngayK = cot.find((k) => /^Ngày/.test(k)); if (ngayK && !d[ngayK]) throw new Error('Chọn ngày thực hiện');
+        const ngayK = cot.find((k) => /^Ngày/.test(k)) || cot.find((k) => k === 'Thời gian'); if (ngayK && !d[ngayK]) throw new Error('Chọn ngày thực hiện');
         if (ngayK && String(d[ngayK]).slice(0, 10) > API.ngay()) throw new Error('Ngày thực hiện không được sau hôm nay');
         const ngK = cot.find((k) => COT_NGUOI.includes(k)); if (ngK && !d[ngK]) throw new Error('Chọn người thực hiện');
         (mau.bb || []).forEach((k) => { if (cot.includes(k) && d[k] === '') throw new Error('Nhập ' + k); });
