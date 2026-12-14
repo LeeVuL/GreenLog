@@ -93,25 +93,26 @@
     const cot = b.cot || [...new Set(d.flatMap((r) => Object.keys(r)))].filter((k) => !/^Ảnh|^_|^Dấu ảnh|^Nguồn ảnh/.test(k));
     let cs = []; try { cs = b.cs(d, ct, x) || []; } catch (e) { console.warn(e); }
     let them = ''; try { them = b.them ? b.them(d, ct, x) : ''; } catch (e) { them = ''; }
-    const ds = d.slice().sort((a, z) => { const n1 = ngayCua(a, c) + gioCua(a), n2 = ngayCua(z, c) + gioCua(z); return n1 < n2 ? 1 : n1 > n2 ? -1 : 0; });
+    const theDS = b.gop ? b.gop(d, x) : d; /* việc định kỳ: một lần lưu = một thẻ (nhiều vị trí + ảnh chung) */
+    const ds = theDS.slice().sort((a, z) => { const n1 = ngayCua(a, c) + gioCua(a), n2 = ngayCua(z, c) + gioCua(z); return n1 < n2 ? 1 : n1 > n2 ? -1 : 0; });
     const tatCaAnh = []; const anhDong = (r) => (G.anhCua ? G.anhCua([r]) : []);
     const soCuaDong = (r) => { const o = []; if (b.gt) { const v = b.gt(r); if (v) o.push(`<b>${so(v)}</b> ${esc(b.dvt || '')}`); }
       Object.keys(r).filter((k) => !BO_SO.test(k) && !/Ảnh|^_/.test(k) && r[k] !== '' && r[k] != null && !isNaN(G.soHoc ? G.soHoc(r[k]) : NaN) && !/Ngày|Giờ/.test(k)).slice(0, b.gt ? 2 : 3)
         .forEach((k) => { if (b.gt && Math.abs(num(r[k]) - b.gt(r)) < 1e-9) return; o.push(`${esc(k)}: <b>${esc(String(r[k]))}</b>`); }); return o.join(' · '); };
-    const veThe = (r) => { const i = d.indexOf(r); const tt = ttCua(r); const ng = nguoiCua(r); const kv = kvCua(r); const ca = caCua(r); const g = gioCua(r); const a = anhDong(r);
+    const veThe = (r) => { const i = theDS.indexOf(r); const tt = ttCua(r); const ng = nguoiCua(r); const kv = r._vtGon ? '' : kvCua(r); const ca = caCua(r); const g = gioCua(r); const a = anhDong(r);
       const ctR = b.ct ? ct.filter((y) => y['Mã NK'] === r['Mã NK']) : [];
       const anhHtml = a.map((p) => { const j = tatCaAnh.length; tatCaAnh.push({ url: p.url, cap: `${G.ngayVN(ngayCua(r, c))}${ca ? ' · ca ' + ca : ''}${ng ? ' · ' + ng : ''}${kv ? ' · ' + kv : ''} · ${p.loai}` });
         return `<img src="${esc(G.anhNho(p.url))}" data-goc="${esc(p.url)}" data-tv="${j}" alt="${esc(p.loai)}" loading="lazy" decoding="async" style="width:84px;height:84px;object-fit:cover;border-radius:8px;background:#EDF2EA;cursor:zoom-in">`; }).join('');
       return `<div class="the ctv-the" data-i="${i}"><div class="hang" style="gap:8px;align-items:flex-start"><div class="gian"><b>${esc(G.ngayVN(ngayCua(r, c)))}${ca ? ' · ca ' + esc(ca) : ''}${g ? ' · ' + esc(g) : ''}</b><div style="margin-top:2px">${esc(tenCua(r, b))}</div></div>
           ${tt ? `<span class="chip ${chipTT(tt)}">${/Xong|Hoàn thành/.test(tt) ? '✓ ' : ''}${esc(tt)}</span>` : '<span class="chip xanh">✓ Đã ghi</span>'}</div>
         <div class="mo" style="margin-top:4px">${ng ? '👤 ' + esc(ng) : ''}${r['Số người thực'] ? ` (${esc(r['Số người thực'])} người)` : ''}${kv ? ' · 📍 ' + esc(kv) : ''}${r['Đội'] && !kv ? ' · 👥 ' + esc(r['Đội']) : ''}${r['Nhập bổ sung'] ? ' · <span class="chip">nhập bổ sung</span>' : ''}</div>
-        ${soCuaDong(r) ? `<div style="margin-top:4px">${soCuaDong(r)}</div>` : ''}
+        ${r._vtGon ? `<div style="margin-top:4px">📍 <b>${r._dong.length}</b> vị trí: ${esc(r._vtGon)}</div>` : soCuaDong(r) ? `<div style="margin-top:4px">${soCuaDong(r)}</div>` : ''}
         ${ctR.length ? `<div style="margin-top:4px">${ctR.map((y, j) => `<div class="hang" style="gap:6px">🧪 <span class="gian">${esc(y['Sản phẩm'])}</span><b>${esc(String(y['Tổng lượng'] || ''))} ${esc(y['ĐVT'] || '')}</b>${G.laAnhVu() ? `<button type="button" class="nut nho" data-suact="${i}|${j}">✏️</button>` : ''}</div>`).join('')}</div>` : ''}
         ${r['Ghi chú'] ? `<div style="margin-top:4px">📝 ${esc(String(r['Ghi chú']).slice(0, 300))}</div>` : ''}
         ${a.length ? `<div class="ctv-anh" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${anhHtml}</div>` : '<div class="mo" style="margin-top:6px">📷 Lần ghi này chưa có ảnh</div>'}
         <div class="nhom-nut" style="margin-top:8px;gap:6px"><button type="button" class="nut nho" data-ls="${i}">🕘 Lịch sử</button>${G.laAnhVu() ? `<button type="button" class="nut nho" data-tbs="sua|${i}">✏️ Sửa</button><button type="button" class="nut nho" data-tbs="anh|${i}">🖼 Ảnh</button><button type="button" class="nut nho" data-tbs="xoa|${i}" style="color:#B23A2B">🗑 Xóa</button>` : ''}</div></div>`; };
     const nhom = []; let cu = ''; ds.slice(0, st.n).forEach((r) => { const n = ngayCua(r, c); if (n !== cu) { cu = n; nhom.push(`<div class="mo" style="margin:14px 2px 4px;font-weight:600">${esc(G.thu ? G.thu(new Date(n + 'T00:00:00')) + ', ' : '')}${esc(G.ngayVN(n))} · ${ds.filter((y) => ngayCua(y, c) === n).length} lần ghi</div>`); } nhom.push(veThe(r)); });
-    const tongAnh = G.anhCua ? G.anhCua(d).length : 0;
+    const tongAnh = G.anhCua ? G.anhCua(theDS).length : 0;
     m.innerHTML = `<div class="chon">${KY.map(([k, t]) => `<button data-ky="${k}" class="${st.ky === k ? 'dang' : ''}">${t}</button>`).join('')}</div>
       ${st.ky === 'tuy' ? `<div class="luoi2" style="margin-bottom:10px"><label class="o"><span>Từ ngày</span><input type="date" id="tu" value="${tu}"></label><label class="o"><span>Đến ngày</span><input type="date" id="den" value="${den}"></label></div>` : ''}
       <div class="the"><div class="mo">${G.ngayVN(tu)} → ${G.ngayVN(den)}${G.dangLoc(st.loc) ? ' · theo bộ lọc' : ''}</div>
@@ -121,7 +122,7 @@
       <div class="nhom-nut" style="margin:0 0 8px">${G.laAnhVu() && G.nhapThay && !b.ct ? '<button class="nut" id="nhapThem">＋ Nhập bổ sung</button>' : ''}<button class="nut chinh" id="xuat">⬇ Xuất báo cáo${G.dangLoc(st.loc) ? ` (${d.length} dòng đã lọc)` : ''}</button>${b.goc ? `<a class="nut" href="${esc(b.goc)}">✍ Ghi nhật ký ›</a>` : ''}</div>
       <div id="ctvLoc"></div><div id="ctvBD"></div>
       ${them ? `<details class="the bc-them"><summary><b>Tổng hợp theo nhóm</b></summary>${them}</details>` : ''}
-      <h3 class="tieu-nhom" style="margin-top:14px">Nhật ký (${d.length})</h3>
+      <h3 class="tieu-nhom" style="margin-top:14px">Nhật ký (${theDS.length} lần ghi${b.gop ? ' · ' + d.length + ' vị trí' : ''})</h3>
       <div class="ctv-ds">${nhom.join('') || G.trong('Không có lần ghi nào trong khoảng này.')}</div>
       ${ds.length > st.n ? `<button class="nut rong" id="themThe" style="margin:8px 0 30px">Xem thêm ${Math.min(SO_THE, ds.length - st.n)} lần ghi (còn ${ds.length - st.n})</button>` : '<div style="height:30px"></div>'}`;
     m.querySelectorAll('[data-ky]').forEach((bt) => { bt.onclick = () => { st.ky = bt.dataset.ky; st.n = SO_THE; G.taiLai(); }; });
@@ -132,26 +133,66 @@
     const tm = m.querySelector('#themThe'); if (tm) tm.onclick = () => { st.n += SO_THE; G.taiLai(); };
     const nt = m.querySelector('#nhapThem'); if (nt) nt.onclick = () => G.nhapThay(b.bang, { ten: b.ten, rows: tatCa, gt: Object.assign({}, b.loc || {}) });
     m.querySelector('.ctv-ds').addEventListener('click', (e) => { const im = e.target.closest('img[data-tv]'); if (im) { e.preventDefault(); G.thuVienAnh(tatCaAnh, +im.dataset.tv); } });
-    m.querySelectorAll('[data-ls]').forEach((bt) => { bt.onclick = () => G.lichSuCua && G.lichSuCua(d[+bt.dataset.ls], b.bang); });
-    m.querySelectorAll('[data-tbs]').forEach((bt) => { bt.onclick = () => { const [l, i] = bt.dataset.tbs.split('|'); const r = d[+i]; const o = { rows: tatCa, ten: b.ten };
+    m.querySelectorAll('[data-ls]').forEach((bt) => { bt.onclick = () => { const r = theDS[+bt.dataset.ls]; return G.lichSuCua && G.lichSuCua(r._dong ? r._dong[0] : r, b.bang); }; });
+    m.querySelectorAll('[data-tbs]').forEach((bt) => { bt.onclick = () => { const [l, i] = bt.dataset.tbs.split('|'); const r = theDS[+i]; const o = { rows: tatCa, ten: b.ten };
+      if (r._dong) return l === 'sua' ? suaNhom(b, r) : l === 'anh' ? anhNhom(b, r) : xoaNhom(b, r);
       if (l === 'sua') G.suaDong(b.bang, r, { rows: tatCa, ten: b.ten, khoa: G.khoaDong(r, tatCa) }); else if (l === 'anh') G.suaAnhDong(b.bang, r, o); else G.xoaDong(b.bang, r, o); }; });
-    m.querySelectorAll('[data-suact]').forEach((bt) => { bt.onclick = () => { const [i, j] = bt.dataset.suact.split('|').map(Number); const r = d[i]; const y = (x.NhatKyPhunBonChiTiet || []).filter((z) => z['Mã NK'] === r['Mã NK'])[j]; if (!y) return;
+    m.querySelectorAll('[data-suact]').forEach((bt) => { bt.onclick = () => { const [i, j] = bt.dataset.suact.split('|').map(Number); const r = theDS[i]; const y = (x.NhatKyPhunBonChiTiet || []).filter((z) => z['Mã NK'] === r['Mã NK'])[j]; if (!y) return;
       G.suaDong('NhatKyPhunBonChiTiet', y, { ten: 'Lượng ' + y['Sản phẩm'], khoa: Object.assign({ 'Mã NK': y['Mã NK'], 'Sản phẩm': y['Sản phẩm'] }, y['STT'] ? { STT: String(y['STT']) } : {}) }); }; });
     const dong = d.map((r) => cot.map((k) => { const v = r[k]; return Array.isArray(v) ? v.join(', ') : typeof v === 'number' ? v : String(v == null ? '' : v); }));
     m.querySelector('#xuat').onclick = () => G.xuatChon({ ten: `GreenLog_${b.ten}_${tu}_${den}`, tieuDe: `${b.ten} · ${G.ngayVN(tu)} → ${G.ngayVN(den)}`, cot, dong,
-      anh: (G.anhCua ? G.anhCua(d) : []).map((a, i) => ({ ten: `${ngayCua(a.r, c)}_${String(nguoiCua(a.r)).split(' ').pop()}_${i + 1}`, url: a.url })),
+      anh: (G.anhCua ? G.anhCua(theDS) : []).map((a, i) => ({ ten: `${ngayCua(a.r, c)}_${String(nguoiCua(a.r)).split(' ').pop()}_${i + 1}`, url: a.url })),
       sheets: [{ ten: 'Tóm tắt', hang: [['Chỉ số', 'Giá trị']].concat(cs.map(([l, v]) => [l, typeof v === 'number' ? v : String(v)])) }].concat(G.sheetLoc(st.loc, kqBD, [['Kỳ', G.ngayVN(tu) + ' → ' + G.ngayVN(den)], ['Số dòng', d.length + '/' + d0.length]]))
-        .concat([{ ten: 'Nhật ký', hang: [['Ngày', 'Ca', 'Giờ', 'Việc', 'Người thực hiện', 'Khu vực', 'Trạng thái', 'Khối lượng', 'Ghi chú', 'Số ảnh', 'Link ảnh']].concat(ds.map((r) => [ngayCua(r, c), caCua(r), gioCua(r), tenCua(r, b), nguoiCua(r), kvCua(r), ttCua(r) || 'Đã ghi', b.gt ? b.gt(r) : '', r['Ghi chú'] || '', anhDong(r).length, anhDong(r).map((p) => p.url).join(' | ')])) }])
+        .concat([{ ten: 'Nhật ký', hang: [['Ngày', 'Ca', 'Giờ', 'Việc', 'Người thực hiện', 'Khu vực', 'Trạng thái', 'Khối lượng', 'Ghi chú', 'Số ảnh', 'Link ảnh']].concat(ds.map((r) => [ngayCua(r, c), caCua(r), gioCua(r), tenCua(r, b), nguoiCua(r), r._vtGon || kvCua(r), ttCua(r) || 'Đã ghi', r._dong ? r._dong.length : b.gt ? b.gt(r) : '', r['Ghi chú'] || '', anhDong(r).length, anhDong(r).map((p) => p.url).join(' | ')])) }])
         .concat(b.ct ? [{ ten: 'Lượng sản phẩm', hang: [['Ngày', 'Mã NK', 'Sản phẩm', 'Liều / bình', 'ĐVT', 'Tổng lượng', 'Người ghi']].concat(ct.map((r) => [r['Ngày'], r['Mã NK'], r['Sản phẩm'], r['Liều / bình'], r['ĐVT'], num(r['Tổng lượng']), r['Người ghi']])) }] : []),
       tom: `<h2>${esc(b.ten)}</h2><p>${G.ngayVN(tu)} → ${G.ngayVN(den)}</p><table class="bang">${cs.map(([l, v]) => `<tr><td>${esc(l)}</td><td><b>${esc(String(v))}</b></td></tr>`).join('')}</table>${G.htmlLocBD(st.loc, kqBD)}${them}<h3>Chi tiết</h3>` });
   };
+
+  /* ---------------- việc định kỳ: gom tick cùng một lần lưu + ảnh ở AnhNgay (không tạo bản ghi mới) ---------------- */
+  const gonVT = (mas) => { const vs = mas.map((m) => G.vt(m)).filter(Boolean); const vil = [...new Set(vs.filter((v) => G.laVilla(v)).map((v) => G.soVilla(v.kv)))].sort((a, z) => a - z); const k = [];
+    for (let i = 0; i < vil.length; i++) { let j = i; while (j + 1 < vil.length && vil[j + 1] === vil[j] + 1) j++; k.push(i === j ? 'V' + vil[i] : `V${vil[i]}–${vil[j]}`); i = j; }
+    const khac = [...new Set(vs.filter((v) => !G.laVilla(v)).map((v) => v.ten + ' · ' + v.kv))]; const t = k.concat(khac.slice(0, 6)).join(', '); return t + (khac.length > 6 ? ` +${khac.length - 6}` : ''); };
+  const gopTick = (d, x) => { const anh = x.AnhNgay || []; const o = new Map();
+    d.forEach((r) => { const key = [r['Mã việc'], r['Giờ tick'] || (r['Ngày'] + '|' + (r['Lô nhập'] || '')), r['Trạng thái'] || 'Xong', r['Người tick'] || ''].join('¦'); if (!o.has(key)) o.set(key, []); o.get(key).push(r); });
+    return [...o.values()].map((ds) => { const r0 = ds[0]; const ga = r0['Giờ tick'] || ''; const an = ga ? anh.filter((a) => a['Mã việc'] === r0['Mã việc'] && a['Giờ'] === ga) : [];
+      return Object.assign({}, r0, { 'Mã vị trí': ds.map((y) => y['Mã vị trí']).join(','), 'Người': r0['Người tick'], 'Ảnh': an.map((a) => a['Link ảnh']).filter(Boolean).join(' | '), _dong: ds, _anh: an, _vtGon: gonVT(ds.map((y) => y['Mã vị trí'])) }); }); };
+  const khoaTick = (r) => ({ 'Mã việc': r['Mã việc'], 'Mã vị trí': r['Mã vị trí'], ...(r['Giờ tick'] ? { 'Giờ tick': r['Giờ tick'] } : { 'Ngày': r['Ngày'] }) });
+  function suaNhom(b, g) {
+    G.hop('✏️ Sửa lần ghi · ' + b.ten, `<p class="mo" style="margin-top:0">${esc(G.ngayVN(g['Ngày']))} · ${esc(g['Người tick'] || '')} · ${g._dong.length} vị trí. Sửa hoặc xóa từng vị trí:</p>
+      ${g._dong.map((r, i) => `<div class="hang" style="gap:6px;padding:6px 0;border-bottom:1px solid #eee"><span class="gian">📍 ${esc(G.tenVT ? G.tenVT(r['Mã vị trí']) : r['Mã vị trí'])} <span class="mo">· ${esc(r['Trạng thái'] || 'Xong')}</span></span><button type="button" class="nut nho" data-s="${i}">✏️</button><button type="button" class="nut nho" data-x="${i}" style="color:#B23A2B">🗑</button></div>`).join('')}`, (o, dong) => {
+      o.querySelectorAll('[data-s]').forEach((bt) => { bt.onclick = () => { dong(); const r = g._dong[+bt.dataset.s]; G.suaDong(b.bang, r, { ten: b.ten, khoa: khoaTick(r) }); }; });
+      o.querySelectorAll('[data-x]').forEach((bt) => { bt.onclick = () => { dong(); const r = g._dong[+bt.dataset.x]; G.xoaDong(b.bang, Object.assign({}, r), { ten: b.ten, rows: [r] }); }; }); }, true);
+  }
+  function anhNhom(b, g) {
+    const bo = new Set(); const an = g._anh || [];
+    G.hop('🖼 Sửa ảnh · ' + b.ten, `<p class="mo" style="margin-top:0">Chạm ảnh sai để đánh dấu <b style="color:#B23A2B">xóa</b>, thêm ảnh đúng ở dưới. Vị trí và số liệu giữ nguyên.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">${an.map((a, i) => `<button type="button" data-a="${i}" style="position:relative;border:3px solid transparent;border-radius:8px;padding:0;background:none"><img src="${esc(G.anhNho(API.anhUrl(a['Link ảnh'])))}" alt="" style="width:92px;height:92px;object-fit:cover;border-radius:6px"><b data-xx style="display:none;position:absolute;inset:0;background:#B23A2Bb0;color:#fff;align-items:center;justify-content:center;border-radius:6px">Xóa</b></button>`).join('') || '<span class="mo">Lần ghi này chưa có ảnh</span>'}</div>
+      <div class="o" style="margin-top:10px"><span class="nhan-o">Thêm ảnh đúng</span><div id="anhMoi"></div></div><label class="o"><span>Lý do *</span><input id="lyDo"></label>
+      <div class="nhom-nut"><button class="nut" id="huy">Hủy</button><button class="nut chinh" id="luu">Lưu ảnh</button></div>`, (o, dong) => {
+      const oa = G.oAnh(o.querySelector('#anhMoi'), { tuyChon: true, batBuoc: false, toiDa: 8 });
+      o.querySelectorAll('[data-a]').forEach((bt) => { bt.onclick = () => { const i = +bt.dataset.a; const xx = bt.querySelector('[data-xx]'); if (bo.has(i)) { bo.delete(i); bt.style.borderColor = 'transparent'; xx.style.display = 'none'; } else { bo.add(i); bt.style.borderColor = '#B23A2B'; xx.style.display = 'flex'; } }; });
+      o.querySelector('#huy').onclick = dong;
+      o.querySelector('#luu').onclick = (e) => G.chay(async () => { const moi = oa.ds(); if (!bo.size && !moi.length) throw new Error('Chưa chọn ảnh để xóa hoặc thêm'); const ly = o.querySelector('#lyDo').value.trim(); if (!ly) throw new Error('Ghi lý do');
+        for (const i of bo) { const a = an[i]; await API.goi('xoa', { bang: 'AnhNgay', khoa: { 'Mã việc': a['Mã việc'], 'Giờ': a['Giờ'], 'Link ảnh': a['Link ảnh'] } }); }
+        if (moi.length) await API.goi('ghiNhieu', { bang: 'AnhNgay', dong: moi.map((u) => ({ 'Ngày': g['Ngày'], 'Mã việc': g['Mã việc'], 'Khu vực': g._vtGon, 'Link ảnh': u, 'Nguồn ảnh': 'Trưởng bộ phận bổ sung', 'Người chụp': S.u.ten, 'Giờ': g['Giờ tick'] || API.bayGio() })) });
+        await API.goi('ghi', { bang: 'NhatKyThayDoi', imLang: true, dong: { 'Thời điểm': '', 'Người': '', 'Trang': 'AnhNgay', 'Mã bản ghi': g['Mã việc'] + ' · ' + (g['Giờ tick'] || g['Ngày']), 'Trường': 'Ảnh', 'Giá trị cũ': 'xóa ' + bo.size + ' ảnh', 'Giá trị mới': 'thêm ' + moi.length + ' ảnh', 'Lý do': ly } }).catch(() => {});
+        dong(); G.bao(`Đã xóa ${bo.size} ảnh, thêm ${moi.length} ảnh`); G.taiLai(); }, e.target); }, true);
+  }
+  function xoaNhom(b, g) {
+    G.hop('🗑 Xóa lần ghi', `<div class="canh-bao do">Xóa ${g._dong.length} vị trí đã ghi lúc ${esc(String(g['Giờ tick'] || g['Ngày']))} (${esc(g._vtGon)}). Báo cáo, tổng, biểu đồ sẽ không tính nữa.</div><label class="o"><span>Lý do *</span><input id="lyDo"></label><div class="nhom-nut"><button class="nut" id="huy">Hủy</button><button class="nut chinh" id="xoa" style="background:#B23A2B;border-color:#B23A2B">Xóa</button></div>`, (o, dong) => {
+      o.querySelector('#huy').onclick = dong;
+      o.querySelector('#xoa').onclick = (e) => G.chay(async () => { const ly = o.querySelector('#lyDo').value.trim(); if (!ly) throw new Error('Ghi lý do');
+        for (const r of g._dong) await API.goi('xoa', { bang: b.bang, khoa: khoaTick(r) });
+        await API.goi('ghi', { bang: 'NhatKyThayDoi', imLang: true, dong: { 'Thời điểm': '', 'Người': '', 'Trang': b.bang, 'Mã bản ghi': g['Mã việc'] + ' · ' + (g['Giờ tick'] || g['Ngày']), 'Trường': '(xóa lần ghi)', 'Giá trị cũ': g._vtGon, 'Giá trị mới': '', 'Lý do': ly } }).catch(() => {});
+        dong(); G.bao('Đã xóa lần ghi'); G.taiLai(); }, e.target); }, true);
+  }
 
   /* ---------------- mô tả thêm các việc còn thiếu (định kỳ từng đầu việc, phun bón chung, Hỗ trợ VS bãi biển) ---------------- */
   const BC = G.BC_VIEC || [];
   const them1 = (x) => { const i = BC.findIndex((y) => y.k === x.k); if (i >= 0) Object.assign(BC[i], x); else BC.push(x); };
   const dkMoi = () => { (S.dm.dauviec || []).filter((v) => v.lich === 'Có lịch' || /^DV(0[1-8]|3[7-9]|4[0-2])$/.test(v.ma)).forEach((v) => {
     if (BC.some((y) => y.k === 'dk/' + v.ma)) return;
-    BC.push({ k: 'dk/' + v.ma, ten: v.ten, nhom: 'Định kỳ theo việc', bang: 'TickDinhKy', loc: { 'Mã việc': v.ma }, gt: (r) => ((r['Trạng thái'] || 'Xong') === 'Xong' ? 1 : 0), dvt: 'vị trí', goc: '#/dinhky/' + v.ma, ve: '#/viec',
+    BC.push({ k: 'dk/' + v.ma, ten: v.ten, nhom: 'Định kỳ theo việc', bang: 'TickDinhKy', loc: { 'Mã việc': v.ma }, extra: [{ bang: 'AnhNgay', gioiHan: 20000 }], gop: gopTick, gt: (r) => ((r['Trạng thái'] || 'Xong') === 'Xong' ? 1 : 0), dvt: 'vị trí', goc: '#/dinhky/' + v.ma, ve: '#/viec',
       cs: (d) => { const xong = d.filter((r) => (r['Trạng thái'] || 'Xong') === 'Xong'); const vt = new Set(xong.map((r) => r['Mã vị trí'])); const tong = (G.dsVT(v.ma) || []).length;
         const can = new Set(xong.map((r) => { const z = G.vt(r['Mã vị trí']); return z && G.laVilla(z) ? z.kv : ''; }).filter(Boolean));
         return [['Vị trí đã xong', `${vt.size}${tong ? '/' + tong : ''}`], ['Lượt hoàn thành', xong.length]].concat(can.size ? [['Căn villa có làm', can.size]] : []).concat([['Đang làm', d.filter((r) => r['Trạng thái'] === 'Đang làm').length]]); },
@@ -163,6 +204,7 @@
     gt: (r) => +r['Số người thực'] || String(r['Người'] || '').split(', ').filter(Boolean).length || 0, dvt: 'người', dvtTen: 'Lượt người',
     cs: (d) => { const xong = d.filter((r) => r['Trạng thái'] === 'Xong'); return [['buổi xong / buổi có kế hoạch', `${xong.length}/${d.length}`], ['lượt người tham gia', xong.reduce((a, r) => a + (+r['Số người thực'] || String(r['Người'] || '').split(', ').filter(Boolean).length || 0), 0)]]; },
     ghiChu: 'khác với Vệ sinh bãi biển của nhân viên nội bộ, hai việc tính riêng' });
+  { const dk = BC.find((y) => y.k === 'dinhky'); if (dk) Object.assign(dk, { extra: (dk.extra || []).concat([{ bang: 'AnhNgay', gioiHan: 20000 }]), gop: gopTick }); }
   const GOC = { tuoi: '#/tuoi', 'cum/DV10': '#/cum/DV10', 'cum/DV11': '#/cum/DV11', vanchuyen: '#/vanchuyen', phatsinh: '#/phatsinh', donghonuoc: '#/donghonuoc', vuonuom: '#/vuonuom', sotrongcay: '#/sotrongcay', dichhai: '#/dichhai', tuithuoc: '#/tuithuoc', phieu: '#/phieu' };
   BC.forEach((y) => { if (!y.goc && (GOC[y.k] || /^nb\//.test(y.k))) y.goc = GOC[y.k] || '#/' + y.k; });
 

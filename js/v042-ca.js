@@ -83,6 +83,10 @@
     Object.keys(tt).forEach((k) => them(k, tenViec(k), tt[k].ds, '#/xemviec/' + encodeURIComponent(k) + '/' + ngay, /^nb\//.test(k), ((G.NGUON_VIEC || {})[k] || [])[0]));
     THEM.forEach(([b, ten, link]) => { const ds = (d[b] || []).filter((r) => trongNgay(r, ngay)); const nb = ds.filter((r) => G.phamVi && G.phamVi(b, r) === 'NB'); const pqc = ds.filter((r) => !nb.includes(r));
       them('x/' + b, ten, pqc, link, false, b); them('x/' + b + '/nb', ten, nb, link, true, b); });
+    /* 0.19: ảnh việc định kỳ nằm ở AnhNgay (một lần lưu nhiều vị trí) → gom theo từng đầu việc */
+    try { const an = ((await G.docNhieu([{ bang: 'AnhNgay', loc: { 'Ngày': ngay } }])).AnhNgay || []).filter((r) => String(r['Ngày'] || r['Giờ'] || '').slice(0, 10) === ngay);
+      [...new Set(an.map((r) => r['Mã việc']))].forEach((ma) => { const ds = an.filter((r) => r['Mã việc'] === ma).map((r) => ({ 'Ngày': ngay, 'Ảnh': r['Link ảnh'], 'Người ghi': r['Người chụp'], 'Khu vực': r['Khu vực'], _goc: r }));
+        them('x/AnhNgay/' + ma, (G.dvTen ? G.dvTen(ma) : ma) + ' (định kỳ)', ds, '#/bcviec/' + encodeURIComponent('dk/' + ma), false, 'AnhNgay'); }); } catch (e) { /* bỏ qua */ }
     return nhom; };
 
   /* ---------- Ảnh trong ngày cho cả bộ phận (mục 77) ---------- */
@@ -115,7 +119,8 @@
         if (thanh) thanh.style.display = 'none'; const dongY = await G.xacNhan(`Xóa ${ds.length} ảnh đã chọn khỏi bản ghi? Bản ghi vẫn giữ, chỉ gỡ ảnh. App lưu lại ai xóa, lúc nào.`, 'Xóa ảnh'); if (thanh) thanh.style.display = 'flex'; if (!dongY) return;
         const theoDong = new Map(); ds.forEach((a) => { if (!a.bang) return; const key = a.r; if (!theoDong.has(key)) theoDong.set(key, { bang: a.bang, r: a.r, cot: {} }); const x = theoDong.get(key); (x.cot[a.loai] = x.cot[a.loai] || new Set()).add(a.url); });
         let ok = 0; let loi = 0;
-        for (const x of theoDong.values()) { const khoa = {}; const c0 = ((window.GL_SB_COT || {})[x.bang] || [])[0]; if (c0 && x.r[c0]) khoa[c0] = x.r[c0]; ['Người ghi', 'Giờ', 'Giờ ghi'].forEach((c) => { if (x.r[c]) khoa[c] = x.r[c]; });
+        for (const x of theoDong.values()) { if (x.bang === 'AnhNgay' && x.r._goc) { try { await API.goi('xoa', { bang: 'AnhNgay', khoa: { 'Mã việc': x.r._goc['Mã việc'], 'Giờ': x.r._goc['Giờ'], 'Link ảnh': x.r._goc['Link ảnh'] } }); ok++; } catch (er) { loi++; } continue; }
+          const khoa = {}; const c0 = ((window.GL_SB_COT || {})[x.bang] || [])[0]; if (c0 && x.r[c0]) khoa[c0] = x.r[c0]; ['Người ghi', 'Giờ', 'Giờ ghi'].forEach((c) => { if (x.r[c]) khoa[c] = x.r[c]; });
           const doi = {}; Object.keys(x.cot).forEach((c) => { const v = x.r[c]; if (!Array.isArray(v)) khoa[c] = v; const raw = Array.isArray(v) ? v : API.dsAnh(v); const con = raw.filter((a) => !x.cot[c].has(API.anhUrl(a))); doi[c] = Array.isArray(v) ? con : con.join(' | '); });
           try { const kq = await API.goi('sua', { bang: x.bang, khoa, doi, lyDo: 'Trưởng bộ phận xóa ảnh trùng/sai (Ảnh trong ngày)' }); if (kq && kq.n === 0) loi++; else ok++; } catch (er) { loi++; console.warn(er); } }
         tat(); bao(`Đã xóa ảnh ở ${ok} bản ghi` + (loi ? ` · ${loi} bản ghi chưa xóa được` : ''), !!loi); G.taiLai(); }
