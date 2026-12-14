@@ -17,6 +17,7 @@
     { k: 'racbien', ten: 'Rác bãi biển', ic: 'bai_bien', dv: 'kg', bang: 'VeSinhBien', ngay: 'Ngày', gt: (r) => +r['kg rác'] || 0, cot: ['Ngày', 'Buổi', 'kg rác', 'Người ghi'] },
     { k: 'nuoc', ten: 'Nước tưới', ic: 'tuoi', dv: 'm³', ghep: true },
     { k: 'vuonuom', ten: 'Vườn ươm cây bụi', ic: 'vuon_uom', dv: 'cây', ghep: true },
+    { k: 'trongcay', ten: 'Trồng cải tạo, trồng dặm', ic: 'trong_cay', dv: 'cây', ghep: true },
     { k: 'vanchuyen', ten: 'Vận chuyển', ic: 'van_chuyen', dv: 'chuyến', bang: 'VanChuyen', ngay: 'Ngày', gt: (r) => +r['Số chuyến'] || 0, cot: ['Ngày', 'Đội', 'Loại hàng', 'Nhóm', 'Số chuyến', 'Người ghi'] },
     { k: 'bvtv', ten: 'Thuốc BVTV', ic: 'thuoc', dv: 'lít | kg', ghep: true },
     { k: 'phanvoco', ten: 'Phân bón vô cơ', ic: 'bon_phan_co', dv: 'lít | kg', ghep: true },
@@ -52,6 +53,15 @@
     const vu = (d.VuonUom || []).filter((r) => r['Vườn ươm'] === 'Vườn ươm cây bụi' && trongKhoang(r['Ngày'], tu, den));
     const uom = vu.filter((r) => r['Loại ghi'] === 'Ươm vào' || /Ươm mới/.test(r['Việc'])); const xuat = vu.filter((r) => r['Loại ghi'] === 'Xuất vườn' || /Xuất cây/.test(r['Việc']));
     out.vuonuom = { so: sum(uom, (r) => r['Số lượng']), xuat: sum(xuat, (r) => r['Số lượng']), phu: `Đã ươm ${so(sum(uom, (r) => r['Số lượng']), 0)} · Đã xuất ${so(sum(xuat, (r) => r['Số lượng']), 0)}`, chuoi: chuoi(uom, (r) => r['Ngày'], (r) => +r['Số lượng'] || 0), dong: uom.concat(xuat), cot: ['Ngày', 'Loại ghi', 'Tên cây', 'Số lượng', 'ĐVT', 'Xuất đi', 'Người ghi'] };
+    // 15/12: trồng cải tạo, trồng dặm, trồng mới (sổ trồng cây) · cây/bụi/chậu cộng chung, m² cỏ tách riêng
+    const laM2 = (r) => /^(m²|m2|m)$/i.test(String(r['ĐVT'] || '').trim()); const laKhac = (r) => /^khác$/i.test(String(r['ĐVT'] || '').trim()) || r['Hình thức'] === 'Khác';
+    const tc = (d.SoTrongCay || []).filter((r) => trongKhoang(String(r['Thời gian']).slice(0, 10), tu, den) && !laKhac(r));
+    const tcCay = tc.filter((r) => !laM2(r)); const slg = (r) => +String(r['Số lượng'] || '').replace(',', '.') || 0;
+    const theoHT = (re) => sum(tcCay.filter((r) => re.test(r['Hình thức'] || '')), slg); const m2 = sum(tc.filter(laM2), slg);
+    out.trongcay = { so: sum(tcCay, slg), m2, phu: `Cải tạo ${so(theoHT(/cải tạo/i), 0)} · dặm ${so(theoHT(/dặm/i), 0)} · mới ${so(theoHT(/mới/i), 0)}${m2 ? ` · cỏ ${so(m2, 1)} m²` : ''} · ${tc.length} lần`,
+      chuoi: chuoi(tcCay, (r) => r['Thời gian'], slg),
+      dong: tc.map((r) => { const v = r['Mã vị trí'] && G.vt ? G.vt(r['Mã vị trí']) : null; return { 'Ngày': String(r['Thời gian']).slice(0, 10), 'Hình thức': r['Hình thức'] || '', 'Khu vực': r['Khu vực'] || (v ? v.kv : ''), 'Vị trí': v ? v.ten : (r['Vị trí khác'] || ''), 'Tên cây': r['Tên cây'] || '', 'Số lượng': slg(r), 'ĐVT': r['ĐVT'] || '', 'Phân hữu cơ (bao)': +r['Chất cải tạo đất hữu cơ (bao)'] || 0, 'Cây trước khi cải tạo': r['Cây trước khi cải tạo'] || '' }; }),
+      cot: ['Ngày', 'Hình thức', 'Khu vực', 'Vị trí', 'Tên cây', 'Số lượng', 'ĐVT', 'Phân hữu cơ (bao)', 'Cây trước khi cải tạo'] };
     // thuốc BVTV, phân vô cơ: tách lít / kg
     const nk = {}; (d.NhatKyPhunBon || []).forEach((r) => { if (trongKhoang(String(r['Ngày giờ']).slice(0, 10), tu, den)) nk[r['Mã NK']] = r; });
     const ct = (d.NhatKyPhunBonChiTiet || []).filter((r) => nk[r['Mã NK']]);
@@ -76,6 +86,7 @@
   const giaTri = (b, x) => {
     if (b.k === 'bvtv' || b.k === 'phanvoco') return `${so(x.so, 2)}<small> lít</small> · ${so(x.kg, 2)}<small> kg</small>`;
     if (b.k === 'nuoc') return `${so(x.so, 0)}<small> m³ · ${x.tyLe}%</small>`;
+    if (b.k === 'trongcay') return `${so(x.so, 0)}<small> cây · bụi · chậu</small>`;
     if (b.k === 'vuonuom') return `${so(x.so, 0)}<small> ươm · </small>${so(x.xuat, 0)}<small> xuất</small>`;
     return `${so(x.so, b.dv === 'kg' ? 1 : 0)}<small> ${esc(b.dv)}</small>`;
   };
