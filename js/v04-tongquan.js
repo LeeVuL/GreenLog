@@ -206,6 +206,9 @@
     const m = G.khung(b.ten, 'Chi tiết · biểu đồ · bảng ghi gốc · xuất Excel', '#/');
     const [tu, den] = stCT.khoang === 'tuy' ? [stCT.tu || G.dauThang(), stCT.den || hn()] : G.khoang(stCT.khoang);
     const bv = G.tinhBV(await G.taiBV(tu, den), tu, den); const x = bv[key];
+    /* 0.18 (yêu cầu 1, 2): lọc theo từng cột trên bảng ghi gốc; khi lọc → số tổng, biểu đồ, bảng, file xuất đều theo dòng đã lọc */
+    stCT.loc = stCT.loc || {}; const stL = stCT.loc[key] = stCT.loc[key] || { dk: [], chu: '' }; stCT.bd = stCT.bd || {}; const stB = stCT.bd[key] = stCT.bd[key] || {};
+    const dong0 = x.dong || []; const locDang = G.apLoc && G.dangLoc(stL); const dongL = locDang ? G.apLoc(dong0, stL) : dong0;
     const soNgay = Math.round((new Date(den) - new Date(tu)) / 864e5) + 1; const theoThang = soNgay > 62;
     const gom = (ch) => { const o = {}; Object.keys(ch || {}).forEach((n) => { const kk = theoThang ? n.slice(0, 7) : n; o[kk] = (o[kk] || 0) + (+ch[n] || 0); }); return o; };
     const nhom = gom(x.chuoi);
@@ -217,15 +220,21 @@
         ${x.bieuDo ? '' : `<div class="bd-cot" style="margin-top:12px">${truc.map((t) => `<div title="${esc(t)}: ${so(nhom[t] || 0, 2)}" style="height:${Math.round((nhom[t] || 0) / mx * 100)}%"></div>`).join('')}</div>
         <div class="bd-nhan"><span>${esc(theoThang ? truc[0] : G.ngayVN(truc[0]).slice(0, 5))}</span><span>${theoThang ? 'theo tháng' : 'theo ngày'}</span><span>${esc(theoThang ? truc[truc.length - 1] : G.ngayVN(truc[truc.length - 1]).slice(0, 5))}</span></div>`}</div>
       ${(x.bieuDo || []).map((bd) => { const g = gom(bd.chuoi); const m2 = Math.max(1, ...truc.map((t) => g[t] || 0)); const tong = truc.reduce((a, t) => a + (g[t] || 0), 0); const coNgay = truc.filter((t) => g[t] > 0).length;
-        return `<div class="the"><div class="hang" style="justify-content:space-between"><b>${esc(bd.ten)}</b><b style="color:${bd.mau}">${so(tong, 0)} ${bd.dv}</b></div><div class="mo">TB ${so(coNgay ? tong / coNgay : 0, 0)} ${bd.dv}/${theoThang ? 'tháng' : 'ngày'} có số · cao nhất ${so(m2 > 1 || tong ? m2 : 0, 0)} ${bd.dv}</div>
+        return `<div class="the bv-bd2"><div class="hang" style="justify-content:space-between"><b>${esc(bd.ten)}</b><b style="color:${bd.mau}">${so(tong, 0)} ${bd.dv}</b></div><div class="mo">TB ${so(coNgay ? tong / coNgay : 0, 0)} ${bd.dv}/${theoThang ? 'tháng' : 'ngày'} có số · cao nhất ${so(m2 > 1 || tong ? m2 : 0, 0)} ${bd.dv}</div>
         <div class="bd-cot" style="margin-top:10px">${truc.map((t) => `<div title="${esc(theoThang ? t : G.ngayVN(t))}: ${so(g[t] || 0, 0)} ${bd.dv}" style="height:${Math.round((g[t] || 0) / m2 * 100)}%;background:${bd.mau}"></div>`).join('')}</div>
         <div class="bd-nhan"><span>${esc(theoThang ? truc[0] : G.ngayVN(truc[0]).slice(0, 5))}</span><span>${theoThang ? 'theo tháng' : 'theo ngày'}</span><span>${esc(theoThang ? truc[truc.length - 1] : G.ngayVN(truc[truc.length - 1]).slice(0, 5))}</span></div>
         ${tong ? '' : '<div class="mo" style="color:#B9770E">Chưa có lượng nước trong khoảng này: kiểm tra chỉ số đồng hồ có được ghi và có thay đổi không.</div>'}</div>`; }).join('')}
-      <div class="hang" style="margin:6px 0"><input type="search" id="loc" placeholder="Lọc trong bảng…" class="gian"><button class="nut nho" id="xl">⬇ Xuất Excel</button></div>
-      <div class="the cuon-ngang"><table class="bang" id="bang"><tr>${x.cot.map((c) => `<th>${esc(c)}</th>`).join('')}</tr>${x.dong.slice().sort((a, c) => (String(a['Ngày'] || a['Thời gian']) < String(c['Ngày'] || c['Thời gian']) ? 1 : -1)).map((r) => `<tr>${x.cot.map((c) => `<td>${esc(c === 'Ngày' ? G.ngayVN(r[c]) : r[c])}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${x.cot.length}" class="mo">Chưa có ghi chép</td></tr>`}</table></div>`;
+      <div id="bvLoc"></div><div id="bvBD"></div>
+      <div class="hang" style="margin:6px 0"><input type="search" id="loc" placeholder="Tìm nhanh trong bảng…" class="gian"><button class="nut nho" id="xl">⬇ Xuất Excel${locDang ? ' (' + dongL.length + ' dòng đã lọc)' : ''}</button></div>
+      <div class="the cuon-ngang"><table class="bang" id="bang"><tr>${x.cot.map((c) => `<th>${esc(c)}</th>`).join('')}</tr>${dongL.slice().sort((a, c) => (String(a['Ngày'] || a['Thời gian']) < String(c['Ngày'] || c['Thời gian']) ? 1 : -1)).map((r) => `<tr>${x.cot.map((c) => `<td>${esc(c === 'Ngày' ? G.ngayVN(r[c]) : r[c])}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${x.cot.length}" class="mo">Chưa có ghi chép</td></tr>`}</table></div>`;
     m.querySelectorAll('[data-kh]').forEach((bt) => { bt.onclick = () => { stCT.khoang = bt.dataset.kh; G.taiLai(); }; });
+    if (G.veBoLoc && dong0.length) { G.veBoLoc(m.querySelector('#bvLoc'), { rows: dong0, cot: x.cot, st: stL, nLoc: dongL.length, doi: () => G.taiLai() });
+      if (locDang) { const nc = x.cot.find((c) => c !== 'Ngày' && G.kieuCot(dong0, c) === 'so'); m.querySelector('.so-lon').innerHTML = `${G.so(Math.round(dongL.reduce((a, r) => a + (G.soHoc(r[nc]) || 0), 0) * 100) / 100)} <small>${esc(nc || '')}</small>`;
+        m.querySelector('.so-lon').nextElementSibling.textContent = 'Theo bộ lọc: ' + G.moTaLoc(stL).join(' · ');
+        m.querySelectorAll('.bv-bd2').forEach((el) => el.remove()); m.querySelectorAll('.bd-cot, .bd-nhan').forEach((el) => el.remove());
+        G.veBieuDo(m.querySelector('#bvBD'), { rows: dongL, cot: x.cot, ngay: (r) => r['Ngày'] || r['Thời gian'], st: stB, stLoc: stL, tu, den }); } }
     ['tu', 'den'].forEach((id) => { const i = m.querySelector('#' + id); if (i) i.onchange = () => { stCT[id] = i.value; G.taiLai(); }; });
     const loc = m.querySelector('#loc'); loc.oninput = () => { const t = loc.value.toLowerCase(); m.querySelectorAll('#bang tr').forEach((tr, i) => { if (i) tr.style.display = !t || tr.textContent.toLowerCase().includes(t) ? '' : 'none'; }); };
-    m.querySelector('#xl').onclick = () => G.taiCSV(`GreenLog_${b.ten}_${tu}_${den}`, [x.cot].concat(x.dong.map((r) => x.cot.map((c) => r[c]))));
+    m.querySelector('#xl').onclick = () => G.taiCSV(`GreenLog_${b.ten}_${tu}_${den}`, [x.cot].concat(dongL.map((r) => x.cot.map((c) => r[c]))).concat(G.moTaLoc ? [[''], ['Bộ lọc: ' + (G.moTaLoc(stL).join(' · ') || 'không lọc')]] : []));
   } };
 })();

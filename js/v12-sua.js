@@ -6,7 +6,7 @@
   const API = window.GL_API; const G = window.GL; const S = G.S; const { esc, chay, bao } = G;
   const laTBP = () => G.laAnhVu && G.laAnhVu();
   const anhCot = (k) => /Ảnh|Hóa đơn|File/.test(k);
-  const KHONG_SUA = ['Giờ ghi', 'Người ghi', 'Người cập nhật'];
+  const KHONG_SUA = ['Giờ ghi']; // 0.18: Trưởng bộ phận sửa được cả người ghi (nhập thay nhân viên)
 
   /* khóa của dòng: cột "Mã …" có giá trị duy nhất trong danh sách; không có thì so khớp các cột đang có */
   const khoaCua = (r, rows) => {

@@ -80,7 +80,8 @@
       const hienLoc = (vs) => !dem || !st.loc || vs.some((v) => loai(v.ma) === st.loc);
       const nhieuMat = villa && trong.length > new Set(trong.map((v) => v.kv)).size;
       if (opt.coMat !== false && nhieuMat) html += `<div class="buoc-nho">Chọn mặt · bấm villa nào thì chọn mặt đó của villa ấy · muốn chọn hết bấm "Chọn cả cụm"</div><div class="chon">${['Cả 3', 'Trước', 'Hông', 'Sau'].map((x) => `<button type="button" data-mat="${x}" class="${(st.mat || 'Cả 3') === x ? 'dang' : ''}">${x}</button>`).join('')}</div>`;
-      html += `<div class="nhom-nut" style="margin:4px 0 8px"><button type="button" class="nut nho" id="caCum">Chọn cả cụm</button><button type="button" class="nut nho" id="boCum">Bỏ chọn cụm</button></div>`;
+      html += `<div class="nhom-nut" style="margin:4px 0 8px"><button type="button" class="nut nho" id="caCum">Chọn cả cụm</button>${villa ? `<button type="button" class="nut nho ${st._day ? 'chinh' : ''}" id="chonDay">${st._day ? (st._dayTu ? `Chạm villa cuối dãy (từ V${G.soVilla(st._dayTu)})` : 'Chạm villa đầu dãy') : '↔ Chọn dãy villa'}</button>` : ''}<button type="button" class="nut nho" id="boCum">Bỏ chọn cụm</button></div>`;
+      /* 0.18 (yêu cầu 4): chọn nhanh dãy villa đã hoàn tất: bấm "↔ Chọn dãy" → chạm villa đầu → chạm villa cuối */
       if (villa) {
         const nhom = {}; trong.forEach((v) => { (nhom[v.kv] = nhom[v.kv] || []).push(v); });
         const mat = st.mat && st.mat !== 'Cả 3' ? st.mat : '';
@@ -107,7 +108,12 @@
       const hopLe = (v) => !st._mat || !villa || G.mat(v.ten) === st._mat;
       goc.querySelector('#caCum').onclick = () => { const vs = trong.filter(hopLe).filter((v) => !st.chon.has(v.ma)); themChon(vs); ve(); };
       goc.querySelector('#boCum').onclick = () => { trong.forEach((v) => st.chon.delete(v.ma)); doi(); ve(); };
+      const cd = goc.querySelector('#chonDay'); if (cd) cd.onclick = () => { st._day = !st._day; st._dayTu = ''; ve(); };
       goc.querySelectorAll('[data-kv]').forEach((b) => { b.onclick = () => {
+        if (st._day) { const kv = b.dataset.kv; if (!st._dayTu) { st._dayTu = kv; return ve(); }
+          const a = G.soVilla(st._dayTu), z = G.soVilla(kv); const lo = Math.min(a, z), hi = Math.max(a, z);
+          const vs = Object.keys(st._nhom).filter((k) => G.soVilla(k) >= lo && G.soVilla(k) <= hi).flatMap((k) => st._nhom[k]).filter(hopLe).filter((v) => !st.chon.has(v.ma) && !daXong(v.ma));
+          st._day = false; st._dayTu = ''; themChon(vs); if (G.bao) G.bao(`Đã chọn dãy V${lo}–V${hi}: ${vs.length} vị trí`); return ve(); }
         const vs = st._nhom[b.dataset.kv].filter(hopLe);
         if (vs.length && vs.some((v) => st.chon.has(v.ma)) && vs.filter((v) => !daXong(v.ma)).every((v) => st.chon.has(v.ma))) { vs.forEach((v) => st.chon.delete(v.ma)); doi(); return ve(); }
         const chua = vs.filter((v) => !st.chon.has(v.ma) && !daXong(v.ma));

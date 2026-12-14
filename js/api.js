@@ -193,6 +193,7 @@
   const COT_ANH = { Tuoi: 'Ảnh', ViecHangNgay: 'Ảnh', VeSinhBien: 'Ảnh', KiemTraBien: 'Ảnh', CayNoiThat: 'Ảnh', PhanCompost: 'Ảnh', VuonUom: 'Ảnh', VuonUomNoiThat: 'Ảnh', DongHoNuoc: 'Ảnh', ThuHoach: 'Ảnh cân', NhatKyPhunBon: 'Ảnh', SoTrongCay: 'Ảnh', TuiThuocDua: 'Ảnh', BaoTriMay: 'Ảnh', DichHai: 'Ảnh', BatThuong: 'Ảnh' };
   function canAnh(bang, dong) {
     const c = COT_ANH[bang]; if (!c || !dong.length) return;
+    if (dong.every((x) => x['Nhập bổ sung'] === 'Trưởng bộ phận nhập thay')) return; // 0.18: Trưởng bộ phận nhập thay ngày cũ, ảnh không bắt buộc
     if (bang === 'TuiThuocDua' && dong.every((x) => x['Loại dòng'] === 'Cây')) return;
     if (bang === 'DongHoNuoc' && dong.every((x) => ['Không bơm', 'Đầu kỳ'].includes(x['Trạng thái']) || !!x['Nhập bổ sung'])) return; // mục 94 · NC12: đầu kỳ, bổ sung ngày cũ (TBP) không bắt ảnh, ghi rõ "Chưa có ảnh minh chứng"
     if (bang === 'MaySangCat' && dong.every((x) => x['Loại'] === 'Không sàng' || x['Bảo trì'] === 'Đọc đồng hồ giờ' || x['Bảo trì'] === 'Đổ xăng')) return; // mục 73

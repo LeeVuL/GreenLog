@@ -584,36 +584,37 @@
     ['SoTrongCay', 'Trồng cây', 'Ngày trồng'], ['DichHai', 'Dịch hại', 'Ngày phát hiện'], ['VeSinhBien', 'Vệ sinh bãi biển', 'Ngày'], ['MaySangCat', 'Máy sàng cát', 'Ngày'], ['KubotaLuot', 'Kubota', 'Ngày'],
     ['CayNoiThat', 'Cây nội thất', 'Ngày'], ['VuonRau', 'Vị Garden chăm sóc', 'Ngày'], ['ThuHoach', 'Thu hoạch Vị Garden', 'Ngày'], ['RacHuuCo', 'Rác hữu cơ', 'Ngày'], ['VuonUom', 'Vườn ươm cây bụi', 'Ngày'], ['VuonUomNoiThat', 'Vườn ươm nội thất', 'Ngày'],
     ['KhoGiaoDich', 'Kho: nhập, xuất', 'Ngày'], ['DungCu', 'Dụng cụ', 'Ngày giao'], ['DungCuLichSu', 'Lịch sử dụng cụ', 'Giờ'], ['KiemTraDC', 'Kiểm tra dụng cụ', 'Ngày giao'], ['BaoTriPH', 'Bảo trì máy', 'Ngày tạo'], ['MayHong', 'Máy hỏng', 'Ngày báo'],
-    ['NgayLamViec', 'Bắt đầu, chốt ngày, kết thúc ca', 'Ngày'], ['DaoTao', 'Đào tạo', 'Ngày'], ['GopY', 'Góp ý app', 'Giờ']];
-  const NB_XEM = /^(KhoGiaoDich|DungCu|DungCuLichSu|KiemTraDC|BaoTriPH|MayHong|CayNoiThat|VuonRau|ThuHoach|RacHuuCo|VeSinhBien|MaySangCat|VuonUomNoiThat|KubotaLuot|Phieu|GopY)$/;
+    ['NgayLamViec', 'Bắt đầu, chốt ngày, kết thúc ca', 'Ngày'], ['DaoTao', 'Đào tạo', 'Ngày'], ['GopY', 'Góp ý app', 'Giờ'],
+    ['DongHoNuoc', 'Đồng hồ nước', 'Ngày'], ['NhatKyPhunBonChiTiet', 'Phun, bón: lượng từng sản phẩm', 'Ngày'], ['KeHoachTuan', 'Kế hoạch tuần', 'Tuần'], ['SuKien', 'Sự kiện, tiệc', 'Bắt đầu'], ['ChamDiem', 'Chấm điểm', 'Ngày'], ['PhanCompost', 'Phân compost', 'Ngày'], ['BaoCaoGM', 'Số liệu tháng (tổng hợp)', 'Ngày']];
+  const NB_XEM = /^(DongHoNuoc|PhanCompost|KhoGiaoDich|DungCu|DungCuLichSu|KiemTraDC|BaoTriPH|MayHong|CayNoiThat|VuonRau|ThuHoach|RacHuuCo|VeSinhBien|MaySangCat|VuonUomNoiThat|KubotaLuot|Phieu|GopY)$/;
   G._BANG_XEM = BANG_XEM;
   const duocXem = G._duocXem = (b) => { const p = API.BANG[b]; if (!p) return false; if (laNB() && !NB_XEM.test(b)) return false; if (/^(KhoGiaoDich|DungCu|DungCuLichSu|KiemTraDC|BaoTriPH|MayHong|CayNoiThat|VuonRau|ThuHoach|RacHuuCo|VeSinhBien|MaySangCat|VuonUomNoiThat)$/.test(b) && S.u.nhom === 'Quản lý nhà thầu') return false; return (S.u.quyen && (S.u.quyen[p[0]] || 0) >= 1) || laAnh(); };
   G.man.dulieu = { ten: 'Xem, lọc, xuất dữ liệu', bt: '🗂', ic: 'baocao', nhom: 'Quản lý', ph: 'homnay', fn: async (bang) => {
     const ds = BANG_XEM.filter((x) => duocXem(x[0])); const b = ds.find((x) => x[0] === bang) || null;
-    const m = G.khung(b ? b[1] : 'Xem, lọc, xuất dữ liệu', b ? 'Lọc theo điều kiện · bấm dòng xem gốc, ảnh · xuất Excel' : 'Chọn loại dữ liệu', b ? '#/dulieu' : '#/baocao');
-    if (!b) { m.innerHTML = `<div class="ds">${ds.map((x) => `<a class="muc" href="#/dulieu/${x[0]}" style="color:inherit"><div class="gian"><b>${esc(x[1])}</b></div>›</a>`).join('')}</div>`; return; }
-    const st = G.man.dulieu.st && G.man.dulieu.st.b === b[0] ? G.man.dulieu.st : (G.man.dulieu.st = { b: b[0], tu: G.congNgay(hn(), -30), den: hn(), chu: '', cot: {} });
+    const m = G.khung(b ? b[1] : 'Xem, lọc, xuất dữ liệu', b ? 'Lọc theo từng cột · biểu đồ · bấm dòng xem gốc, sửa · xuất Excel' : 'Chọn loại dữ liệu', b ? '#/dulieu' : '#/baocao');
+    if (!b) { m.innerHTML = `${G.laAnhVu() && G.man.nhapfile ? '<a class="the-viec" href="#/nhapfile"><span class="gian"><b>📥 Nhập dữ liệu từ file mẫu</b><span class="mo"> · dữ liệu quá khứ, hàng loạt</span></span>›</a>' : ''}<div class="ds">${ds.map((x) => `<a class="muc" href="#/dulieu/${x[0]}" style="color:inherit"><div class="gian"><b>${esc(x[1])}</b></div>›</a>`).join('')}</div>`; return; }
+    const st = G.man.dulieu.st && G.man.dulieu.st.b === b[0] ? G.man.dulieu.st : (G.man.dulieu.st = { b: b[0], tu: G.congNgay(hn(), -30), den: hn(), loc: { dk: [], chu: '' }, bd: {} });
     const rows = (await G.doc(b[0], undefined, 20000).catch(() => [])); const c = b[2];
-    const cot = [...new Set(rows.slice(0, 300).flatMap((r) => Object.keys(r)))].filter((k) => k && !/^_/.test(k));
-    const loc = ['Đội', 'Người ghi', 'Người', 'Người tick', 'Người giữ', 'Trạng thái', 'Mã việc', 'Cụm', 'Loại', 'Máy', 'Giao cho', 'Nguồn'].filter((k) => cot.includes(k));
+    const cot = [...new Set(rows.slice(0, 500).flatMap((r) => Object.keys(r)).concat((window.GL_SB_COT || {})[b[0]] || []))].filter((k) => k && !/^_/.test(k));
     const anhCot = cot.filter((k) => /Ảnh|Hóa đơn/.test(k));
-    const hien = rows.filter((r) => { const n = String(r[c] || r['Ngày'] || '').slice(0, 10); if (n && (n < st.tu || n > st.den)) return false;
-      if (Object.keys(st.cot).some((k) => st.cot[k] && String(r[k] || '') !== st.cot[k])) return false;
-      return !st.chu || Object.values(r).join(' ').toLowerCase().includes(st.chu.toLowerCase()); }).reverse();
+    const ngayR = (r) => String(r[c] || r['Ngày'] || '').slice(0, 10);
+    const trongKy = rows.filter((r) => { const n = ngayR(r); return !n || !/^\d{4}-/.test(n) || (n >= st.tu && n <= st.den); });
+    const hien = G.apLoc(trongKy, st.loc).reverse();
     const cotHien = cot.filter((k) => !anhCot.includes(k)).slice(0, 9);
-    m.innerHTML = `<div class="the"><div class="hang" style="gap:8px;flex-wrap:wrap"><label class="o"><span>Từ ngày</span><input type="date" id="tu" value="${st.tu}"></label><label class="o"><span>Đến ngày</span><input type="date" id="den" value="${st.den}"></label>
-      <label class="o gian"><span>Tìm chữ (vị trí, việc, tên…)</span><input id="chu" value="${esc(st.chu)}" placeholder="vd: Villa 25"></label></div>
-      ${loc.map((k) => { const gt = [...new Set(rows.map((r) => r[k]).filter(Boolean))].slice(0, 40); return gt.length > 1 ? `<label class="o"><span>${esc(k)}</span><select data-cot="${esc(k)}"><option value="">Tất cả</option>${gt.map((v) => `<option ${st.cot[k] === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>` : ''; }).join('')}
-      <div class="nhom-nut"><button class="nut chinh" id="loc">Lọc</button><button class="nut" id="xoa">Bỏ lọc</button><button class="nut" id="tai">⬇ Xuất Excel (${hien.length} dòng)</button></div></div>
+    m.innerHTML = `<div class="the"><div class="hang" style="gap:8px;flex-wrap:wrap"><label class="o"><span>Từ ngày</span><input type="date" id="tu" value="${st.tu}"></label><label class="o"><span>Đến ngày</span><input type="date" id="den" value="${st.den}"></label></div>
+      <div class="nhom-nut"><button class="nut" id="tai">⬇ Xuất Excel (${hien.length} dòng)</button>${G.laAnhVu() && G.nhapThay ? '<button class="nut chinh" id="nhapThem">＋ Nhập bổ sung</button>' : ''}</div></div>
+      <div id="dlLoc"></div><div id="dlBD"></div>
       <p class="mo">${hien.length} dòng${hien.length > 300 ? ' · hiện 300 dòng đầu, xuất Excel để có đủ' : ''}</p>
       <div class="the cuon-ngang"><table class="bang"><tr>${cotHien.map((k) => `<th>${esc(k)}</th>`).join('')}${anhCot.length ? '<th>Ảnh</th>' : ''}</tr>${hien.slice(0, 300).map((r, i) => `<tr data-i="${i}" style="cursor:pointer">${cotHien.map((k) => `<td>${esc(String(r[k] == null ? '' : r[k]).slice(0, 60))}</td>`).join('')}${anhCot.length ? `<td>${anhCot.reduce((a, k) => a + API.dsAnh(r[k]).length, 0) || ''}</td>` : ''}</tr>`).join('')}</table></div>`;
-    const lay = () => { st.tu = m.querySelector('#tu').value || st.tu; st.den = m.querySelector('#den').value || st.den; st.chu = m.querySelector('#chu').value.trim(); m.querySelectorAll('[data-cot]').forEach((s) => { st.cot[s.dataset.cot] = s.value; }); };
-    m.querySelector('#loc').onclick = () => { lay(); G.taiLai(); }; m.querySelector('#chu').onkeydown = (e) => { if (e.key === 'Enter') { lay(); G.taiLai(); } };
-    m.querySelector('#xoa').onclick = () => { G.man.dulieu.st = null; G.taiLai(); };
-    m.querySelector('#tai').onclick = () => G.xuatChon({ ten: 'GreenLog_' + b[0] + '_' + st.tu + '_' + st.den, tieuDe: b[1] + ' · ' + G.ngayVN(st.tu) + ' → ' + G.ngayVN(st.den), cot: cot.filter((k) => !anhCot.includes(k)), dong: hien.map((r) => cot.filter((k) => !anhCot.includes(k)).map((k) => (r[k] == null ? '' : Array.isArray(r[k]) ? r[k].join(', ') : r[k]))), anh: (G.anhCua ? G.anhCua(hien) : []).map((a, i) => ({ ten: b[0] + '_' + (i + 1), url: a.url })) });
+    ['tu', 'den'].forEach((id) => { m.querySelector('#' + id).onchange = () => { st.tu = m.querySelector('#tu').value || st.tu; st.den = m.querySelector('#den').value || st.den; G.taiLai(); }; });
+    G.veBoLoc(m.querySelector('#dlLoc'), { rows: trongKy, cot, st: st.loc, nLoc: hien.length, doi: () => G.taiLai() });
+    let kqBD = null; kqBD = G.veBieuDo(m.querySelector('#dlBD'), { rows: hien, cot, ngay: ngayR, st: st.bd, stLoc: st.loc, tu: st.tu, den: st.den, doiBD: (k) => { kqBD = k; } });
+    const nt = m.querySelector('#nhapThem'); if (nt) nt.onclick = () => G.nhapThay(b[0], { ten: b[1], rows });
+    m.querySelector('#tai').onclick = () => G.xuatChon({ ten: 'GreenLog_' + b[0] + '_' + st.tu + '_' + st.den, tieuDe: b[1] + ' · ' + G.ngayVN(st.tu) + ' → ' + G.ngayVN(st.den), cot: cot.filter((k) => !anhCot.includes(k)), dong: hien.map((r) => cot.filter((k) => !anhCot.includes(k)).map((k) => (r[k] == null ? '' : Array.isArray(r[k]) ? r[k].join(', ') : r[k]))), anh: (G.anhCua ? G.anhCua(hien) : []).map((a, i) => ({ ten: b[0] + '_' + (i + 1), url: a.url })),
+      sheets: G.sheetLoc(st.loc, kqBD, [['Từ ngày', G.ngayVN(st.tu)], ['Đến ngày', G.ngayVN(st.den)], ['Số dòng', hien.length]]), tom: `<h2>${esc(b[1])}</h2><p>${G.ngayVN(st.tu)} → ${G.ngayVN(st.den)} · ${hien.length} dòng</p>${G.htmlLocBD(st.loc, kqBD)}` });
     m.querySelectorAll('[data-i]').forEach((tr) => { tr.onclick = () => { const r = hien[+tr.dataset.i];
-      G.hop(b[1], `<table class="bang">${cot.filter((k) => !anhCot.includes(k) && r[k] !== '' && r[k] != null).map((k) => `<tr><th style="text-align:left;width:38%">${esc(k)}</th><td>${esc(String(r[k]))}</td></tr>`).join('')}</table>${anhCot.map((k) => (r[k] ? `<b>${esc(k)}</b>${G.xemAnh(r[k])}` : '')).join('')}<div class="nhom-nut" style="margin-top:10px"><button class="nut" data-ls="1">🕘 Lịch sử</button>${G.laAnhVu() && G.suaDong ? '<button class="nut chinh" data-sua="1">✏️ Sửa dòng này</button>' : ''}</div>`, (o, dong) => { o.querySelector('[data-ls]').onclick = () => G.lichSuCua && G.lichSuCua(r, b[0]);
-        const sd = o.querySelector('[data-sua]'); if (sd) sd.onclick = () => { dong(); G.suaDong(b[0], r, { rows, ten: b[1] }); }; }); }; });
+      G.hop(b[1], `<table class="bang">${cot.filter((k) => !anhCot.includes(k) && r[k] !== '' && r[k] != null).map((k) => `<tr><th style="text-align:left;width:38%">${esc(k)}</th><td>${esc(String(r[k]))}</td></tr>`).join('')}</table>${anhCot.map((k) => (r[k] ? `<b>${esc(k)}</b>${G.xemAnh(r[k])}` : '')).join('')}<div class="nhom-nut" style="margin-top:10px"><button class="nut" data-ls="1">🕘 Lịch sử</button>${G.nutTBP ? G.nutTBP.html(b[0], r) : ''}</div>`, (o, dong) => { const l = o.querySelector('[data-ls]'); if (l) l.onclick = () => G.lichSuCua && G.lichSuCua(r, b[0]);
+        if (G.nutTBP) G.nutTBP.gan(o, dong, b[0], r, { rows, ten: b[1] }); }); }; });
   } };
   /* lối vào: Báo cáo → 🗂 Xem, lọc, xuất dữ liệu */
   const bc0 = G.man.baocao && G.man.baocao.fn;
