@@ -50,10 +50,10 @@
     return G.thuVienAnh([{ url: src }], 0) || (phong0 && 0); };
 
   /* ---------------- đọc 1 lần ghi theo cách chung ---------------- */
-  const COT_NGUOI = ['Người', 'Người ghi', 'Người tick', 'Người đọc', 'Người phun', 'Người báo', 'Người tạo', 'Họ tên', 'Người chấm', 'Người gửi', 'Người lập'];
+  const COT_NGUOI = ['Người', 'Người ghi', 'Người tick', 'Người đọc', 'Người phun', 'Người báo', 'Người phát hiện', 'Người tạo', 'Họ tên', 'Người chấm', 'Người gửi', 'Người lập'];
   const COT_GIO = ['Giờ', 'Giờ nhận', 'Giờ bắt đầu', 'Bắt đầu', 'Giờ tick', 'Giờ cập nhật', 'Giờ ghi', 'Ngày giờ', 'Giờ tạo', 'Thời gian'];
   const COT_TT = ['Trạng thái', 'Trạng thái (Phát hiện/Đang xử lý/Báo xong/Đã duyệt)', 'Trạng thái (Có mặt/Vắng/Về sớm)', 'Kết quả', 'Tình trạng'];
-  const COT_TEN = ['Nội dung', 'Việc', 'Loại việc', 'Mô tả', 'Tên cây', 'Loại hàng', 'Sản phẩm', 'Tên', 'Dịch hại', 'Tên dịch hại', 'Máy', 'Loại ghi', 'Loại'];
+  const COT_TEN = ['Nội dung', 'Việc', 'Loại việc', 'Loại dịch hại', 'Mô tả', 'Tên cây', 'Loại hàng', 'Sản phẩm', 'Tên', 'Dịch hại', 'Tên dịch hại', 'Máy', 'Loại ghi', 'Loại'];
   const gioCua = (r) => { for (const c of COT_GIO) { const m = String(r[c] || '').match(/(\d{1,2}):(\d{2})/); if (m) return m[1].padStart(2, '0') + ':' + m[2]; } return ''; };
   const caCua = (r) => { const b = r['Buổi'] || r['Ca']; if (b) return String(b).toLowerCase().replace(/^ca\s*/, ''); const g = gioCua(r); if (!g) return ''; const h = +g.slice(0, 2); return h < 11 ? 'sáng' : h < 14 ? 'trưa' : h < 18 ? 'chiều' : 'tối'; };
   const nguoiCua = (r) => { for (const c of COT_NGUOI) if (r[c]) return String(r[c]); return ''; };
@@ -61,7 +61,12 @@
     return r['Đoạn bãi'] || r['Cụm'] || r['Khu vực'] || r['Vườn ươm'] || r['Vườn'] || r['Vị trí khác'] || r['Vị trí'] || r['Địa điểm'] || ''; };
   const ttCua = (r) => { for (const c of COT_TT) if (r[c]) return String(r[c]); return ''; };
   const chipTT = (t) => (!t ? 'xanh' : /Xong|Hoàn thành|Đã|Có mặt|Sạch|Đạt|Đóng/i.test(t) ? 'xanh' : /Đang|một phần|Chờ|Mới|Báo xong|Về sớm/i.test(t) ? 'cam' : /Chưa|Hỏng|Vắng|Không|Trễ|Lỗi/i.test(t) ? 'do' : '');
-  const tenCua = (r, b) => { for (const c of COT_TEN) if (r[c] && String(r[c]) !== ttCua(r)) return String(r[c]); return r['Mã việc'] && G.dvTen ? G.dvTen(r['Mã việc']) : b.ten; };
+  /* tiêu đề thẻ = việc gì + cây / sản phẩm / hàng gì (14/12: "Ươm vào" phải kèm tên cây) */
+  const COT_VIEC = ['Việc', 'Loại ghi', 'Loại việc', 'Nội dung', 'Mô tả', 'Loại'];
+  const COT_CAI = ['Tên cây', 'Sản phẩm', 'Loại hàng', 'Loại dịch hại', 'Dịch hại', 'Tên dịch hại', 'Máy', 'Tên VT', 'Tên'];
+  const tenCua = (r, b) => { const tt = ttCua(r); const v = COT_VIEC.map((c) => r[c]).find((x) => x && String(x) !== tt); const cai = COT_CAI.map((c) => r[c]).find((x) => x && String(x) !== String(v || ''));
+    const t = [v, cai].filter(Boolean).map(String); if (t.length) return t.join(' · ');
+    for (const c of COT_TEN) if (r[c] && String(r[c]) !== tt) return String(r[c]); return r['Mã việc'] && G.dvTen ? G.dvTen(r['Mã việc']) : b.ten; };
   const BO_SO = /^(STT|Lần|Kỳ|Năm|Tháng|Tuần|Mã|Số chữ số|Giờ|Đồng hồ|Chỉ số gốc|SĐT)/;
 
   /* ---------------- màn chi tiết công việc dùng chung ---------------- */
@@ -98,7 +103,7 @@
     const tatCaAnh = []; const anhDong = (r) => (G.anhCua ? G.anhCua([r]) : []);
     const soCuaDong = (r) => { const o = []; if (b.gt) { const v = b.gt(r); if (v) o.push(`<b>${so(v)}</b> ${esc(b.dvt || '')}`); }
       Object.keys(r).filter((k) => !BO_SO.test(k) && !/Ảnh|^_/.test(k) && r[k] !== '' && r[k] != null && !isNaN(G.soHoc ? G.soHoc(r[k]) : NaN) && !/Ngày|Giờ/.test(k)).slice(0, b.gt ? 2 : 3)
-        .forEach((k) => { if (b.gt && Math.abs(num(r[k]) - b.gt(r)) < 1e-9) return; o.push(`${esc(k)}: <b>${esc(String(r[k]))}</b>`); }); return o.join(' · '); };
+        .forEach((k) => { if (b.gt && Math.abs(num(r[k]) - b.gt(r)) < 1e-9) return; const dv = /^(Số lượng|Tổng lượng|Lượng)$/.test(k) ? (r['ĐVT'] || r['Đơn vị'] || '') : ''; o.push(`${esc(k)}: <b>${esc(String(r[k]))}</b>${dv ? ' ' + esc(dv) : ''}`); }); return o.join(' · '); };
     const veThe = (r) => { const i = theDS.indexOf(r); const tt = ttCua(r); const ng = nguoiCua(r); const kv = r._vtGon ? '' : kvCua(r); const ca = caCua(r); const g = gioCua(r); const a = anhDong(r);
       const ctR = b.ct ? ct.filter((y) => y['Mã NK'] === r['Mã NK']) : [];
       const anhHtml = a.map((p) => { const j = tatCaAnh.length; tatCaAnh.push({ url: p.url, cap: `${G.ngayVN(ngayCua(r, c))}${ca ? ' · ca ' + ca : ''}${ng ? ' · ' + ng : ''}${kv ? ' · ' + kv : ''} · ${p.loai}` });

@@ -154,7 +154,7 @@
     const tg = st.tg || (soNgay > 92 ? 'thang' : soNgay > 45 ? 'tuan' : 'ngay');
     const chuoi = G.gomThoiGian(rows, o.ngay, c.gt, tg, o.tu, o.den); const tong = rows.reduce((a, r) => a + c.gt(r), 0);
     const cotCC = cotLoc(rows, o.cot).filter((k) => kieu(rows, k) === 'nhom' && !/^Mã (NK|GD|PS|KHT|ĐT|DH|phiếu)|^Giờ|Ngày/.test(k)).filter((k) => new Set(rows.map((r) => String(gtO(r, k))).filter(Boolean)).size > 1);
-    if (!cotCC.includes(st.cc)) st.cc = cotCC.find((k) => /Tên cây|Sản phẩm|Loại hàng|Nhóm|Khu vực|Loại|Người|Đội/.test(k)) || cotCC[0] || '';
+    if (!cotCC.includes(st.cc)) st.cc = ['Tên cây', 'Sản phẩm', 'Loại hàng', 'Loại dịch hại', 'Tên VT', 'Loại việc', 'Nhóm', 'Khu vực (cụm)', 'Loại ghi', 'Việc', 'Đội', 'Người ghi', 'Người'].find((k) => cotCC.includes(k)) || cotCC.find((k) => !/^(ĐVT|Đơn vị)$/.test(k)) || cotCC[0] || '';
     const cc = {}; if (st.cc) rows.forEach((r) => { const k = hien(st.cc, gtO(r, st.cc)) || '—'; cc[k] = (cc[k] || 0) + c.gt(r); });
     const coCau = Object.keys(cc).map((k) => [k, cc[k]]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]);
     const tenCT = (x) => `${x.ten}${x.dv ? ' (' + x.dv + ')' : ''}`;

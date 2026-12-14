@@ -585,7 +585,7 @@
     ['CayNoiThat', 'Cây nội thất', 'Ngày'], ['VuonRau', 'Vị Garden chăm sóc', 'Ngày'], ['ThuHoach', 'Thu hoạch Vị Garden', 'Ngày'], ['RacHuuCo', 'Rác hữu cơ', 'Ngày'], ['VuonUom', 'Vườn ươm cây bụi', 'Ngày'], ['VuonUomNoiThat', 'Vườn ươm nội thất', 'Ngày'],
     ['KhoGiaoDich', 'Kho: nhập, xuất', 'Ngày'], ['DungCu', 'Dụng cụ', 'Ngày giao'], ['DungCuLichSu', 'Lịch sử dụng cụ', 'Giờ'], ['KiemTraDC', 'Kiểm tra dụng cụ', 'Ngày giao'], ['BaoTriPH', 'Bảo trì máy', 'Ngày tạo'], ['MayHong', 'Máy hỏng', 'Ngày báo'],
     ['NgayLamViec', 'Bắt đầu, chốt ngày, kết thúc ca', 'Ngày'], ['DaoTao', 'Đào tạo', 'Ngày'], ['GopY', 'Góp ý app', 'Giờ'],
-    ['DongHoNuoc', 'Đồng hồ nước', 'Ngày'], ['NhatKyPhunBonChiTiet', 'Phun, bón: lượng từng sản phẩm', 'Ngày'], ['KeHoachTuan', 'Kế hoạch tuần', 'Tuần'], ['SuKien', 'Sự kiện, tiệc', 'Bắt đầu'], ['ChamDiem', 'Chấm điểm', 'Ngày'], ['PhanCompost', 'Phân compost', 'Ngày'], ['BaoCaoGM', 'Số liệu tháng (tổng hợp)', 'Ngày']];
+    ['DongHoNuoc', 'Đồng hồ nước', 'Ngày'], ['NhatKyPhunBonChiTiet', 'Phun, bón: lượng từng sản phẩm', '_Ngày'], ['KeHoachTuan', 'Kế hoạch tuần', 'Tuần'], ['SuKien', 'Sự kiện, tiệc', 'Bắt đầu'], ['ChamDiem', 'Chấm điểm', 'Ngày'], ['PhanCompost', 'Phân compost', 'Ngày'], ['BaoCaoGM', 'Số liệu tháng (tổng hợp)', 'Ngày']];
   const NB_XEM = /^(DongHoNuoc|PhanCompost|KhoGiaoDich|DungCu|DungCuLichSu|KiemTraDC|BaoTriPH|MayHong|CayNoiThat|VuonRau|ThuHoach|RacHuuCo|VeSinhBien|MaySangCat|VuonUomNoiThat|KubotaLuot|Phieu|GopY)$/;
   G._BANG_XEM = BANG_XEM;
   const duocXem = G._duocXem = (b) => { const p = API.BANG[b]; if (!p) return false; if (laNB() && !NB_XEM.test(b)) return false; if (/^(KhoGiaoDich|DungCu|DungCuLichSu|KiemTraDC|BaoTriPH|MayHong|CayNoiThat|VuonRau|ThuHoach|RacHuuCo|VeSinhBien|MaySangCat|VuonUomNoiThat)$/.test(b) && S.u.nhom === 'Quản lý nhà thầu') return false; return (S.u.quyen && (S.u.quyen[p[0]] || 0) >= 1) || laAnh(); };
@@ -595,6 +595,8 @@
     if (!b) { m.innerHTML = `${G.laAnhVu() && G.man.nhapfile ? '<a class="the-viec" href="#/nhapfile"><span class="gian"><b>📥 Nhập dữ liệu từ file mẫu</b><span class="mo"> · dữ liệu quá khứ, hàng loạt</span></span>›</a>' : ''}<div class="ds">${ds.map((x) => `<a class="muc" href="#/dulieu/${x[0]}" style="color:inherit"><div class="gian"><b>${esc(x[1])}</b></div>›</a>`).join('')}</div>`; return; }
     const st = G.man.dulieu.st && G.man.dulieu.st.b === b[0] ? G.man.dulieu.st : (G.man.dulieu.st = { b: b[0], tu: G.congNgay(hn(), -30), den: hn(), loc: { dk: [], chu: '' }, bd: {} });
     const rows = (await G.doc(b[0], undefined, 20000).catch(() => [])); const c = b[2];
+    if (b[0] === 'NhatKyPhunBonChiTiet') { const nk = {}; ((await G.doc('NhatKyPhunBon', undefined, 20000).catch(() => [])) || []).forEach((r) => { nk[r['Mã NK']] = r; }); /* 0.19.3: lượng sản phẩm lấy ngày, người, loại từ nhật ký phun để lọc theo ngày */
+      rows.forEach((r) => { const n = nk[r['Mã NK']]; if (n) Object.defineProperty(r, '_Ngày', { value: String(n['Ngày giờ'] || '').slice(0, 10), enumerable: false, configurable: true }); }); }
     const cot = [...new Set(rows.slice(0, 500).flatMap((r) => Object.keys(r)).concat((window.GL_SB_COT || {})[b[0]] || []))].filter((k) => k && !/^_/.test(k));
     const anhCot = cot.filter((k) => /Ảnh|Hóa đơn/.test(k));
     const ngayR = (r) => String(r[c] || r['Ngày'] || '').slice(0, 10);
