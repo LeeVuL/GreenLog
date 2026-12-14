@@ -58,10 +58,10 @@
     const tc = (d.SoTrongCay || []).filter((r) => trongKhoang(String(r['Thời gian']).slice(0, 10), tu, den) && !laKhac(r));
     const tcCay = tc.filter((r) => !laM2(r)); const slg = (r) => +String(r['Số lượng'] || '').replace(',', '.') || 0;
     const theoHT = (re) => sum(tcCay.filter((r) => re.test(r['Hình thức'] || '')), slg); const m2 = sum(tc.filter(laM2), slg);
-    out.trongcay = { so: sum(tcCay, slg), m2, phu: `Cải tạo ${so(theoHT(/cải tạo/i), 0)} · dặm ${so(theoHT(/dặm/i), 0)} · mới ${so(theoHT(/mới/i), 0)}${m2 ? ` · cỏ ${so(m2, 1)} m²` : ''} · ${tc.length} lần`,
+    out.trongcay = { so: sum(tcCay, slg), m2, phu: `Cải tạo ${so(theoHT(/cải tạo/i), 0)} · dặm ${so(theoHT(/dặm/i), 0)} · mới ${so(theoHT(/mới/i), 0)}${m2 ? ` · cỏ ${so(m2, 1)} m²` : ''} · ${tc.length} lần${(() => { const o = {}; tcCay.forEach((r) => { const k = r['Nguồn cây'] || 'Chưa ghi'; o[k] = (o[k] || 0) + slg(r); }); const ds = Object.entries(o).sort((x, y) => y[1] - x[1]); return ds.length ? ' · nguồn: ' + ds.map(([k, v]) => k.toLowerCase() + ' ' + so(v, 0)).join(', ') : ''; })()}`,
       chuoi: chuoi(tcCay, (r) => r['Thời gian'], slg),
-      dong: tc.map((r) => { const v = r['Mã vị trí'] && G.vt ? G.vt(r['Mã vị trí']) : null; return { 'Ngày': String(r['Thời gian']).slice(0, 10), 'Hình thức': r['Hình thức'] || '', 'Khu vực': r['Khu vực'] || (v ? v.kv : ''), 'Vị trí': v ? v.ten : (r['Vị trí khác'] || ''), 'Tên cây': r['Tên cây'] || '', 'Số lượng': slg(r), 'ĐVT': r['ĐVT'] || '', 'Phân hữu cơ (bao)': +r['Chất cải tạo đất hữu cơ (bao)'] || 0, 'Cây trước khi cải tạo': r['Cây trước khi cải tạo'] || '' }; }),
-      cot: ['Ngày', 'Hình thức', 'Khu vực', 'Vị trí', 'Tên cây', 'Số lượng', 'ĐVT', 'Phân hữu cơ (bao)', 'Cây trước khi cải tạo'] };
+      dong: tc.map((r) => { const v = r['Mã vị trí'] && G.vt ? G.vt(r['Mã vị trí']) : null; return { 'Ngày': String(r['Thời gian']).slice(0, 10), 'Hình thức': r['Hình thức'] || '', 'Nguồn cây': r['Nguồn cây'] || '', 'Khu vực': r['Khu vực'] || (v ? v.kv : ''), 'Vị trí': v ? v.ten : (r['Vị trí khác'] || ''), 'Tên cây': r['Tên cây'] || '', 'Số lượng': slg(r), 'ĐVT': r['ĐVT'] || '', 'Phân hữu cơ (bao)': +r['Chất cải tạo đất hữu cơ (bao)'] || 0, 'Cây trước khi cải tạo': r['Cây trước khi cải tạo'] || '' }; }),
+      cot: ['Ngày', 'Hình thức', 'Nguồn cây', 'Khu vực', 'Vị trí', 'Tên cây', 'Số lượng', 'ĐVT', 'Phân hữu cơ (bao)', 'Cây trước khi cải tạo'] };
     // thuốc BVTV, phân vô cơ: tách lít / kg
     const nk = {}; (d.NhatKyPhunBon || []).forEach((r) => { if (trongKhoang(String(r['Ngày giờ']).slice(0, 10), tu, den)) nk[r['Mã NK']] = r; });
     const ct = (d.NhatKyPhunBonChiTiet || []).filter((r) => nk[r['Mã NK']]);
