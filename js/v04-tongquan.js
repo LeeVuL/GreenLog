@@ -58,7 +58,7 @@
     const tc = (d.SoTrongCay || []).filter((r) => trongKhoang(String(r['Thời gian']).slice(0, 10), tu, den) && !laKhac(r));
     const tcCay = tc.filter((r) => !laM2(r)); const slg = (r) => +String(r['Số lượng'] || '').replace(',', '.') || 0;
     const theoHT = (re) => sum(tcCay.filter((r) => re.test(r['Hình thức'] || '')), slg); const m2 = sum(tc.filter(laM2), slg);
-    out.trongcay = { so: sum(tcCay, slg), m2, phu: `Cải tạo ${so(theoHT(/cải tạo/i), 0)} · dặm ${so(theoHT(/dặm/i), 0)} · mới ${so(theoHT(/mới/i), 0)}${m2 ? ` · cỏ ${so(m2, 1)} m²` : ''} · ${tc.length} lần${(() => { const o = {}; tcCay.forEach((r) => { const k = r['Nguồn cây'] || 'Chưa ghi'; o[k] = (o[k] || 0) + slg(r); }); const ds = Object.entries(o).sort((x, y) => y[1] - x[1]); return ds.length ? ' · nguồn: ' + ds.map(([k, v]) => k.toLowerCase() + ' ' + so(v, 0)).join(', ') : ''; })()}`,
+    out.trongcay = { so: sum(tcCay, slg), m2, phu: `Cải tạo ${so(theoHT(/cải tạo/i), 0)} · dặm ${so(theoHT(/dặm/i), 0)} · mới ${so(theoHT(/mới/i), 0)}${m2 ? ` · cỏ ${so(m2, 1)} m²` : ''} · ${tc.length} lần${G.nhomNguonCay ? ' · ' + G.nhomNguonCay(tcCay, slg).chu : ''}`,
       chuoi: chuoi(tcCay, (r) => r['Thời gian'], slg),
       dong: tc.map((r) => { const v = r['Mã vị trí'] && G.vt ? G.vt(r['Mã vị trí']) : null; return { 'Ngày': String(r['Thời gian']).slice(0, 10), 'Hình thức': r['Hình thức'] || '', 'Nguồn cây': r['Nguồn cây'] || '', 'Khu vực': r['Khu vực'] || (v ? v.kv : ''), 'Vị trí': v ? v.ten : (r['Vị trí khác'] || ''), 'Tên cây': r['Tên cây'] || '', 'Số lượng': slg(r), 'ĐVT': r['ĐVT'] || '', 'Phân hữu cơ (bao)': +r['Chất cải tạo đất hữu cơ (bao)'] || 0, 'Cây trước khi cải tạo': r['Cây trước khi cải tạo'] || '' }; }),
       cot: ['Ngày', 'Hình thức', 'Nguồn cây', 'Khu vực', 'Vị trí', 'Tên cây', 'Số lượng', 'ĐVT', 'Phân hữu cơ (bao)', 'Cây trước khi cải tạo'] };
@@ -94,6 +94,12 @@
       <div class="t">${G.ic(b.ic, 26)}<span>${esc(b.ten)}</span></div><div class="so">${giaTri(b, x)}</div>
       <div class="phu">${esc(x.phu || b.mo || nhan || '')}</div>${sparkline(x.chuoi, tu, den)}</a>`; }).join('')}</div>`;
 
+  /* 15/12: nguồn cây — tự tạo (tự ươm, cắt cắm, tách bụi, gieo hạt) · bứng chuyển (tận dụng cây sẵn có) · mua mới (tốn tiền) */
+  G.NHOM_NGUON = [['Tự tạo', /tự ươm|cắt cắm|tách bụi|gieo hạt/i], ['Bứng chuyển', /bứng/i], ['Mua mới', /mua/i]];
+  G.nhomNguonCay = (ds, slg) => { slg = slg || ((r) => +String(r['Số lượng'] || '').replace(',', '.') || 0); const o = { 'Tự tạo': 0, 'Bứng chuyển': 0, 'Mua mới': 0, 'Chưa ghi': 0 };
+    ds.forEach((r) => { const g = G.NHOM_NGUON.find(([, re]) => re.test(r['Nguồn cây'] || '')); o[g ? g[0] : 'Chưa ghi'] += slg(r); });
+    const tong = Object.values(o).reduce((a, b) => a + b, 0); const pt = (v) => (tong ? Math.round(v / tong * 100) : 0);
+    return { o, tong, chu: `tự tạo ${so(o['Tự tạo'], 0)} (${pt(o['Tự tạo'])}%) · bứng chuyển ${so(o['Bứng chuyển'], 0)} · mua mới ${so(o['Mua mới'], 0)}${o['Chưa ghi'] ? ' · chưa ghi nguồn ' + so(o['Chưa ghi'], 0) : ''}` }; };
   /* ---------- TỔNG QUAN ---------- */
   const st = { khoang: 'ngay' }; // 02/12: mặc định Hôm nay, cần thì chuyển tháng / năm
   async function manTongQuan() {
