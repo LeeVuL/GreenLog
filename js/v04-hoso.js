@@ -307,7 +307,7 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(chia);else win
     const lam = kc.flatMap((r) => jp(r['Đã làm']).map((x) => Object.assign({ nguoi: r['Người'] }, x)));
     const sot = kc.flatMap((r) => jp(r['Còn sót']).map((x) => ({ nguoi: r['Người'], ten: typeof x === 'string' ? x : x.viec || x.ten || '', ly: x && x.ly ? x.ly : '', mai: x && x.mai ? x.mai : '' })));
     const them = kc.flatMap((r) => jp(r['Làm thêm']).filter(Boolean).map((x) => ({ nguoi: r['Người'], ten: typeof x === 'string' ? x : x.ten || '' })));
-    const ten2 = ((S.dm && S.dm.nguoi) || []).filter((x) => /nội bộ/i.test(x.nhom || '')).map((x) => x.ten); const dsNg = ten2.length ? ten2 : ['Nguyễn Tấn Hiệp', 'Lê Hữu Nghị'];
+    const ten2 = ((S.dm && S.dm.nguoi) || []).filter((x) => /nội bộ/i.test(x.nhom || '')).map((x) => x.ten); const dsNg = ten2.length ? ten2 : ['Nguyễn Tấn Hiệp', 'Lê Hửu Nghị'];
     const coMat = dsNg.filter((t) => !nghi.includes(t)).length;
     const ngan = (t) => String(t || '').split(' ').pop();
     return `<div class="pg">${topNB('NHẬT KÝ CÔNG VIỆC NỘI BỘ HẰNG NGÀY', `Ngày <b style="color:#14261B">${G.thu(ngay)} ${G.ngayVN(ngay)}</b>${stt ? `<br>Trang số ${String(stt).padStart(3, '0')}` : ''}<br>${kc.length ? `<span class="chip g">Đã kết thúc ca · ${kc.length} người</span>` : '<span class="chip gr">Chưa kết thúc ca</span>'}`)}

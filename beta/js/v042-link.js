@@ -6,7 +6,7 @@
   const maMoi = () => Array.from(crypto.getRandomValues(new Uint8Array(12))).map((b) => b.toString(36).padStart(2, '0')).join('').slice(0, 20);
   G.linkUrl = (ma) => location.origin + location.pathname.replace(/[^/]*$/, '') + 'l.html#' + ma;
   const nguoiNhan = () => { const doi = S.u.doi; const cn = (S.dm.congnhan || []).filter((x) => x.tt !== 'Đã nghỉ' && (G.laAnhVu() || S.u.nhom === 'Quản lý nhà thầu' || !doi || x.doi === doi)).map((x) => x.ten);
-    return [...new Set(cn.concat(G.laAnhVu() ? ['Nguyễn Tấn Hiệp', 'Lê Hữu Nghị'] : []))].filter(Boolean); };
+    return [...new Set(cn.concat(G.laAnhVu() ? ['Nguyễn Tấn Hiệp', 'Lê Hửu Nghị'] : []))].filter(Boolean); };
   const TT_MAU = { 'Đã gửi': 'cam', 'Đã mở': '', 'Đang làm': '', 'Báo xong': 'xanh', 'Không làm được': 'do', 'Thu hồi': '', 'Hết hạn': '' };
   const trangThai = (r) => (r['Ngày'] !== hn() || API.bayGio().slice(11, 16) >= HET) && !['Báo xong', 'Thu hồi'].includes(r['Trạng thái']) ? 'Hết hạn' : r['Trạng thái'];
   const gui = async (r) => { const txt = `🔗 ${r['Người nhận']}: ${r['Tiêu đề']}\n${r['Dặn'] ? r['Dặn'] + '\n' : ''}Mở link, đi tới đâu chụp ảnh tới đó. Link dùng đến ${HET} hôm nay.\n👉 ${G.linkUrl(r['Mã link'])}`;

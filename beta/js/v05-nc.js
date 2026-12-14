@@ -149,7 +149,7 @@
 (function () {
   const G = window.GL; if (!G) return; const S = G.S;
   const BANG_NB = ['BatThuong', 'CayNoiThat', 'VeSinhBien', 'KiemTraBien', 'MaySangCat', 'VuonRau', 'ThuHoach', 'RacHuuCo', 'VuonUomNoiThat', 'NghiNoiBo'];
-  const tenNB = () => { const a = ((S.dm && S.dm.nguoi) || []).filter((x) => /nội bộ/i.test(x.nhom || '')).map((x) => x.ten); return a.length ? a : ['Nguyễn Tấn Hiệp', 'Lê Hữu Nghị']; };
+  const tenNB = () => { const a = ((S.dm && S.dm.nguoi) || []).filter((x) => /nội bộ/i.test(x.nhom || '')).map((x) => x.ten); return a.length ? a : ['Nguyễn Tấn Hiệp', 'Lê Hửu Nghị']; };
   const tenPQC = () => ((S.dm && S.dm.congnhan) || []).map((x) => x.ten);
   const COT = ['Phạm vi', 'Giao đội', 'Giao cho', 'Đội/Người', 'Đội', 'Đội phụ trách', 'Người báo', 'Người gửi', 'Người', 'Người ghi'];
   const tu1 = (v) => { v = String(v || '').trim(); if (!v) return '';

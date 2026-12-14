@@ -152,7 +152,7 @@
     { ten: 'Phạm Nhật Trường', nhom: 'Tổ trưởng', vaiTro: 'Tổ trưởng đội khu vực', doi: 'Đội khu vực', gmail: 'truong@vd' },
     { ten: 'Mai Hòa Pháp', nhom: 'Quản lý nhà thầu', vaiTro: 'Quản lý nhà thầu', doi: '', gmail: 'maihoaphap1994@gmail.com' },
     { ten: 'Nguyễn Tấn Hiệp', nhom: 'Nhân viên nội bộ', vaiTro: 'Nhân viên nội bộ', doi: '', gmail: 'hiepnguyen97979@gmail.com' },
-    { ten: 'Lê Hữu Nghị', nhom: 'Nhân viên nội bộ', vaiTro: 'Nhân viên nội bộ', doi: '', gmail: 'lehuunghinghi070@gmail.com' },
+    { ten: 'Lê Hửu Nghị', nhom: 'Nhân viên nội bộ', vaiTro: 'Nhân viên nội bộ', doi: '', gmail: 'lehuunghinghi070@gmail.com' },
   ];
   function quyenThu(u) {
     const q = {}; const c = NHOM_COT[u.nhom];

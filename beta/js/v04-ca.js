@@ -77,7 +77,7 @@
   /* ---------- Trưởng bộ phận xem ngày của từng người ---------- */
   G.theNoiBo = async (ngay) => {
     const nb = (S.dm.nguoi || []).filter((x) => x.nhom === 'Nhân viên nội bộ').map((x) => x.ten);
-    const ten = nb.length ? nb : ['Nguyễn Tấn Hiệp', 'Lê Hữu Nghị'];
+    const ten = nb.length ? nb : ['Nguyễn Tấn Hiệp', 'Lê Hửu Nghị'];
     const kc = await G.doc('NgayLamViec', { 'Ngày': ngay, 'Loại': 'Kết thúc ca' }); const viec = await G.viecNoiBo(ngay); const nghi = G.nghiNB ? await G.nghiNB(ngay).catch(() => []) : []; const ngan = (t) => t.split(' ').pop(); const lamThay = ten.filter((t) => !nghi.includes(t)).map(ngan).join(', ');
     const xong = viec.filter((x) => x.tt === 'xong').length;
     return `<div class="the"><div class="hang"><h2 class="gian">Nội bộ · ${xong}/${viec.length} việc</h2><a class="nut nho" href="#/ketthucca/xem/${ngay}">Xem chi tiết ›</a></div>${ten.map((t) => { const r = kc.find((x) => x['Người'] === t);
@@ -113,7 +113,7 @@
       if (S.u.nhom === 'Nhân viên nội bộ' && !kc.some((x) => x['Người'] === S.u.ten)) out.push({ ten: '🌇 Sắp hết ca ' + GIO_CA + ': bấm Kết thúc ca', phu: 'Xem đã làm gì, còn sót gì', link: 'ketthucca' });
       if (G.laAnhVu()) {
         kc.filter((x) => x['Trạng thái'] !== 'Đã xem').forEach((x) => out.push({ ten: '🌇 ' + x['Người'] + ' đã kết thúc ca', phu: json(x['Còn sót'], []).length + ' việc còn sót', link: 'ketthucca/xem/' + hn() }));
-        if (g >= '17:45') ['Nguyễn Tấn Hiệp', 'Lê Hữu Nghị'].filter((t) => !kc.some((x) => x['Người'] === t)).forEach((t) => out.push({ ten: '🔴 ' + t + ' chưa kết thúc ca', phu: 'Quá ' + GIO_CA, link: 'ketthucca/xem/' + hn() }));
+        if (g >= '17:45') ['Nguyễn Tấn Hiệp', 'Lê Hửu Nghị'].filter((t) => !kc.some((x) => x['Người'] === t)).forEach((t) => out.push({ ten: '🔴 ' + t + ' chưa kết thúc ca', phu: 'Quá ' + GIO_CA, link: 'ketthucca/xem/' + hn() }));
       }
     } catch (e) { /* bỏ qua */ } return out;
   };

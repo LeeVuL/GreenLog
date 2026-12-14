@@ -41,7 +41,7 @@ const DM_BOSUNG = {
   CaLamViec: [['Ca', 'Áp dụng', 'Giờ', 'Ghi chú'], ['Ca thẳng', 'Cắt cỏ', '09:00–17:30', 'Nghỉ 12:00–12:30'],
     ['Ca gãy', 'Các chức danh còn lại', '06:00–10:00 và 13:30–17:30', ''], ['Ca sớm', 'Phun thuốc', 'Bắt đầu 04:00 hoặc 05:00', 'Chỉ để tham khảo']],
   NhomQuyen: [['Nhóm', 'Thành viên'], ['Tổ trưởng', 'Phan Văn Thìn; Phạm Nhật Trường'], ['Quản lý nhà thầu', 'Mai Hòa Pháp'],
-    ['Nhân viên nội bộ', 'Nguyễn Tấn Hiệp; Lê Hữu Nghị'], ['Trưởng bộ phận', 'Lê Vũ']],
+    ['Nhân viên nội bộ', 'Nguyễn Tấn Hiệp; Lê Hửu Nghị'], ['Trưởng bộ phận', 'Lê Vũ']],
   PhanQuyenMacDinh: [['Phân hệ', 'Tổ trưởng', 'Quản lý nhà thầu', 'Nhân viên nội bộ', 'Trưởng bộ phận'],
     ['Hôm nay / Lịch', 'Ghi', 'Xem', 'Ghi', 'Duyệt'],
     ['Điểm danh', 'Ghi (đội mình)', 'Ghi (tự điểm danh)', 'Không thấy', 'Duyệt'],

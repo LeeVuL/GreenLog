@@ -4,7 +4,7 @@
   const hn = () => API.ngay();
   const json = (s, d) => { try { return JSON.parse(s || ''); } catch (e) { return d; } };
   const taoDuoc = () => G.laAnhVu();
-  const NOI_BO = ['Lê Vũ', 'Mai Hòa Pháp', 'Phan Văn Thìn', 'Phạm Nhật Trường', 'Nguyễn Tấn Hiệp', 'Lê Hữu Nghị'];
+  const NOI_BO = ['Lê Vũ', 'Mai Hòa Pháp', 'Phan Văn Thìn', 'Phạm Nhật Trường', 'Nguyễn Tấn Hiệp', 'Lê Hửu Nghị'];
   const DOI = ['Đội khu vực', 'Đội cơ động', 'Nội bộ'];
   const laDX = (h) => h && h['Loại'] === 'Đột xuất';
 
