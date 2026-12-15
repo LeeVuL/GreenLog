@@ -79,7 +79,9 @@
   G.anhTrongNgay = async (ngay) => { ngay = ngay || hn();
     const [tt, d] = await Promise.all([G.trangThaiHomNay(ngay).catch(() => ({})), G.docNhieu(THEM.map(([b]) => (((window.GL_SB_COT || {})[b] || []).includes('Ngày') && b !== 'Phieu' ? { bang: b, loc: { 'Ngày': ngay } } : { bang: b, gioiHan: 500 }))).catch(() => ({}))]);
     const nhom = []; const da = new Set();
-    const them = (k, ten, ds, link, nb, bang) => { const anh = G.anhCua(ds).filter((a) => a.url && !da.has(a.url) && da.add(a.url)); anh.forEach((a) => { a.bang = bang; }); if (anh.length) nhom.push({ k, ten, ds, anh, link, ai: aiCua(ds), nb, bang }); };
+    /* 15/12: tăng ca ghi một dòng cho mỗi công nhân, cùng ảnh nhóm → mỗi lần lưu (người ghi · giờ ghi) chỉ lấy ảnh của một dòng */
+    const motLanLuu = (ds) => { const g = new Map(); ds.forEach((r) => { const k = (r['Người ghi'] || '') + '|' + String(r['Giờ ghi'] || '').slice(0, 16) + '|' + (r['Buổi'] || ''); if (!g.has(k)) g.set(k, r); }); return [...g.values()]; };
+    const them = (k, ten, ds, link, nb, bang) => { if (bang === 'TangCa') ds = motLanLuu(ds); const anh = G.anhCua(ds).filter((a) => a.url && !da.has(a.url) && da.add(a.url)); anh.forEach((a) => { a.bang = bang; }); if (anh.length) nhom.push({ k, ten, ds, anh, link, ai: aiCua(ds), nb, bang }); };
     Object.keys(tt).forEach((k) => them(k, tenViec(k), tt[k].ds, '#/xemviec/' + encodeURIComponent(k) + '/' + ngay, /^nb\//.test(k), ((G.NGUON_VIEC || {})[k] || [])[0]));
     THEM.forEach(([b, ten, link]) => { const ds = (d[b] || []).filter((r) => trongNgay(r, ngay)); const nb = ds.filter((r) => G.phamVi && G.phamVi(b, r) === 'NB'); const pqc = ds.filter((r) => !nb.includes(r));
       them('x/' + b, ten, pqc, link, false, b); them('x/' + b + '/nb', ten, nb, link, true, b); });

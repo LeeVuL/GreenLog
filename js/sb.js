@@ -53,13 +53,13 @@
     } catch (e) { if (!e.sb) throw e; return traVe({ ok: false, loi: e.message }); }
   }
   /* ảnh mới: gửi riêng từng ảnh (4 ảnh cùng lúc) lên Drive, thay bằng mã ảnh */
-  async function taiAnh(api, token, obj, loai) {
+  async function taiAnh(api, token, obj, loai, chung) { /* 15/12: chung = Map dùng chung cho cả lần ghi nhiều dòng → một ảnh gắn cho nhiều người chỉ tải lên một lần */
     const ds = []; const gom = (v) => { if (typeof v === 'string' && /^data:image/.test(v)) ds.push(v); };
     Object.keys(obj || {}).forEach((k) => { const v = obj[k]; if (Array.isArray(v)) v.forEach(gom); else if (typeof v === 'string' && v.indexOf('data:image') >= 0) v.split(' | ').forEach(gom); });
     if (!ds.length) return obj;
-    const ma = new Map(); let i = 0;
-    const tho = async () => { while (i < ds.length) { const x = ds[i++]; if (ma.has(x)) continue; ma.set(x, null);
-      const j = await goiMay(api, { action: 'anh.luu', token, anh: [x], loai }); if (!j.ok) throw Object.assign(new Error(j.loi || 'Không lưu được ảnh'), { sb: true }); ma.set(x, j.data[0]); } };
+    const ma = chung || new Map(); let i = 0;
+    const tho = async () => { while (i < ds.length) { const x = ds[i++]; if (ma.has(x)) { while (ma.has(x) && ma.get(x) === null) await new Promise((r) => setTimeout(r, 150)); if (ma.has(x)) continue; } ma.set(x, null);
+      const j = await goiMay(api, { action: 'anh.luu', token, anh: [x], loai }); if (!j.ok) { ma.delete(x); throw Object.assign(new Error(j.loi || 'Không lưu được ảnh'), { sb: true }); } ma.set(x, j.data[0]); } };
     await Promise.all([tho(), tho(), tho(), tho()]);
     const doi = (v) => (typeof v === 'string' && ma.has(v) ? ma.get(v) : v);
     const out = {}; Object.keys(obj).forEach((k) => { const v = obj[k];
@@ -70,7 +70,7 @@
     const cid = b.cid || null; const tk = b.token;
     try {
       if (b.action === 'ghi') return await goiSB(api, tk, 'gl_ghi', { p_phien: tk, p_bang: b.bang, p_dong: await taiAnh(api, tk, b.dong, b.bang), p_nhieu: false, p_thay: null, p_cid: cid });
-      if (b.action === 'ghiNhieu') { const ds = []; for (const x of b.dong || []) ds.push(await taiAnh(api, tk, x, b.bang));
+      if (b.action === 'ghiNhieu') { const ds = []; const chungAnh = new Map(); for (const x of b.dong || []) ds.push(await taiAnh(api, tk, x, b.bang, chungAnh));
         return await goiSB(api, tk, 'gl_ghi', { p_phien: tk, p_bang: b.bang, p_dong: ds, p_nhieu: true, p_thay: b.thay || null, p_cid: cid }); }
       if (b.action === 'sua') return await goiSB(api, tk, 'gl_sua', { p_phien: tk, p_bang: b.bang, p_khoa: b.khoa, p_doi: await taiAnh(api, tk, b.doi, b.bang), p_ly_do: b.lyDo || null, p_cid: cid });
       if (b.action === 'xoa') return await goiSB(api, tk, 'gl_xoa', { p_phien: tk, p_bang: b.bang, p_khoa: b.khoa, p_cid: cid });
