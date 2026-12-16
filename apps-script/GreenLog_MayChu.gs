@@ -1084,9 +1084,15 @@ function aiTrieuChung_(u, r) {
   const thuoc = bang_(nen_(), 'ThuocPhan', 3).map(function (x) { return x['Tên vật tư']; }).filter(String).join('; ');
   const parts = [{ text: 'Bạn là kỹ sư cây xanh ở resort Phú Quốc. Phân tích ảnh cây và mô tả triệu chứng: "' + (r.moTa || '') + '". Trả lời tiếng Việt, ngắn gọn: 1) Khả năng là gì (2–3 khả năng), 2) Cách kiểm tra thêm tại chỗ, 3) Hướng xử lý, ưu tiên các thuốc/phân có sẵn: ' + thuoc + '. Ghi rõ đây chỉ là gợi ý, việc phun thuốc do trưởng bộ phận duyệt.' }];
   (r.anh || []).slice(0, 3).forEach(function (a) { const m = a.match(/^data:(image\/\w+);base64,(.+)$/); if (m) parts.push({ inline_data: { mime_type: m[1], data: m[2] } }); });
-  const model = prop_('GEMINI_MODEL', true) || 'gemini-2.5-flash';
-  const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + key, { method: 'post', contentType: 'application/json', payload: JSON.stringify({ contents: [{ parts: parts }] }), muteHttpExceptions: true });
-  if (res.getResponseCode() >= 400) throw new Error('Gemini lỗi ' + res.getResponseCode());
+  /* 17/12: không để máy chủ chờ lâu — tắt "suy nghĩ", giới hạn độ dài; mẫu lỗi/quá tải thì thử mẫu dự phòng */
+  const body = JSON.stringify({ contents: [{ parts: parts }], generationConfig: { thinkingConfig: { thinkingBudget: 0 }, maxOutputTokens: 2000 } });
+  const mau = [prop_('GEMINI_MODEL', true) || 'gemini-3.5-flash', 'gemini-3.5-flash', 'gemini-flash-latest'].filter(function (x, i, a) { return a.indexOf(x) === i; });
+  let res = null;
+  for (let i = 0; i < mau.length; i++) {
+    res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + mau[i] + ':generateContent?key=' + key, { method: 'post', contentType: 'application/json', payload: body, muteHttpExceptions: true });
+    if (res.getResponseCode() < 400) { if (i > 0) p.setProperty('GEMINI_MODEL', mau[i]); break; }
+  }
+  if (res.getResponseCode() >= 400) throw new Error(res.getResponseCode() === 503 || res.getResponseCode() === 429 ? 'Gemini đang quá tải, thử lại sau ít phút.' : 'Gemini lỗi ' + res.getResponseCode());
   const j = JSON.parse(res.getContentText());
   p.setProperty(k, String(dung + 1));
   return { traLoi: ((((j.candidates || [])[0] || {}).content || {}).parts || []).map(function (x) { return x.text || ''; }).join('\n'), conLai: toiDa - dung - 1 };

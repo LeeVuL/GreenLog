@@ -280,13 +280,17 @@
     const a1 = G.oAnh(m.querySelector('#a1'), { toiDa: 3 }); const a2 = G.oAnh(m.querySelector('#a2'), { toiDa: 3 }); G.ganMic(m);
     m.querySelector('#b1').onclick = (e) => chay(async () => {
       if (!a1.ds().length) throw new Error('Chụp ảnh cây');
-      const r = await API.goi('ai.cay', { anh: a1.ds() });
+      m.querySelector('#k1').innerHTML = '<p class="mo">⏳ Đang nhận diện…</p>';
+      let r; try { r = await API.goi('ai.cay', { anh: a1.ds() }); } catch (er) { m.querySelector('#k1').innerHTML = ''; if (/\(404\)/.test(er.message)) throw new Error('Pl@ntNet chưa nhận ra cây trong ảnh. Chụp gần, rõ một lá hoặc một bông hoa rồi thử lại.'); throw er; }
       m.querySelector('#k1').innerHTML = (r.ketQua || []).map((x) => `<div class="the" style="padding:10px;margin-top:8px"><b>${esc(x.tenViet || x.tenKH)}</b> <span class="chip">${Math.round(x.diem * 100)}%</span><div class="mo"><i>${esc(x.tenKH)}</i>${x.trongDanhMuc ? ' · có trong danh mục cây' : ''}</div></div>`).join('') || '<p class="mo">Không nhận ra.</p>';
     }, e.target);
     m.querySelector('#b2').onclick = (e) => chay(async () => {
       if (!a2.ds().length) throw new Error('Chụp ảnh triệu chứng');
-      const r = await API.goi('ai.trieuChung', { anh: a2.ds(), moTa: m.querySelector('#mt2').value });
-      m.querySelector('#k2').innerHTML = `<div class="the" style="padding:10px;margin-top:8px;white-space:pre-wrap">${esc(r.traLoi)}</div><p class="mo">Còn ${r.conLai} lượt hôm nay.</p>`;
+      m.querySelector('#k2').innerHTML = '<p class="mo">⏳ Đang phân tích, thường mất 10–30 giây. Anh/chị chờ, đừng tắt màn hình…</p>';
+      let r; try { r = await API.goi('ai.trieuChung', { anh: a2.ds(), moTa: m.querySelector('#mt2').value }); } catch (er) { m.querySelector('#k2').innerHTML = ''; throw er; }
+      /* 17/12: Gemini trả lời dạng markdown (**đậm**, ###, *) → hiển thị gọn, dễ đọc */
+      const md = (t) => esc(t).replace(/^#{1,6}\s*(.+)$/gm, '<b>$1</b>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^\s*[*-]\s+/gm, '• ').replace(/\n{3,}/g, '\n\n');
+      m.querySelector('#k2').innerHTML = `<div class="the" style="padding:10px;margin-top:8px;white-space:pre-wrap;line-height:1.5">${md(r.traLoi || 'Chưa có câu trả lời, thử lại.')}</div><p class="mo">Còn ${r.conLai} lượt hôm nay. Chỉ là gợi ý, phun thuốc vẫn do Trưởng bộ phận duyệt.</p>`;
     }, e.target);
   } };
 })();
