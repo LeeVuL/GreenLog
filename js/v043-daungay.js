@@ -155,7 +155,7 @@
   /* đánh dấu vị trí định kỳ đã xong (dùng ở Hôm nay và Chốt ngày): con = các vị trí đang làm, sau(n) khi lưu xong */
   G.xongViTriDK = (ma, con, sau) => G.hop('Vị trí đã xong · ' + G.dvTen(ma), `<p class="mo" style="margin-top:0">Các vị trí đang làm đã được chọn sẵn. Bỏ chọn chỗ chưa xong, chụp ảnh rồi lưu. Chỗ chưa xong mai tự hiện lại để làm tiếp.</p><div id="lv"></div><div class="buoc" style="margin-top:10px"><span>📷</span>Ảnh sau khi làm</div><div id="anh"></div><button class="nut chinh rong" id="luu" style="margin-top:10px">Lưu vị trí đã xong</button>`, (o, dong2) => {
     const ds = con.map((v) => G.vt(v) || { ma: v, cum: 'Khác', kv: v, ten: v }); const s = { cum: '', mat: 'Cả 3', chon: new Set(con) };
-    G.luoiVT(o.querySelector('#lv'), { ds, st: s, coMat: true, trangThai: () => ({ cls: 'dang', sub: 'đang làm' }), doi: () => {} });
+    G.luoiVT(o.querySelector('#lv'), { khongKhac: true, ds, st: s, coMat: true, trangThai: () => ({ cls: 'dang', sub: 'đang làm' }), doi: () => {} });
     const anh = G.oAnh(o.querySelector('#anh'), { toiDa: 6 });
     o.querySelector('#luu').onclick = (e) => chay(async () => {
       if (!s.chon.size) throw new Error('Chưa chọn vị trí nào');

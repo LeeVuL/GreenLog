@@ -53,7 +53,7 @@
     G.hop('Lên kế hoạch · ' + x.v.ten, `<p class="mo">Vị trí đã làm xong trong kỳ hiện xanh. Chọn cụm hoặc vị trí định làm trong tuần.</p>
       <div class="chon boc" id="ng"><button type="button" data-n="" class="dang">Cả tuần</button>${ngays.map((n) => `<button type="button" data-n="${n}">${G.thuNgan(n)} ${G.ngayVN(n).slice(0, 5)}</button>`).join('')}</div>
       <button type="button" class="nut rong" id="goiY" style="margin:6px 0">🪄 App gợi ý (~${x.tuan} vị trí)</button><div id="luoiKH"></div><button class="nut chinh rong" id="luuKH" style="margin-top:10px">Lưu kế hoạch</button>`, (o, dong) => {
-      const ve = () => G.luoiVT(o.querySelector('#luoiKH'), { ds: G.dsVT(x.v.ma), st: stVT, trangThai: (ma) => (xongSet.has(ma) ? { cls: 'xong', sub: 'Xong' } : { cls: '' }) });
+      const ve = () => G.luoiVT(o.querySelector('#luoiKH'), { khongKhac: true, ds: G.dsVT(x.v.ma), st: stVT, trangThai: (ma) => (xongSet.has(ma) ? { cls: 'xong', sub: 'Xong' } : { cls: '' }) });
       ve();
       o.querySelectorAll('#ng [data-n]').forEach((b) => { b.onclick = () => { ngay = b.dataset.n; o.querySelectorAll('#ng [data-n]').forEach((y) => y.classList.toggle('dang', y === b)); }; });
       o.querySelector('#goiY').onclick = () => { // cụm còn nhiều vị trí chưa làm trước, đủ số cần trong tuần
