@@ -325,6 +325,13 @@
       if (kb && nhan) { nhan.outerHTML = `<div class="the the-do" style="padding:8px 10px">🤝 Kubota đang ${kb['Trạng thái'] === 'Chờ kiểm tra khi trả' ? 'chờ nghiệm thu sau khi cho mượn' : 'cho ' + esc(kb['Đơn vị nhận']) + ' mượn, hạn ' + esc(ngayGio(kb['Hạn trả']))}. Không nhận máy được.</div>`; }
       const bd = m.querySelector('#bdSang'); if (bd && TB.ds().filter((ma) => ma !== 'KB').every((ma) => G.cmDangGiu(ma))) bd.outerHTML = '<div class="the the-do" style="padding:8px 10px">🤝 Cả hai máy sàng đang cho mượn hoặc chờ nghiệm thu.</div>';
     } catch (e) { /* bỏ qua */ } return r; }; }
+  /* 17/12: Kho & tài sản › Máy móc: máy đang cho mượn/bàn giao/chờ nghiệm thu → thẻ máy hiện đúng trạng thái, không hiện "đang rảnh · Bắt đầu chạy" */
+  if (G._kho && G._kho.manMay) { const mm0 = G._kho.manMay; G._kho.manMay = async (o, ...a) => { const r = await mm0(o, ...a);
+    try { await G.cmNap(); const MAY = G._kho.MAY || []; [...o.querySelectorAll('.may-the2')].forEach((t, i) => { const m = MAY[i]; const p = m && G.cmDangGiu(m.ma); if (!p) return;
+      const nhan = p['Trạng thái'] === 'Chờ kiểm tra khi trả' ? '🟠 Chờ nghiệm thu' : p['Loại hình'] === 'Bàn giao bảo trì, sửa chữa' ? '🟠 Đang sửa chữa' : '🟠 Đang cho mượn';
+      const chip = t.querySelector('.hang .chip'); if (chip) { chip.className = 'chip cam'; chip.textContent = nhan; }
+      const so = t.querySelector('.so-lon'); if (so && !t.querySelector('.may-dung')) so.insertAdjacentHTML('beforebegin', `<div class="may-dung mo" style="margin:6px 0">🤝 ${p['Trạng thái'] === 'Chờ kiểm tra khi trả' ? 'Đã trả, chờ nghiệm thu' : 'Đang ở <b>' + esc(p['Đơn vị nhận']) + '</b> · hạn trả ' + esc(ngayGio(p['Hạn trả']))} · <a href="#/chomuon/${esc(p['Mã phiếu'])}">Xem phiếu ${esc(p['Mã phiếu'])}</a></div>`); });
+    } catch (e) { /* bỏ qua */ } return r; }; }
   const tc = TB.canhBaoDung; TB.canhBaoDung = (ten) => { const p = G.cmDangGiu(TB.ma(ten)); return p ? `${TB.ten(TB.ma(ten))} đang ${p['Trạng thái'] === 'Chờ kiểm tra khi trả' ? 'chờ nghiệm thu' : 'cho ' + p['Đơn vị nhận'] + ' mượn'} (phiếu ${p['Mã phiếu']}): máy chủ sẽ chặn bắt đầu.` : tc(ten); };
   // giờ máy tích lũy, bảo trì: máy không có đồng hồ cộng thêm giờ cho mượn đã xác định (Kubota đã có trong đồng hồ)
   const gt0 = G.gioMayTong; if (gt0) G.gioMayTong = async (...a) => { const o = await gt0(...a); try { await G.cmNap();
