@@ -1462,18 +1462,115 @@ function nhacPhap_(buoi) {
   const co = bang_(vh_(), 'DuyetCong').some(function (x) { return x['Ngày'] === ngay_() && x['Buổi'] === buoi && x['Đội'] === 'Quản lý nhà thầu'; });
   if (!co) guiNhom_('Quản lý nhà thầu', '👋 Nhắc tự điểm danh buổi ' + buoi.toLowerCase() + '\n' + link_(''));
 }
-function baoCaoSang_() {
-  const vh = vh_(); const hq = Utilities.formatDate(new Date(Date.now() - 864e5), TZ, 'yyyy-MM-dd');
-  const ph = bang_(vh, 'Phieu').filter(function (p) { return p['Trạng thái'] !== 'Đã duyệt'; });
-  const dd = bang_(vh, 'DiemDanh').filter(function (x) { return x['Ngày'] === hq; });
-  const cong = dd.reduce(function (s, x) { return s + (+x['Công'] || 0); }, 0);
-  const tuoi = bang_(vh, 'Tuoi').filter(function (x) { return x['Ngày'] === hq; });
-  const rac = bang_(vh, 'RacHuuCo').filter(function (x) { return x['Ngày'] === hq; }).reduce(function (s, x) { return s + (+x['kg rác thu gom'] || 0); }, 0);
-  const choDD = bang_(vh, 'DuyetCong').filter(function (x) { return x['Khóa'] !== 'Có'; }).length;
-  guiNhom_('Trưởng bộ phận', '☀️ Báo cáo sáng ' + Utilities.formatDate(new Date(), TZ, 'dd/MM') + '\nHôm qua: ' + cong + ' công · tưới ' + tuoi.length + ' vị trí · rác hữu cơ ' + rac + ' kg'
-    + '\nPhiếu mở: ' + ph.length + ' (' + ph.filter(function (p) { return p['Mức độ'] === 'Khẩn cấp'; }).length + ' khẩn) · chờ duyệt ' + ph.filter(function (p) { return p['Trạng thái'] === 'Báo xong'; }).length
-    + '\nĐiểm danh chờ duyệt: ' + choDD + ' buổi\n' + link_(''));
+/* 18/12: báo cáo ngày hôm qua theo mẫu Trưởng bộ phận đã thống nhất, 8h sáng gửi Zalo + Telegram.
+   Chỉ đọc dữ liệu, không sửa gì. Chạy thử: baoCaoNgayThu() (in ra nhật ký, không gửi). */
+function baoCaoSang_() { const ds = baoCaoNgay_(); ds.forEach(function (t) { guiNhom_('Trưởng bộ phận', t, false, 'Báo cáo'); }); }
+function baoCaoNgayThu() { baoCaoNgay_().forEach(function (t) { Logger.log(t); }); }
+function baoCaoNgay_(hq) {
+  const vh = vh_(); const nen = nen_(); const hom = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+  hq = hq || Utilities.formatDate(new Date(Date.now() - 864e5), TZ, 'yyyy-MM-dd');
+  const cong_ = function (d, n) { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return Utilities.formatDate(x, TZ, 'yyyy-MM-dd'); };
+  const vn = function (d) { return String(d).slice(8, 10) + '/' + String(d).slice(5, 7); };
+  const so = function (x) { return String(Math.round(x * 100) / 100).replace('.', ','); };
+  const ngay = function (b) { return bang_(vh, b).filter(function (x) { return x['Ngày'] === hq; }); };
+  const lay = function (f) { try { return f(); } catch (e) { console.error(e); return null; } };
+  const THU = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'];
+  const vitri = bang_(nen, 'ViTri'); const vt = function (ma) { const v = vitri.filter(function (x) { return x['Mã'] === ma; })[0]; return v ? v['Vị trí'] + ' · ' + v['Khu vực'] : (ma || ''); };
+  const dv = bang_(nen, 'DauViec'); const tenDV = function (m) { const x = dv.filter(function (y) { return y['Mã'] === m; })[0]; return x ? x['Tên việc'] : m; };
+  const dk = bang_(nen, 'DiemKhac'); const tenDK = function (m) { const x = dk.filter(function (y) { return y['Mã'] === m; })[0]; return x ? x['Tên'] : m; };
+  const L = ['📊 BÁO CÁO NGÀY ' + THU[new Date(hq + 'T12:00:00').getDay()].toUpperCase() + ' ' + vn(hq) + '/' + hq.slice(0, 4)];
+  /* 1. Nhân sự */
+  lay(function () {
+    const K = 'Trạng thái (Có mặt/Vắng/Về sớm)'; const dd = ngay('DiemDanh'); const tc = ngay('TangCa');
+    L.push('', '1. NHÂN SỰ');
+    ['Đội khu vực', 'Đội cơ động', 'Quản lý nhà thầu'].forEach(function (doi) {
+      const r = dd.filter(function (x) { return x['Đội'] === doi; }); if (!r.length) return;
+      const dem = function (b) { return r.filter(function (x) { return x['Buổi'] === b && x[K] === 'Có mặt'; }).length; };
+      const vang = {}; r.filter(function (x) { return (x['Buổi'] === 'Sáng' || x['Buổi'] === 'Chiều') && x[K] && x[K] !== 'Có mặt'; }).forEach(function (x) { (vang[x['Họ tên']] = vang[x['Họ tên']] || []).push(x['Buổi'].toLowerCase() + (x[K] !== 'Vắng' ? ' (' + x[K] + ')' : '') + (x['Lý do'] ? ': ' + x['Lý do'] : '')); });
+      const v = Object.keys(vang).map(function (n) { return n + ' (' + (vang[n].length >= 2 && vang[n].every(function (z) { return /^(sáng|chiều)$/.test(z); }) ? 'cả ngày' : vang[n].join(', ')) + ')'; });
+      L.push('• ' + doi + ': sáng ' + dem('Sáng') + ', chiều ' + dem('Chiều') + (v.length ? ' · vắng: ' + v.join('; ') : ''));
+    });
+    const nghi = lay(function () { return ngay('NghiNoiBo').map(function (x) { return x['Người']; }).filter(String); }) || [];
+    if (nghi.length) L.push('• Nội bộ nghỉ: ' + nghi.join(', '));
+    const chinh = dd.filter(function (x) { return x['Buổi'] !== 'Tăng ca'; }).reduce(function (a, x) { return a + (+String(x['Công'] || 0).replace(',', '.') || 0); }, 0);
+    const tcDuyet = dd.filter(function (x) { return x['Buổi'] === 'Tăng ca'; }).reduce(function (a, x) { return a + (+String(x['Công'] || 0).replace(',', '.') || 0); }, 0);
+    const gioCho = tc.filter(function (x) { return x['Trạng thái duyệt'] !== 'Đã duyệt' && x['Trạng thái duyệt'] !== 'Từ chối'; }).reduce(function (a, x) { return a + (+x['Số giờ'] || 0); }, 0);
+    const hd = congHDNgay_(hq); const tong = chinh + tcDuyet;
+    L.push('• Công: ca chính ' + so(chinh) + ' + tăng ca ' + so(tcDuyet) + ' = ' + so(tong) + ' / hợp đồng ' + hd + ' (' + (tong >= hd ? '+' : '') + so(tong - hd) + ')'
+      + (gioCho ? '\n  Tăng ca chờ duyệt ' + so(gioCho) + ' giờ = ' + so(gioCho / 8) + ' công, chưa tính' : ''));
+  });
+  /* 2. Công việc */
+  L.push('', '2. CÔNG VIỆC');
+  lay(function () {
+    const ap = vitri.filter(function (v) { return v['Áp dụng 8 việc chính'] === 'Có'; });
+    const cum = []; ap.forEach(function (v) { if (cum.indexOf(v['Cụm']) < 0) cum.push(v['Cụm']); });
+    const vhn = ngay('ViecHangNgay'); const vs = cum.filter(function (c) { return vhn.some(function (x) { return x['Mã việc'] === 'DV10' && x['Cụm'] === c && x['Trạng thái'] === 'Xong'; }); }).length;
+    const tu = ngay('Tuoi'); const daT = ap.filter(function (v) { return tu.some(function (x) { return x['Mã vị trí'] === v['Mã'] && x['Trạng thái'] === 'Đã tưới'; }); }).length;
+    const mua = ap.filter(function (v) { return tu.some(function (x) { return x['Mã vị trí'] === v['Mã'] && /mưa/i.test(x['Trạng thái']); }); }).length;
+    const pt = function (a, b) { return b ? Math.round(a / b * 100) + '%' : '—'; };
+    L.push('Đội khu vực', '• Vệ sinh, thu gom rác: ' + pt(vs, cum.length) + ' (' + vs + '/' + cum.length + ' cụm)', '• Tưới: ' + pt(daT, ap.length) + (mua ? ' · ' + mua + ' vị trí mưa không cần tưới' : ''));
+    const nc = vhn.filter(function (x) { return x['Mã việc'] === 'DV11'; }); if (nc.length) L.push('• Nhổ cỏ: ' + nc.map(function (x) { return vt(x['Mã vị trí']) + ' (' + x['Trạng thái'] + ')'; }).join('; '));
+    const vu = ngay('VuonUom').map(function (x) { return x['Việc']; }); if (vu.length) L.push('• Vườn ươm cây bụi: ' + vu.join(', ').toLowerCase());
+    const dh = bang_(vh, 'DongHoNuoc'); const cs = function (m, d) { const r = dh.filter(function (x) { return x['Mã đồng hồ'] === m && x['Ngày'] === d; }).pop(); return r ? +String(r['Chỉ số']).replace(/[^\d.]/g, '') : null; };
+    [['DH01', 'nước sau xử lý'], ['DH02', 'tổng tưới']].forEach(function (m) {
+      const a = cs(m[0], cong_(hq, -2)), b = cs(m[0], cong_(hq, -1)), c = cs(m[0], hq); if (c == null) return;
+      L.push('• ' + m[0] + ' (' + m[1] + '): ' + c + ' · dùng ' + (b != null ? so(c - b) + ' m³' : '—') + ' (hôm trước ' + (a != null && b != null ? so(b - a) + ' m³' : '—') + ')');
+    });
+  });
+  lay(function () {
+    const gv = ngay('GiaoViecNgay').filter(function (x) { return x['Đội'] === 'Đội cơ động'; }); const tk = ngay('TickDinhKy'); const vc = ngay('VanChuyen');
+    L.push('Đội cơ động'); gv.filter(function (x) { return x['Nguồn'] !== 'Định kỳ'; }).forEach(function (x) { L.push('• ' + x['Nội dung'] + ': ' + (x['Trạng thái'] || '').toLowerCase()); });
+    const nhom = {}; tk.forEach(function (x) { const k = tenDV(x['Mã việc']); (nhom[k] = nhom[k] || {})[vt(x['Mã vị trí']).split(' · ').pop()] = 1; });
+    Object.keys(nhom).forEach(function (k) { L.push('• ' + k + ': ' + Object.keys(nhom[k]).join(', ')); });
+    if (vc.length) { const t = vc.reduce(function (a, x) { return a + (+x['Số chuyến'] || 0); }, 0); L.push('• Vận chuyển ' + t + ' chuyến: ' + vc.map(function (x) { return x['Số chuyến'] + ' ' + String(x['Loại hàng']).toLowerCase(); }).join(', ')); }
+    const nk = bang_(vh, 'NhatKyPhunBon').filter(function (x) { return String(x['Ngày giờ']).slice(0, 10) === hq; }); const ct = bang_(vh, 'NhatKyPhunBonChiTiet');
+    nk.forEach(function (x) { const sp = ct.filter(function (y) { return y['Mã NK'] === x['Mã NK']; }).map(function (y) { return y['Sản phẩm'] + ' ' + y['Tổng lượng'] + ' ' + y['ĐVT']; });
+      L.push('• ' + (x['Loại (Phun thuốc/Phun phân bón lá/Bón gốc)'] || 'Phun') + (x['Vấn đề'] ? ' trị ' + String(x['Vấn đề']).toLowerCase() : '') + ' · ' + (x['Vị trí chi tiết'] || vt(x['Mã vị trí'])) + ' · ' + x['Số bình'] + ' bình: ' + sp.join(', ') + (x['Hết cách ly'] ? ' · hết cách ly ' + vn(x['Hết cách ly']) : '')); });
+  });
+  lay(function () {
+    L.push('Nội bộ');
+    const s = function (b, k) { return ngay(b).reduce(function (a, x) { return a + (+String(x[k] || 0).replace(',', '.') || 0); }, 0); };
+    const rac = s('RacHuuCo', 'kg rác thu gom'); if (rac) L.push('• Rau củ làm compost: ' + so(rac) + ' kg');
+    const bien = s('VeSinhBien', 'kg rác'); if (bien) L.push('• Rác biển: ' + so(bien) + ' kg');
+    ngay('KiemTraBien').forEach(function (x) { L.push('• Kiểm tra biển ' + String(x['Buổi'] || '').toLowerCase() + ': ' + String(x['Tình trạng'] || '').toLowerCase()); });
+    ngay('MaySangCat').filter(function (x) { return x['Số giờ']; }).forEach(function (x) { L.push('• ' + x['Máy'] + ' chạy ' + so(+x['Số giờ']) + ' giờ' + (x['Đoạn bãi'] ? ' · ' + x['Đoạn bãi'] : '')); });
+    const xang = s('MaySangCat', 'Nhiên liệu (lít)'); if (xang) L.push('• Đổ xăng máy sàng: ' + so(xang) + ' lít');
+    const nt = s('CayNoiThat', 'Số chậu tưới'); if (nt) L.push('• Tưới cây nội thất: ' + nt + ' chậu');
+    const th = lay(function () { return ngay('ThuHoach'); }) || []; if (th.length) L.push('• Thu hoạch Vị Garden: ' + so(th.reduce(function (a, x) { return a + (+String(x['Số kg'] || x['Khối lượng (kg)'] || 0).replace(',', '.') || 0); }, 0)) + ' kg');
+    const hv = {}; ngay('HoanViec').forEach(function (x) { hv[String(x['Việc']).replace(/^🎫\s*/, '')] = x; }); Object.keys(hv).forEach(function (k) { L.push('• Hoãn sang ' + vn(hv[k]['Ngày làm bù'] || '') + ': ' + k + (hv[k]['Lý do'] ? ' (' + hv[k]['Lý do'].toLowerCase() + ')' : '')); });
+  });
+  /* 3. Phiếu */
+  lay(function () {
+    const ph = bang_(vh, 'Phieu').filter(function (p) { return ['Giờ tạo', 'Giờ nhận', 'Giờ xong', 'Giờ duyệt'].some(function (k) { return String(p[k] || '').slice(0, 10) === hq; }); });
+    if (!ph.length) return; L.push('', '3. PHIẾU');
+    ph.forEach(function (p) { L.push('• ' + p['Mã phiếu'] + ' · ' + (p['Loại lỗi'] || p['Loại']) + ' · ' + (vt(p['Mã vị trí']) || p['Vị trí khác'] || '') + ' → ' + p['Trạng thái']); });
+  });
+  /* 4. Việc anh chưa thao tác (7 ngày gần nhất) */
+  lay(function () {
+    const tu7 = cong_(hom, -7); const ds = [];
+    bang_(vh, 'DuyetCong').filter(function (x) { return x['Ngày'] >= tu7 && x['Khóa'] !== 'Có'; }).forEach(function (x) { ds.push('Duyệt điểm danh ' + String(x['Buổi']).toLowerCase() + ' ' + vn(x['Ngày']) + ' · ' + x['Đội']); });
+    const tcc = {}; bang_(vh, 'TangCa').filter(function (x) { return x['Ngày'] >= tu7 && x['Trạng thái duyệt'] !== 'Đã duyệt' && x['Trạng thái duyệt'] !== 'Từ chối'; }).forEach(function (x) { const k = 'Duyệt tăng ca ' + (x['Buổi'] ? x['Buổi'].toLowerCase() + ' ' : '') + vn(x['Ngày']) + ' · ' + x['Đội']; tcc[k] = (tcc[k] || 0) + 1; });
+    Object.keys(tcc).forEach(function (k) { ds.push(k + ' (' + tcc[k] + ' người)'); });
+    bang_(vh, 'Phieu').filter(function (p) { return p['Trạng thái'] === 'Báo xong'; }).forEach(function (p) { ds.push('Duyệt phiếu ' + p['Mã phiếu'] + ' · ' + (p['Loại lỗi'] || '')); });
+    L.push('', '4. VIỆC ANH CHƯA THAO TÁC'); if (!ds.length) L.push('• Không có'); ds.forEach(function (x) { L.push('• ' + x); });
+  });
+  /* 5. Cần lưu ý */
+  lay(function () {
+    const ds = [];
+    ngay('CanhBao').forEach(function (x) { ds.push(x['Nội dung']); });
+    bang_(vh, 'Phieu').filter(function (p) { return p['Trạng thái'] === 'Mới' && String(p['Giờ tạo']).slice(0, 10) <= hq; }).forEach(function (p) { ds.push('Phiếu ' + p['Mã phiếu'] + ' (' + (p['Loại lỗi'] || '') + ') chưa ai nhận'); });
+    const dh = bang_(vh, 'DongHoNuoc').filter(function (x) { return x['Mã đồng hồ'] === 'DH02' && x['Ngày'] >= cong_(hq, -1) && x['Ngày'] <= hq; });
+    if (dh.length >= 2 && dh[0]['Chỉ số'] === dh[dh.length - 1]['Chỉ số']) ds.push('Đồng hồ DH02 không nhảy số (' + dh[dh.length - 1]['Chỉ số'] + ')');
+    lay(function () { bang_(vh, 'MayChoMuon').filter(function (p) { return ['Đã bàn giao', 'Đang cho mượn'].indexOf(p['Trạng thái']) >= 0; }).forEach(function (p) { ds.push(p['Mã thiết bị'] === 'SM' ? 'Sand Man' : p['Mã thiết bị']); ds[ds.length - 1] += ' đang ở ' + p['Đơn vị nhận'] + ', hạn trả ' + String(p['Hạn trả']).slice(11, 16) + ' ' + vn(p['Hạn trả']); }); });
+    if (!ds.length) return; L.push('', '5. CẦN LƯU Ý'); ds.forEach(function (x, i) { L.push((i + 1) + '. ' + x); });
+  });
+  L.push('', link_(''));
+  /* Zalo giới hạn độ dài tin: chia nhiều tin, mỗi tin ≤ 1800 ký tự, cắt ở đầu mục */
+  const out = []; let cur = '';
+  L.join('\n').split(/\n(?=\n)/).forEach(function (p) { if ((cur + p).length > 1800 && cur) { out.push(cur.trim()); cur = ''; } cur += p; });
+  if (cur.trim()) out.push(cur.trim()); return out;
 }
+function congHDNgay_(d) { try { const x = new Date(d + 'T12:00:00'); const le = bang_(nen_(), 'NgayLe', 3).some(function (r) { return String(r['Ngày']).slice(0, 10) === d; }); return x.getDay() === 0 || le ? 20 : 31; } catch (e) { return 31; } }
 function tongHopPhieu_(thuSau) {
   const muc = thuSau ? ['Khẩn cấp', 'Cao', 'Trung bình', 'Thấp'] : ['Khẩn cấp', 'Cao'];
   const ph = bang_(vh_(), 'Phieu').filter(function (p) { return p['Trạng thái'] !== 'Đã duyệt' && muc.indexOf(p['Mức độ']) >= 0; });
