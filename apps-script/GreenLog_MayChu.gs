@@ -1591,7 +1591,7 @@ function baoCaoNgay_(hq, opt) {
     const dh = bang_(vh, 'DongHoNuoc').filter(function (x) { return x['Mã đồng hồ'] === 'DH02' && x['Ngày'] >= cong_(hq, -1) && x['Ngày'] <= hq; });
     if (dh.length >= 2 && dh[0]['Chỉ số'] === dh[dh.length - 1]['Chỉ số']) ds.push('Đồng hồ DH02 không nhảy số (' + dh[dh.length - 1]['Chỉ số'] + ')');
     if (!NGOAI) lay(function () { bang_(vh, 'MayChoMuon').filter(function (p) { return ['Đã bàn giao', 'Đang cho mượn'].indexOf(p['Trạng thái']) >= 0; }).forEach(function (p) { ds.push(p['Mã thiết bị'] === 'SM' ? 'Sand Man' : p['Mã thiết bị']); ds[ds.length - 1] += ' đang ở ' + p['Đơn vị nhận'] + ', hạn trả ' + String(p['Hạn trả']).slice(11, 16) + ' ' + vn(p['Hạn trả']); }); });
-    if (!ds.length) return; L.push('', '5. CẦN LƯU Ý'); ds.forEach(function (x, i) { L.push((i + 1) + '. ' + x); });
+    if (!ds.length) return; L.push('', (NGOAI ? '4' : '5') + '. CẦN LƯU Ý'); ds.forEach(function (x, i) { L.push((i + 1) + '. ' + x); });
   });
   L.push('', link_(''));
   /* Zalo giới hạn độ dài tin: chia nhiều tin, mỗi tin ≤ 1800 ký tự, cắt ở đầu mục */
