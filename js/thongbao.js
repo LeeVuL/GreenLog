@@ -116,12 +116,23 @@
         <p class="mo" style="margin:0 0 10px">${esc(nenTang())} · ${esc(trinhDuyet())} · số trên biểu tượng: ${coBadge ? 'có hỗ trợ' : 'máy không hỗ trợ (Android hiện chấm thông báo)'}</p>
         <div class="nhom-nut">${nhan ? '<button class="nut" id="tbTat">Tắt trên máy này</button>' : '<button class="nut chinh" id="tbBat">🔔 Bật trên máy này</button>'}
         <button class="nut" id="tbThu">📨 Gửi thông báo thử</button></div><p class="mo" id="tbKq" style="margin:8px 0 0"></p></div>
+      <div class="the" id="lkThe"><h2 style="margin-top:0">💬 Nhận qua Zalo, Telegram</h2><p class="mo" id="lkTT">Đang kiểm tra…</p>
+        <div class="nhom-nut"><button class="nut chinh" id="lkBat">🔗 Liên kết Zalo / Telegram</button></div><div id="lkKq" style="margin-top:8px"></div></div>
       <div class="the"><h2 style="margin-top:0">Loại thông báo nhận</h2><p class="mo" style="margin:0 0 8px">Tắt loại nào thì điện thoại không reo loại đó (vẫn lưu trong lịch sử). Tin <b>Khẩn cấp</b> luôn gửi.</p>
         ${cd.loi ? `<p class="mo">⚠️ ${esc(cd.loi)}</p>` : (cd.loai || []).map((l) => `<label class="hang" style="gap:10px;padding:6px 0"><input type="checkbox" data-loai="${esc(l.ma)}" ${(cd.tat || []).includes(l.ma) ? '' : 'checked'}> <span>${esc(l.ten)}</span></label>`).join('')}</div>
       <div class="the"><h2 style="margin-top:0">Máy đang nhận (${(cd.may || []).length})</h2>${(cd.may || []).length ? `<div class="ds">${cd.may.map((x) => `<div class="muc"><div class="gian"><b>${esc(x.nenTang || 'Máy')} · ${esc(x.trinhDuyet || '')}${x.may === maMay() ? ' · <span style="color:var(--xanh)">máy này</span>' : ''}</b><div class="mo">Bật từ ${esc(String(x.tu || '').slice(0, 16))} · lần cuối ${esc(String(x.cuoi || '').slice(0, 16))}</div></div><button class="nut nho" data-go="${esc(x.may)}">Gỡ</button></div>`).join('')}</div>` : '<p class="mo">Chưa có máy nào.</p>'}</div>
       <div class="the"><h2 style="margin-top:0">🕘 Lịch sử 30 ngày</h2>${ls.length ? `<div class="ds">${ls.map((x) => `<a class="muc" ${x.link ? `href="#/${esc(x.link)}"` : ''} style="color:inherit;text-decoration:none${xem && String(x.luc) <= xem ? '' : ';background:var(--nen2,#eef6ea)'}"><div class="gian"><b>${x.khan ? '🚨 ' : ''}${esc(String(x.noiDung || '').split('\n')[0])}</b><div class="mo">${esc(String(x.luc).slice(11, 16))} ${G.ngayVN ? esc(G.ngayVN(String(x.luc).slice(0, 10))) : ''} · ${esc(tenLoai[x.loai] || x.loai || '')}</div></div>${x.link ? '›' : ''}</a>`).join('')}</div>` : G.trong('Chưa có thông báo nào trong 30 ngày.')}</div>
       <details class="the"><summary><b>Không nghe tiếng / không thấy trên màn hình khóa?</b></summary><p class="mo" style="margin-top:8px">${TRO_GIUP()}</p></details>`;
     docHet();
+    /* 18/12: liên kết Zalo/Telegram bằng mã 6 số (không cần Trưởng bộ phận chạy gì trên máy chủ) */
+    const lkTT = m.querySelector('#lkTT'); const ttChu = (x) => `Zalo: <b>${x.zalo ? '✅ đã liên kết' : 'chưa'}</b> · Telegram: <b>${x.tele ? '✅ đã liên kết' : 'chưa'}</b>`;
+    API.goi('lienKet.tt', {}).then((x) => { lkTT.innerHTML = ttChu(x); }).catch((e) => { lkTT.textContent = '⚠️ ' + e.message; });
+    m.querySelector('#lkBat').onclick = (e) => G.chay(async () => { const kq2 = m.querySelector('#lkKq'); const x = await API.goi('lienKet.ma', {});
+      kq2.innerHTML = `<div class="the" style="background:var(--nen2,#f3f6f3)"><p style="margin:0 0 6px">Trong 1 phút rưỡi, nhắn mã này cho bot:</p><div style="font-size:34px;font-weight:800;letter-spacing:6px">${esc(x.ma)}</div>
+        <p class="mo" style="margin:6px 0 0">• Zalo: tìm <b>Bot GreenLogMVP</b>, nhắn đúng mã.${x.teleBot ? `<br>• Telegram: <a href="https://t.me/${esc(x.teleBot)}?start=1" target="_blank" rel="noopener">@${esc(x.teleBot)}</a>, nhắn đúng mã.` : ''}<br>Giữ màn hình này mở, đừng thoát app.</p><p class="mo" id="lkCho">⏳ Đang chờ tin nhắn…</p></div>`;
+      try { navigator.clipboard && navigator.clipboard.writeText(x.ma); } catch (er) { /* bỏ qua */ }
+      const r = await API.goi('lienKet.cho', {}); lkTT.innerHTML = ttChu(r);
+      kq2.innerHTML = r.ok ? `<p>✅ Đã liên kết <b>${esc(r.kenh)}</b>. Bot đã nhắn xác nhận cho anh/chị.</p>` : '<p>⚠️ Chưa nhận được mã. Bấm Liên kết để lấy mã mới rồi nhắn lại ngay.</p>'; }, e.target);
     const kq = m.querySelector('#tbKq');
     const bat = m.querySelector('#tbBat'); if (bat) bat.onclick = (e) => G.chay(async () => { LS.set('tb_tat_' + tenToi(), false); await batTrenMay(); G.bao(t('Đã bật thông báo trên máy này')); an(); G.taiLai(); }, e.target);
     const tat = m.querySelector('#tbTat'); if (tat) tat.onclick = (e) => G.chay(async () => { await huy(true); LS.set('tb_tat_' + tenToi(), true); G.bao(t('Đã tắt thông báo trên máy này')); G.taiLai(); }, e.target);
