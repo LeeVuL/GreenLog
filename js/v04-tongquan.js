@@ -142,7 +142,10 @@
     const pMo = d.Phieu.filter((x) => x['Trạng thái'] !== 'Đã duyệt'); const pQH = pMo.filter((x) => x['Hạn'] && x['Hạn'] < API.bayGio() && x['Trạng thái'] !== 'Báo xong');
     // 4 chờ duyệt
     const cho = [];
-    ['Đội cơ động', 'Đội khu vực'].forEach((doi) => { const x = d.DuyetCong.find((y) => y['Đội'] === doi && y['Buổi'] === 'Sáng' && y['Khóa'] !== 'Có'); if (x) cho.push(['Điểm danh sáng · ' + doi, 'diemdanh']); });
+    /* 18/12: điểm danh, tăng ca chờ duyệt tính cả 7 ngày trước (trước đây chỉ hôm nay, buổi sáng → điểm danh chiều, ngày cũ chưa duyệt không hiện) */
+    const tu7 = G.congNgay(ngayHN, -7); const nn = (n) => (n === ngayHN ? '' : ' ' + G.ngayVN(n).slice(0, 5));
+    const [dc7, tc7] = await Promise.all([G.doc('DuyetCong', { 'Ngày': { tu: tu7, den: ngayHN } }).catch(() => d.DuyetCong), G.doc('TangCa', { 'Ngày': { tu: tu7, den: ngayHN } }).catch(() => [])]);
+    dc7.filter((y) => y['Khóa'] !== 'Có' && y['Đội']).forEach((y) => cho.push(['Điểm danh ' + String(y['Buổi'] || '').toLowerCase() + nn(y['Ngày']) + ' · ' + y['Đội'], 'diemdanh/' + y['Ngày'] + '/' + (y['Buổi'] || '')]));
     d.Phieu.filter((x) => x['Trạng thái'] === 'Báo xong').forEach((x) => cho.push(['Phiếu ' + x['Mã phiếu'] + ' · ' + (x['Loại lỗi'] || x['Mô tả'] || ''), 'phieu']));
     d.DichHai.filter((x) => /Báo xong/.test(x['Trạng thái (Phát hiện/Đang xử lý/Báo xong/Đã duyệt)'])).forEach((x) => cho.push(['Dịch hại ' + x['Mã DH'], 'dichhai']));
     d.CongNhanDangKy.forEach((x) => cho.push(['Đăng ký công nhân · ' + x['Họ và tên'], 'congnhan']));
@@ -151,8 +154,9 @@
     d.KyDinhKy.filter((x) => x['Trạng thái'] === 'Chờ Trưởng bộ phận duyệt kết thúc' && !d.KyDinhKy.some((y) => y['Kỳ'] === x['Kỳ'] && y['Trạng thái'] === 'Đã khóa')).forEach((x) => cho.push(['Kết thúc kỳ ' + x['Kỳ'], 'kydinhky']));
     d.NgayLamViec.filter((x) => x['Loại'] === 'Chốt ngày' && x['Trạng thái'] === 'Chờ anh chốt').forEach((x) => cho.push(['Chốt ngày · ' + x['Đội'], 'homnay']));
     /* 30/11: thêm tăng ca, thuốc bổ sung, email sự kiện chờ duyệt */
-    try { const [tc, kt, skc] = await Promise.all([G.doc('TangCa', { 'Ngày': ngayHN }).catch(() => []), Promise.resolve((S.dm.thuoc || []).filter((t) => t.kho === 'Chờ duyệt bổ sung')), G.doc('SuKienCho').catch(() => [])]);
-      [...new Set(tc.filter((x) => x['Trạng thái duyệt'] !== 'Đã duyệt').map((x) => x['Đội']))].forEach((dd) => cho.push(['Tăng ca · ' + dd, 'diemdanh']));
+    try { const [tc, kt, skc] = await Promise.all([Promise.resolve(tc7), Promise.resolve((S.dm.thuoc || []).filter((t) => t.kho === 'Chờ duyệt bổ sung')), G.doc('SuKienCho').catch(() => [])]);
+      const tcCho = {}; tc.filter((x) => x['Trạng thái duyệt'] !== 'Đã duyệt' && x['Trạng thái duyệt'] !== 'Từ chối').forEach((x) => { tcCho[(x['Buổi'] ? x['Buổi'].toLowerCase() + ' ' : '') + G.ngayVN(x['Ngày']).slice(0, 5) + ' · ' + x['Đội']] = 'diemdanh/' + x['Ngày'] + '/' + (x['Buổi'] || ''); });
+      Object.keys(tcCho).forEach((k) => cho.push(['Tăng ca ' + k, tcCho[k]]));
       kt.forEach((t) => cho.push(['Bổ sung thuốc · ' + (t.tenNgan || t.ten), 'thuoc'])); skc.filter((x) => x['Trạng thái'] === 'Chờ duyệt').forEach((x) => cho.push(['Email sự kiện · ' + x['Tiêu đề'], 'sukien'])); } catch (e) { /* bỏ qua */ }
     // 5 tưới
     const nVT = S.dm.vitri.filter((v) => v.ap === 'Có').length; const mua = d.Tuoi.filter((x) => /mưa/i.test(x['Trạng thái'])).length;

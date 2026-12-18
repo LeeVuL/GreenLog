@@ -376,7 +376,7 @@
   }
 
   /* ================= ĐIỂM DANH ================= */
-  async function manDiemDanh() {
+  async function manDiemDanh(ngayL, buoiL) {
     if (S.u.nhom === 'Quản lý nhà thầu') {
       const m0 = G.khung('Điểm danh', 'Tự điểm danh');
       m0.innerHTML = `<div class="the"><h2>Tự điểm danh hôm nay</h2><p class="mo" style="margin-top:0">Bấm khi có mặt tại resort. Không cần ảnh, không cần vị trí. App nhắc lúc 8h00 và 14h30.</p>
@@ -389,6 +389,7 @@
     const st = manDiemDanh.st || (manDiemDanh.st = { ngay: API.ngay(), buoi: new Date().getHours() < 12 ? 'Sáng' : 'Chiều' });
     if (G._ddBuoi) { st.buoi = G._ddBuoi; st.ngay = API.ngay(); G._ddBuoi = null; } // 0.4.7b: mở từ Bắt đầu ngày thì vào thẳng buổi sáng
     if (q('diemdanh') < 3) st.ngay = API.ngay();
+    if (q('diemdanh') >= 3 && /^\d{4}-\d\d-\d\d$/.test(ngayL || '')) { st.ngay = ngayL; if (buoiL === 'Sáng' || buoiL === 'Chiều') st.buoi = buoiL; history.replaceState(null, '', '#/diemdanh'); } // 18/12: mở từ ô Chờ duyệt đúng ngày, buổi
     const d = await API.goi('docNhieu', { ds: [{ bang: 'DiemDanh', loc: { 'Ngày': st.ngay, 'Buổi': st.buoi } }, { bang: 'DuyetCong', loc: { 'Ngày': st.ngay, 'Buổi': st.buoi } }] });
     const rows = d.DiemDanh; const duyet = d.DuyetCong;
     const cn = (S.dm.congnhan || []).filter((x) => x.tt !== 'Đã nghỉ' && x.doi !== 'Quản lý nhà thầu' && !/Quản lý nhà thầu/.test(x.cd));
