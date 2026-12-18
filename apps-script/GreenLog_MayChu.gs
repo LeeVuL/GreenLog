@@ -1383,7 +1383,9 @@ function lienKetTuDong_() {
   const P = PropertiesService.getScriptProperties(); let ds = null, sh = null;
   const xuLy = function (kenh, cot, ds_, guiLai) {
     ds_.forEach(function (u) {
-      const m = u.message || {}; const txt = String(m.text || '').trim().toLowerCase(); const id = (m.chat || {}).id || (m.from || {}).id; if (!id || !txt) return;
+      const m = u.message || {}; const txt = String(m.text || '').trim().toLowerCase().replace(/^mailto:/, '').replace(/\s+/g, ''); const id = (m.chat || {}).id || (m.from || {}).id;
+      console.log(kenh + ' nhận tin: ' + (txt ? txt.replace(/^(.).*(@.*)$/, '$1…$2') : '(không chữ) ' + JSON.stringify(u).slice(0, 200)) + ' · chat ' + (id ? 'có' : 'không'));
+      if (!id || !txt) return;
       if (!ds) { const nen = nen_(); sh = nen.getSheetByName('NguoiDung'); ds = bang_(nen, 'NguoiDung'); }
       const ng = ds.filter(function (x) { return String(x['Gmail']).trim().toLowerCase() === txt; })[0];
       if (ng) { const o = {}; o[cot] = String(id); capNhat_(sh, function (x) { return x['Họ tên'] === ng['Họ tên']; }, o);
