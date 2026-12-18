@@ -1490,9 +1490,12 @@ function nhacPhap_(buoi) {
 }
 /* 18/12: báo cáo ngày hôm qua theo mẫu Trưởng bộ phận đã thống nhất, 8h sáng gửi Zalo + Telegram.
    Chỉ đọc dữ liệu, không sửa gì. Chạy thử: baoCaoNgayThu() (in ra nhật ký, không gửi). */
-function baoCaoSang_() { const ds = baoCaoNgay_(); ds.forEach(function (t) { guiNhom_('Trưởng bộ phận', t, false, 'Báo cáo'); }); }
-function baoCaoNgayThu() { baoCaoNgay_().forEach(function (t) { Logger.log(t); }); }
-function baoCaoNgay_(hq) {
+function baoCaoSang_() { baoCaoNgay_().forEach(function (t) { guiNhom_('Trưởng bộ phận', t, false, 'Báo cáo'); });
+  /* 18/12: Quản lý nhà thầu nhận cùng mẫu, bỏ toàn bộ thông tin nội bộ */
+  try { baoCaoNgay_(null, { ngoai: true }).forEach(function (t) { guiNhom_('Quản lý nhà thầu', t, false, 'Báo cáo'); }); } catch (e) { console.error(e); } }
+function baoCaoNgayThu() { baoCaoNgay_().forEach(function (t) { Logger.log(t); }); Logger.log('===== BẢN QUẢN LÝ NHÀ THẦU ====='); baoCaoNgay_(null, { ngoai: true }).forEach(function (t) { Logger.log(t); }); }
+function baoCaoNgay_(hq, opt) {
+  opt = opt || {}; const NGOAI = !!opt.ngoai; // bản cho Quản lý nhà thầu: không có thông tin nội bộ
   const vh = vh_(); const nen = nen_(); const hom = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
   hq = hq || Utilities.formatDate(new Date(Date.now() - 864e5), TZ, 'yyyy-MM-dd');
   const cong_ = function (d, n) { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return Utilities.formatDate(x, TZ, 'yyyy-MM-dd'); };
@@ -1517,7 +1520,7 @@ function baoCaoNgay_(hq) {
       L.push('• ' + doi + ': sáng ' + dem('Sáng') + ', chiều ' + dem('Chiều') + (v.length ? ' · vắng: ' + v.join('; ') : ''));
     });
     const nghi = lay(function () { return ngay('NghiNoiBo').map(function (x) { return x['Người']; }).filter(String); }) || [];
-    if (nghi.length) L.push('• Nội bộ nghỉ: ' + nghi.join(', '));
+    if (nghi.length && !NGOAI) L.push('• Nội bộ nghỉ: ' + nghi.join(', '));
     const chinh = dd.filter(function (x) { return x['Buổi'] !== 'Tăng ca'; }).reduce(function (a, x) { return a + (+String(x['Công'] || 0).replace(',', '.') || 0); }, 0);
     const tcDuyet = tc.filter(function (x) { return x['Trạng thái duyệt'] === 'Đã duyệt'; }).reduce(function (a, x) { return a + (+String(x['Số giờ'] || 0).replace(',', '.') || 0); }, 0) / 8; // 8 giờ tăng ca = 1 công
     const gioCho = tc.filter(function (x) { return x['Trạng thái duyệt'] !== 'Đã duyệt' && x['Trạng thái duyệt'] !== 'Từ chối'; }).reduce(function (a, x) { return a + (+x['Số giờ'] || 0); }, 0);
@@ -1553,7 +1556,7 @@ function baoCaoNgay_(hq) {
     nk.forEach(function (x) { const sp = ct.filter(function (y) { return y['Mã NK'] === x['Mã NK']; }).map(function (y) { return y['Sản phẩm'] + ' ' + y['Tổng lượng'] + ' ' + y['ĐVT']; });
       L.push('• ' + (x['Loại (Phun thuốc/Phun phân bón lá/Bón gốc)'] || 'Phun') + (x['Vấn đề'] ? ' trị ' + String(x['Vấn đề']).toLowerCase() : '') + ' · ' + (x['Vị trí chi tiết'] || vt(x['Mã vị trí'])) + ' · ' + x['Số bình'] + ' bình: ' + sp.join(', ') + (x['Hết cách ly'] ? ' · hết cách ly ' + vn(x['Hết cách ly']) : '')); });
   });
-  lay(function () {
+  if (!NGOAI) lay(function () {
     L.push('Nội bộ');
     const s = function (b, k) { return ngay(b).reduce(function (a, x) { return a + (+String(x[k] || 0).replace(',', '.') || 0); }, 0); };
     const rac = s('RacHuuCo', 'kg rác thu gom'); if (rac) L.push('• Rau củ làm compost: ' + so(rac) + ' kg');
@@ -1567,12 +1570,12 @@ function baoCaoNgay_(hq) {
   });
   /* 3. Phiếu */
   lay(function () {
-    const ph = bang_(vh, 'Phieu').filter(function (p) { return ['Giờ tạo', 'Giờ nhận', 'Giờ xong', 'Giờ duyệt'].some(function (k) { return String(p[k] || '').slice(0, 10) === hq; }); });
+    const ph = bang_(vh, 'Phieu').filter(function (p) { return ['Giờ tạo', 'Giờ nhận', 'Giờ xong', 'Giờ duyệt'].some(function (k) { return String(p[k] || '').slice(0, 10) === hq; }) && !(NGOAI && laNoiBo_(p['Giao cho'])); });
     if (!ph.length) return; L.push('', '3. PHIẾU');
     ph.forEach(function (p) { L.push('• ' + p['Mã phiếu'] + ' · ' + (p['Loại lỗi'] || p['Loại']) + ' · ' + (vt(p['Mã vị trí']) || p['Vị trí khác'] || '') + ' → ' + p['Trạng thái']); });
   });
-  /* 4. Việc anh chưa thao tác (7 ngày gần nhất) */
-  lay(function () {
+  /* 4. Việc anh chưa thao tác (7 ngày gần nhất) — chỉ bản của Trưởng bộ phận */
+  if (!NGOAI) lay(function () {
     const tu7 = cong_(hom, -7); const ds = [];
     bang_(vh, 'DuyetCong').filter(function (x) { return x['Ngày'] >= tu7 && x['Khóa'] !== 'Có'; }).forEach(function (x) { ds.push('Duyệt điểm danh ' + String(x['Buổi']).toLowerCase() + ' ' + vn(x['Ngày']) + ' · ' + x['Đội']); });
     const tcc = {}; bang_(vh, 'TangCa').filter(function (x) { return x['Ngày'] >= tu7 && x['Trạng thái duyệt'] !== 'Đã duyệt' && x['Trạng thái duyệt'] !== 'Từ chối'; }).forEach(function (x) { const k = 'Duyệt tăng ca ' + (x['Buổi'] ? x['Buổi'].toLowerCase() + ' ' : '') + vn(x['Ngày']) + ' · ' + x['Đội']; tcc[k] = (tcc[k] || 0) + 1; });
@@ -1583,11 +1586,11 @@ function baoCaoNgay_(hq) {
   /* 5. Cần lưu ý */
   lay(function () {
     const ds = [];
-    ngay('CanhBao').forEach(function (x) { ds.push(x['Nội dung']); });
-    bang_(vh, 'Phieu').filter(function (p) { return p['Trạng thái'] === 'Mới' && String(p['Giờ tạo']).slice(0, 10) <= hq; }).forEach(function (p) { ds.push('Phiếu ' + p['Mã phiếu'] + ' (' + (p['Loại lỗi'] || '') + ') chưa ai nhận'); });
+    ngay('CanhBao').filter(function (x) { return !(NGOAI && laNoiBo_(x['Người ghi'])); }).forEach(function (x) { ds.push(x['Nội dung']); });
+    bang_(vh, 'Phieu').filter(function (p) { return p['Trạng thái'] === 'Mới' && String(p['Giờ tạo']).slice(0, 10) <= hq && !(NGOAI && laNoiBo_(p['Giao cho'])); }).forEach(function (p) { ds.push('Phiếu ' + p['Mã phiếu'] + ' (' + (p['Loại lỗi'] || '') + ') chưa ai nhận'); });
     const dh = bang_(vh, 'DongHoNuoc').filter(function (x) { return x['Mã đồng hồ'] === 'DH02' && x['Ngày'] >= cong_(hq, -1) && x['Ngày'] <= hq; });
     if (dh.length >= 2 && dh[0]['Chỉ số'] === dh[dh.length - 1]['Chỉ số']) ds.push('Đồng hồ DH02 không nhảy số (' + dh[dh.length - 1]['Chỉ số'] + ')');
-    lay(function () { bang_(vh, 'MayChoMuon').filter(function (p) { return ['Đã bàn giao', 'Đang cho mượn'].indexOf(p['Trạng thái']) >= 0; }).forEach(function (p) { ds.push(p['Mã thiết bị'] === 'SM' ? 'Sand Man' : p['Mã thiết bị']); ds[ds.length - 1] += ' đang ở ' + p['Đơn vị nhận'] + ', hạn trả ' + String(p['Hạn trả']).slice(11, 16) + ' ' + vn(p['Hạn trả']); }); });
+    if (!NGOAI) lay(function () { bang_(vh, 'MayChoMuon').filter(function (p) { return ['Đã bàn giao', 'Đang cho mượn'].indexOf(p['Trạng thái']) >= 0; }).forEach(function (p) { ds.push(p['Mã thiết bị'] === 'SM' ? 'Sand Man' : p['Mã thiết bị']); ds[ds.length - 1] += ' đang ở ' + p['Đơn vị nhận'] + ', hạn trả ' + String(p['Hạn trả']).slice(11, 16) + ' ' + vn(p['Hạn trả']); }); });
     if (!ds.length) return; L.push('', '5. CẦN LƯU Ý'); ds.forEach(function (x, i) { L.push((i + 1) + '. ' + x); });
   });
   L.push('', link_(''));
@@ -1596,6 +1599,8 @@ function baoCaoNgay_(hq) {
   L.join('\n').split(/\n(?=\n)/).forEach(function (p) { if ((cur + p).length > 1800 && cur) { out.push(cur.trim()); cur = ''; } cur += (cur ? '\n' : '') + p.replace(/^\n/, '\n'); });
   if (cur.trim()) out.push(cur.trim()); return out;
 }
+function laNoiBo_(ai) { ai = String(ai || ''); if (!ai) return false; if (/nội bộ/i.test(ai)) return true;
+  return danhBa_().some(function (x) { return x.nhom === 'Nhân viên nội bộ' && ai.indexOf(x.ten) >= 0; }); }
 function congHDNgay_(d) { try { const x = new Date(d + 'T12:00:00'); const le = bang_(nen_(), 'NgayLe', 3).some(function (r) { return String(r['Ngày']).slice(0, 10) === d; }); return x.getDay() === 0 || le ? 20 : 31; } catch (e) { return 31; } }
 function tongHopPhieu_(thuSau) {
   const muc = thuSau ? ['Khẩn cấp', 'Cao', 'Trung bình', 'Thấp'] : ['Khẩn cấp', 'Cao'];
