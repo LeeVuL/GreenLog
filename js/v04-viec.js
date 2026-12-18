@@ -163,28 +163,95 @@
   [['pbthuoc', 'Phun thuốc', 'phun_bui', 'thuoc'], ['pbla', 'Phun phân bón lá', 'phun_bon', 'la'], ['pbgoc', 'Bón gốc', 'bon_phan_bui', 'goc']].forEach(([k, ten, ic, t]) => {
     G.man[k] = { ten, ic, nhom: 'Cây xanh', ph: 'phunbon', fn: () => nhatKyPB(t) }; });
   const LOAI3 = [['thuoc', 'Phun thuốc', '🧪', 'phun_bui'], ['la', 'Phun phân bón lá', '🍃', 'phun_bon'], ['goc', 'Bón gốc', '🌱', 'bon_phan_bui']];
+  /* 18/12: nhật ký phun, bón — lọc (thời gian, cụm, người ghi, sản phẩm, vị trí), gom theo lượt, Trưởng bộ phận sửa/xóa được */
+  const LOC_PB = { khoang: 'thang', tu: '', den: '', cum: '', nguoi: '', sp: '', tim: '', mo: {} };
   async function nhatKyPB(tab) {
-    const t = LOAI3.find((x) => x[0] === tab) || LOAI3[0];
+    const t = LOAI3.find((x) => x[0] === tab) || LOAI3[0]; const L = LOC_PB;
     const m = G.khung('Nhật ký phun, bón', t[1], '#/');
-    const d = await G.docNhieu([{ bang: 'NhatKyPhunBon', gioiHan: 400 }, { bang: 'NhatKyPhunBonChiTiet', gioiHan: 2000 }]);
-    const LP = 'Loại (Phun thuốc/Phun phân bón lá/Bón gốc)'; const hn = API.ngay();
+    const d = await G.docNhieu([{ bang: 'NhatKyPhunBon', gioiHan: 5000 }, { bang: 'NhatKyPhunBonChiTiet', gioiHan: 12000 }]);
+    const LP = 'Loại (Phun thuốc/Phun phân bón lá/Bón gốc)'; const hn = API.ngay(); const tbp = q('phunbon') >= 3; const ghi = q('phunbon') >= 2;
     const laLoai = (r, k) => { const l = r[LP] || ''; return k === 'thuoc' ? l === 'Phun thuốc' : k === 'la' ? l === 'Phun phân bón lá' : /Bón/.test(l); };
-    const ds = (d.NhatKyPhunBon || []).filter((r) => laLoai(r, t[0])).sort((a, b) => String(b['Ngày giờ']).localeCompare(String(a['Ngày giờ'])));
-    const ct = (ma) => (d.NhatKyPhunBonChiTiet || []).filter((x) => x['Mã NK'] === ma);
-    const tu = G.dauThang ? G.dauThang() : hn.slice(0, 8) + '01'; const thang = ds.filter((r) => String(r['Ngày giờ']).slice(0, 10) >= tu);
-    const tong = {}; thang.forEach((r) => ct(r['Mã NK']).forEach((x) => { const k = (x['Sản phẩm'] || '') + '|' + String(x['ĐVT'] || '').replace(/^ml$/i, 'mL'); tong[k] = (tong[k] || 0) + (+x['Tổng lượng'] || 0); }));
-    const dangCL = ds.filter((r) => r['Hết cách ly'] >= hn && +r['Cách ly dài nhất (ngày)'] > 0);
-    const ghi = q('phunbon') >= 2;
+    const ctMap = {}; (d.NhatKyPhunBonChiTiet || []).forEach((x) => { (ctMap[x['Mã NK']] = ctMap[x['Mã NK']] || []).push(x); });
+    const ct = (ma) => ctMap[ma] || [];
+    const ngayR = (r) => String(r['Ngày giờ']).slice(0, 10);
+    const cong = (n) => { const x = new Date(hn + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
+    const KH = { ngay: ['Hôm nay', hn, hn], tuan: ['7 ngày', cong(-6), hn], thang: ['Tháng này', G.dauThang(hn), hn], truoc: ['Tháng trước', G.dauThang(cong(-Number(hn.slice(8, 10)))), cong(-Number(hn.slice(8, 10)))], tat: ['Tất cả', '0000', '9999'], tuy: ['Tùy chọn', L.tu || G.dauThang(hn), L.den || hn] };
+    const [, tu, den] = KH[L.khoang] || KH.thang;
+    const tatCa = (d.NhatKyPhunBon || []).filter((r) => laLoai(r, t[0]));
+    const kgOf = (x) => (/bao/i.test(x['ĐVT'] || '') ? 25 : 1) * (+x['Tổng lượng'] || 0);
+    const ten = (r) => G.tenVT(r['Mã vị trí'], r['Vị trí chi tiết'] || r['Cụm']);
+    const cumR = (r) => r['Cụm'] || (G.vt(r['Mã vị trí']) || {}).cum || '';
+    const loc = tatCa.filter((r) => { const n = ngayR(r); if (n < tu || n > den) return false; if (L.cum && cumR(r) !== L.cum) return false; if (L.nguoi && r['Người ghi'] !== L.nguoi) return false;
+      if (L.sp && !ct(r['Mã NK']).some((x) => x['Sản phẩm'] === L.sp)) return false; if (L.tim && !G.boDau(ten(r) + ' ' + (r['Ghi chú'] || '')).includes(G.boDau(L.tim))) return false; return true; })
+      .sort((a, b) => String(b['Ngày giờ']).localeCompare(String(a['Ngày giờ'])));
+    const uniq = (a) => [...new Set(a.filter(Boolean))].sort((x, y) => String(x).localeCompare(String(y), 'vi'));
+    const opt = (v, ds, rong) => `<option value="">${rong}</option>` + ds.map((x) => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('');
+    /* tổng theo bộ lọc */
+    const tong = {}; loc.forEach((r) => ct(r['Mã NK']).forEach((x) => { const k = (x['Sản phẩm'] || '') + '|' + String(x['ĐVT'] || '').replace(/^ml$/i, 'mL'); tong[k] = (tong[k] || 0) + (+x['Tổng lượng'] || 0); }));
+    const kgTong = loc.reduce((a, r) => a + ct(r['Mã NK']).reduce((b, x) => b + kgOf(x), 0), 0);
+    /* gom theo lượt */
+    const luot = []; const theoMa = {}; loc.forEach((r) => { const k = r['Mã lượt'] || r['Mã NK']; if (!theoMa[k]) { theoMa[k] = { k, ds: [] }; luot.push(theoMa[k]); } theoMa[k].ds.push(r); });
+    const dangCL = loc.filter((r) => r['Hết cách ly'] >= hn && +r['Cách ly dài nhất (ngày)'] > 0);
+    const veLuot = (g) => { const r0 = g.ds[0]; const tg = {}; g.ds.forEach((r) => ct(r['Mã NK']).forEach((x) => { const k = x['Sản phẩm'] + '|' + (x['ĐVT'] || (t[0] === 'goc' ? 'kg' : '')); tg[k] = (tg[k] || 0) + (+x['Tổng lượng'] || 0); }));
+      const binh = g.ds.reduce((a, r) => a + (+r['Số bình'] || 0), 0); const mo = !!L.mo[g.k] || g.ds.length === 1; const cl = r0['Hết cách ly'] >= hn && +r0['Cách ly dài nhất (ngày)'] > 0;
+      return `<div class="the" style="padding:10px 12px"><div class="muc" style="border:0;padding:0" ${ghi && t[0] !== 'goc' ? `data-nk="${esc(r0['Mã NK'])}"` : ''}><div class="gian">
+        <b>${esc(G.gioVN(r0['Ngày giờ']))}</b> · ${esc(r0['Người ghi'] || '')}${g.ds.length > 1 ? ` · <b>${g.ds.length} vị trí</b>` : ''}${t[0] !== 'goc' && binh ? ` · ${G.so(binh)} bình` : ''}
+        <div class="mo">${g.ds.length > 1 ? '📍 ' + esc(uniq(g.ds.map(cumR)).join(', ')) : '📍 ' + esc(ten(r0))}</div>
+        <div class="mo">${Object.keys(tg).map((k) => { const [sp, dv] = k.split('|'); return `${esc(sp)}: <b>${G.so(tg[k], 2)} ${esc(dv)}</b>`; }).join(' + ')}</div>
+        ${r0['Ghi chú'] ? `<div class="mo" style="font-size:12px">${esc(r0['Ghi chú'])}</div>` : ''}</div>${cl ? `<span class="chip cam">Cách ly đến ${G.ngayVN(r0['Hết cách ly']).slice(0, 5)}</span>` : ''}</div>
+        <div class="nhom-nut" style="flex-wrap:wrap;gap:6px;margin-top:6px">${g.ds.length > 1 ? `<button class="nut nho" data-mo="${esc(g.k)}">${mo ? '▲ Ẩn vị trí' : '▼ Xem ' + g.ds.length + ' vị trí'}</button>` : ''}${tbp ? `<button class="nut nho" data-sualuot="${esc(g.k)}">✏️ Sửa lượt</button>` : ''}</div>
+        ${mo && g.ds.length > 1 ? `<div class="ds" style="margin-top:6px">${g.ds.slice(0, 400).map((r) => `<div class="muc"><div class="gian">${esc(ten(r))}<div class="mo">${ct(r['Mã NK']).map((x) => `${esc(x['Sản phẩm'])} ${G.so(x['Tổng lượng'], 2)} ${esc(x['ĐVT'] || '')}`).join(' + ')}</div></div>${tbp ? `<button class="nut nho" data-suank="${esc(r['Mã NK'])}">✏️</button><button class="nut nho" data-xoank="${esc(r['Mã NK'])}">🗑</button>` : ''}</div>`).join('')}</div>` : ''}
+        ${tbp && g.ds.length === 1 ? `<div class="nhom-nut" style="gap:6px;margin-top:6px"><button class="nut nho" data-xoank="${esc(r0['Mã NK'])}">🗑 Xóa bản ghi</button></div>` : ''}</div>`; };
     m.innerHTML = (ghi ? `<div class="luoi-tq" style="grid-template-columns:repeat(3,1fr);margin-bottom:10px">${LOAI3.map((x) => `<a class="nut ${x[0] === t[0] ? 'chinh' : ''}" href="#/phunbon/${x[0]}">${x[2]} ${x[1]}</a>`).join('')}</div>` : '')
       + `<div class="chon">${LOAI3.map((x) => `<a class="${x[0] === t[0] ? 'dang' : ''}" href="#/phunbon/ds-${x[0]}" style="text-decoration:none">${x[1]} (${(d.NhatKyPhunBon || []).filter((r) => laLoai(r, x[0])).length})</a>`).join('')}<a href="#/thuoc" style="text-decoration:none">Danh mục thuốc, phân</a></div>`
-      + `<div class="the"><b>Từ đầu tháng</b><div class="mo">${thang.length} lần${t[0] === 'goc' ? (() => { const kg = thang.reduce((a, r) => a + ct(r['Mã NK']).reduce((b, x) => b + (/bao/i.test(x['ĐVT'] || '') ? 25 : 1) * (+x['Tổng lượng'] || 0), 0), 0); return kg ? ' · ' + G.so(kg, 1) + ' kg' : ''; })() : ' · ' + G.so(thang.reduce((a, r) => a + (+r['Số bình'] || 0), 0)) + ' bình'}</div>
+      + `<div class="the" style="padding:10px 12px"><div class="chon" style="margin:0 0 6px">${Object.keys(KH).map((k) => `<button data-kh="${k}" class="${L.khoang === k ? 'dang' : ''}">${KH[k][0]}</button>`).join('')}</div>
+        ${L.khoang === 'tuy' ? `<div class="hang" style="gap:6px;margin-bottom:6px"><input type="date" id="pbTu" value="${tu}"><span>→</span><input type="date" id="pbDen" value="${den}"></div>` : ''}
+        <div class="luoi-tq" style="grid-template-columns:repeat(2,1fr);gap:6px"><select id="pbCum">${opt(L.cum, uniq(tatCa.map(cumR)), 'Mọi cụm')}</select><select id="pbNguoi">${opt(L.nguoi, uniq(tatCa.map((r) => r['Người ghi'])), 'Mọi người ghi')}</select>
+        <select id="pbSp">${opt(L.sp, uniq(tatCa.flatMap((r) => ct(r['Mã NK']).map((x) => x['Sản phẩm']))), 'Mọi thuốc, phân')}</select><input id="pbTim" placeholder="🔍 Tìm vị trí, ghi chú" value="${esc(L.tim)}"></div>
+        ${L.cum || L.nguoi || L.sp || L.tim ? '<button class="nut nho" id="pbBo" style="margin-top:6px">✕ Bỏ lọc</button>' : ''}</div>`
+      + `<div class="the"><b>${esc((KH[L.khoang] || KH.thang)[0])}${L.khoang === 'tuy' ? ' ' + G.ngayVN(tu).slice(0, 5) + '–' + G.ngayVN(den).slice(0, 5) : ''}</b><div class="mo">${luot.length} lượt · ${loc.length} vị trí${t[0] === 'goc' ? (kgTong ? ' · ' + G.so(kgTong, 1) + ' kg' : '') : ' · ' + G.so(loc.reduce((a, r) => a + (+r['Số bình'] || 0), 0)) + ' bình'}</div>
         <div class="mo">${Object.keys(tong).map((k) => { const [sp, dv] = k.split('|'); return `${esc(sp)}: ${G.so(tong[k], 2)} ${esc(dv)}`; }).join(' · ') || 'Chưa có'}</div>
-        ${t[0] === 'thuoc' && dangCL.length ? `<div class="mo" style="color:var(--cam)">Đang cách ly: ${dangCL.map((r) => esc(G.tenVT(r['Mã vị trí'], r['Vị trí chi tiết'] || r['Cụm'])) + ' đến ' + G.ngayVN(r['Hết cách ly']).slice(0, 5)).join(' · ')}</div>` : ''}</div>`
-      + `<div class="ds">${ds.length ? ds.map((r) => { const cl = r['Hết cách ly'] >= hn && +r['Cách ly dài nhất (ngày)'] > 0;
-        return `<div class="muc" ${ghi && t[0] !== 'goc' ? `data-nk="${esc(r['Mã NK'])}"` : ''}><div class="gian"><b>${esc(G.gioVN(r['Ngày giờ']))}</b> · ${esc(r['Số bình'] || '')} ${t[0] === 'goc' ? '' : 'bình'}
-          <div class="mo">📍 ${esc(G.tenVT(r['Mã vị trí'], r['Vị trí chi tiết'] || r['Cụm']))} · ${esc(r['Người ghi'] || '')}</div>
-          <div class="mo">${ct(r['Mã NK']).map((x) => t[0] === 'goc' ? `${esc(x['Sản phẩm'])}: ${G.so(x['Tổng lượng'], 2)} ${esc(x['ĐVT'] || 'kg')}` : `${esc(x['Sản phẩm'])} ${esc(x['Liều / bình'] || '')} ${esc(x['ĐVT'] || '')}/bình ${t[0] === 'goc' ? '' : `(tổng ${G.so(x['Tổng lượng'], 2)})`}`).join(' + ')}</div></div>
-          ${cl ? `<span class="chip cam">Cách ly đến ${G.ngayVN(r['Hết cách ly']).slice(0, 5)}</span>` : ''}</div>`; }).join('') : G.trong('Chưa có nhật ký ' + t[1].toLowerCase())}</div>`;
+        ${t[0] === 'thuoc' && dangCL.length ? `<div class="mo" style="color:var(--cam)">Đang cách ly: ${uniq(dangCL.map((r) => ten(r) + ' đến ' + G.ngayVN(r['Hết cách ly']).slice(0, 5))).join(' · ')}</div>` : ''}</div>`
+      + (luot.length ? luot.slice(0, 200).map(veLuot).join('') + (luot.length > 200 ? `<p class="mo">Đang hiện 200/${luot.length} lượt, thu hẹp bộ lọc để xem thêm.</p>` : '') : G.trong('Không có nhật ký ' + t[1].toLowerCase() + ' khớp bộ lọc'));
+    const lai = () => nhatKyPB(tab);
+    m.querySelectorAll('[data-kh]').forEach((b) => { b.onclick = () => { L.khoang = b.dataset.kh; lai(); }; });
+    const gan = (id, k) => { const e = m.querySelector(id); if (e) e.onchange = () => { L[k] = e.value; lai(); }; };
+    gan('#pbCum', 'cum'); gan('#pbNguoi', 'nguoi'); gan('#pbSp', 'sp'); gan('#pbTim', 'tim'); gan('#pbTu', 'tu'); gan('#pbDen', 'den');
+    const bo = m.querySelector('#pbBo'); if (bo) bo.onclick = () => { Object.assign(L, { cum: '', nguoi: '', sp: '', tim: '' }); lai(); };
+    m.querySelectorAll('[data-mo]').forEach((b) => { b.onclick = () => { L.mo[b.dataset.mo] = !L.mo[b.dataset.mo]; lai(); }; });
+    const lyDo = async () => { const x = String((await G.hoi('Lý do sửa (bắt buộc, lưu vào nhật ký)', '')) || '').trim(); if (!x) throw new Error('Cần ghi lý do sửa'); return x; };
+    const luuCT = (rows) => API.goi('ghiNhieu', { bang: 'NhatKyPhunBonChiTiet', thay: ['Mã NK', 'STT'], dong: rows });
+    /* sửa cả lượt: ngày giờ, tổng lượng từng sản phẩm (chia lại theo tỉ lệ cũ cho các vị trí), ghi chú */
+    m.querySelectorAll('[data-sualuot]').forEach((b) => { b.onclick = () => { const g = theoMa[b.dataset.sualuot]; if (!g) return;
+      const sp = {}; g.ds.forEach((r) => ct(r['Mã NK']).forEach((x) => { sp[x['Sản phẩm']] = sp[x['Sản phẩm']] || { tong: 0, dv: x['ĐVT'] || '' }; sp[x['Sản phẩm']].tong += +x['Tổng lượng'] || 0; }));
+      const r0 = g.ds[0]; const o = document.createElement('div'); o.className = 'lop-phu';
+      o.innerHTML = `<div class="hop"><h2>Sửa lượt ${esc(G.gioVN(r0['Ngày giờ']))}</h2><p class="mo">${esc(r0['Người ghi'] || '')} · ${g.ds.length} vị trí. Đổi tổng lượng thì app chia lại cho các vị trí theo đúng tỉ lệ cũ.</p>
+        <label>Ngày giờ<input type="datetime-local" id="sNg" value="${esc(String(r0['Ngày giờ']).slice(0, 16).replace(' ', 'T'))}"></label>
+        ${Object.keys(sp).map((k, i) => `<label>${esc(k)} – tổng (${esc(sp[k].dv)})<input type="number" step="any" min="0" data-sp="${i}" value="${Math.round(sp[k].tong * 1000) / 1000}"></label>`).join('')}
+        ${t[0] !== 'goc' && g.ds.length === 1 ? `<label>Số bình<input type="number" step="any" min="0" id="sBinh" value="${g.ds.reduce((a, r) => a + (+r['Số bình'] || 0), 0)}"></label>` : ''}
+        <label>Ghi chú<textarea id="sGc" rows="2">${esc(r0['Ghi chú'] || '')}</textarea></label>
+        <div class="nhom-nut"><button class="nut rong" id="sHuy">Hủy</button><button class="nut chinh" id="sLuu">Lưu</button></div></div>`;
+      document.body.appendChild(o); o.querySelector('#sHuy').onclick = () => o.remove();
+      o.querySelector('#sLuu').onclick = (e) => chay(async () => { const ly = await lyDo(); const ten_ = Object.keys(sp);
+        const he = {}; o.querySelectorAll('[data-sp]').forEach((i) => { const k = ten_[+i.dataset.sp]; const v = +i.value; if (!(v >= 0)) throw new Error('Tổng lượng không hợp lệ: ' + k); he[k] = sp[k].tong ? v / sp[k].tong : null; if (he[k] === null && v) throw new Error(k + ': tổng cũ bằng 0, sửa từng vị trí'); });
+        const ng = (o.querySelector('#sNg').value || '').replace('T', ' '); const gc = o.querySelector('#sGc').value.trim();
+        const ghiChu = (gc ? gc + ' · ' : '') + 'Sửa ' + API.ngay() + ' bởi ' + S.u.ten + ': ' + ly;
+        const binh = o.querySelector('#sBinh'); const doi = { 'Ghi chú': ghiChu }; if (ng) doi['Ngày giờ'] = ng; if (binh) doi['Số bình'] = String(+binh.value || 0);
+        const cts = []; g.ds.forEach((r) => ct(r['Mã NK']).forEach((x) => { const h = he[x['Sản phẩm']]; cts.push(Object.assign({}, x, h != null ? { 'Tổng lượng': String(Math.round((+x['Tổng lượng'] || 0) * h * 1000) / 1000) } : {})); }));
+        await API.goi('sua', { bang: 'NhatKyPhunBon', khoa: r0['Mã lượt'] && g.ds.length > 1 ? { 'Mã lượt': r0['Mã lượt'] } : { 'Mã NK': r0['Mã NK'] }, doi, lyDo: ly });
+        for (let i = 0; i < cts.length; i += 200) await luuCT(cts.slice(i, i + 200));
+        o.remove(); bao('Đã sửa lượt (' + g.ds.length + ' vị trí)'); G.taiLai(); }, e.target); }; });
+    /* sửa một vị trí */
+    m.querySelectorAll('[data-suank]').forEach((b) => { b.onclick = () => chay(async () => { const ma = b.dataset.suank; const xs = ct(ma); if (!xs.length) throw new Error('Bản ghi không có sản phẩm');
+      const moi = []; for (const x of xs) { const v = await G.hoi(x['Sản phẩm'] + ' – lượng (' + (x['ĐVT'] || '') + ')', String(x['Tổng lượng'] || '')); if (v == null || v === '') return; if (!(+String(v).replace(',', '.') >= 0)) throw new Error('Số không hợp lệ'); moi.push(Object.assign({}, x, { 'Tổng lượng': String(+String(v).replace(',', '.')) })); }
+      const ly = await lyDo(); await luuCT(moi);
+      await API.goi('sua', { bang: 'NhatKyPhunBon', khoa: { 'Mã NK': ma }, doi: { 'Ghi chú': 'Sửa ' + API.ngay() + ' bởi ' + S.u.ten + ': ' + ly }, lyDo: ly });
+      bao('Đã sửa'); G.taiLai(); }, b); });
+    /* xóa một vị trí — chỉ Trưởng bộ phận, có hỏi lại */
+    m.querySelectorAll('[data-xoank]').forEach((b) => { b.onclick = () => chay(async () => { const ma = b.dataset.xoank; const r = tatCa.find((x) => x['Mã NK'] === ma);
+      if (!(await G.xacNhan('Xóa bản ghi ' + (r ? ten(r) + ' · ' + G.gioVN(r['Ngày giờ']) : ma) + '? Không khôi phục được.', 'Xóa'))) return;
+      await API.goi('xoa', { bang: 'NhatKyPhunBonChiTiet', khoa: { 'Mã NK': ma } }); await API.goi('xoa', { bang: 'NhatKyPhunBon', khoa: { 'Mã NK': ma } });
+      bao('Đã xóa'); G.taiLai(); }, b); });
   }
   function chonLoaiPB() {
     const m = G.khung('Ghi phun, bón', 'Chọn 1 trong 3 thẻ', '#/phunbon');
