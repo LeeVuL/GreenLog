@@ -1493,7 +1493,7 @@ function baoCaoNgay_(hq) {
     const nghi = lay(function () { return ngay('NghiNoiBo').map(function (x) { return x['Người']; }).filter(String); }) || [];
     if (nghi.length) L.push('• Nội bộ nghỉ: ' + nghi.join(', '));
     const chinh = dd.filter(function (x) { return x['Buổi'] !== 'Tăng ca'; }).reduce(function (a, x) { return a + (+String(x['Công'] || 0).replace(',', '.') || 0); }, 0);
-    const tcDuyet = dd.filter(function (x) { return x['Buổi'] === 'Tăng ca'; }).reduce(function (a, x) { return a + (+String(x['Công'] || 0).replace(',', '.') || 0); }, 0);
+    const tcDuyet = tc.filter(function (x) { return x['Trạng thái duyệt'] === 'Đã duyệt'; }).reduce(function (a, x) { return a + (+String(x['Số giờ'] || 0).replace(',', '.') || 0); }, 0) / 8; // 8 giờ tăng ca = 1 công
     const gioCho = tc.filter(function (x) { return x['Trạng thái duyệt'] !== 'Đã duyệt' && x['Trạng thái duyệt'] !== 'Từ chối'; }).reduce(function (a, x) { return a + (+x['Số giờ'] || 0); }, 0);
     const hd = congHDNgay_(hq); const tong = chinh + tcDuyet;
     L.push('• Công: ca chính ' + so(chinh) + ' + tăng ca ' + so(tcDuyet) + ' = ' + so(tong) + ' / hợp đồng ' + hd + ' (' + (tong >= hd ? '+' : '') + so(tong - hd) + ')'
@@ -1520,7 +1520,7 @@ function baoCaoNgay_(hq) {
   lay(function () {
     const gv = ngay('GiaoViecNgay').filter(function (x) { return x['Đội'] === 'Đội cơ động'; }); const tk = ngay('TickDinhKy'); const vc = ngay('VanChuyen');
     L.push('Đội cơ động'); gv.filter(function (x) { return x['Nguồn'] !== 'Định kỳ'; }).forEach(function (x) { L.push('• ' + x['Nội dung'] + ': ' + (x['Trạng thái'] || '').toLowerCase()); });
-    const nhom = {}; tk.forEach(function (x) { const k = tenDV(x['Mã việc']); (nhom[k] = nhom[k] || {})[vt(x['Mã vị trí']).split(' · ').pop()] = 1; });
+    const nhom = {}; tk.forEach(function (x) { const k = tenDV(x['Mã việc']); const p2 = vt(x['Mã vị trí']).split(' · '); (nhom[k] = nhom[k] || {})[/^Villa/.test(p2[1] || '') ? p2[1] : p2[0]] = 1; });
     Object.keys(nhom).forEach(function (k) { L.push('• ' + k + ': ' + Object.keys(nhom[k]).join(', ')); });
     if (vc.length) { const t = vc.reduce(function (a, x) { return a + (+x['Số chuyến'] || 0); }, 0); L.push('• Vận chuyển ' + t + ' chuyến: ' + vc.map(function (x) { return x['Số chuyến'] + ' ' + String(x['Loại hàng']).toLowerCase(); }).join(', ')); }
     const nk = bang_(vh, 'NhatKyPhunBon').filter(function (x) { return String(x['Ngày giờ']).slice(0, 10) === hq; }); const ct = bang_(vh, 'NhatKyPhunBonChiTiet');
@@ -1567,7 +1567,7 @@ function baoCaoNgay_(hq) {
   L.push('', link_(''));
   /* Zalo giới hạn độ dài tin: chia nhiều tin, mỗi tin ≤ 1800 ký tự, cắt ở đầu mục */
   const out = []; let cur = '';
-  L.join('\n').split(/\n(?=\n)/).forEach(function (p) { if ((cur + p).length > 1800 && cur) { out.push(cur.trim()); cur = ''; } cur += p; });
+  L.join('\n').split(/\n(?=\n)/).forEach(function (p) { if ((cur + p).length > 1800 && cur) { out.push(cur.trim()); cur = ''; } cur += (cur ? '\n' : '') + p.replace(/^\n/, '\n'); });
   if (cur.trim()) out.push(cur.trim()); return out;
 }
 function congHDNgay_(d) { try { const x = new Date(d + 'T12:00:00'); const le = bang_(nen_(), 'NgayLe', 3).some(function (r) { return String(r['Ngày']).slice(0, 10) === d; }); return x.getDay() === 0 || le ? 20 : 31; } catch (e) { return 31; } }
