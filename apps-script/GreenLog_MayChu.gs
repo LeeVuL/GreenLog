@@ -1376,6 +1376,31 @@ function guiGiao_(giao, text, khan, loai, chiApp) {
 }
 
 /* ---------- lấy chat_id: mỗi người nhắn Gmail của mình cho bot ---------- */
+/* 18/12: tự liên kết Zalo/Telegram mỗi phút. Người dùng nhắn đúng Gmail đăng nhập GreenLog cho Bot GreenLogMVP (Zalo) hoặc bot Telegram,
+   máy chủ ghi chat_id vào NguoiDung và nhắn lại xác nhận. Không đọc gì khác ngoài tin nhắn gửi cho bot. */
+function lienKetTuDong_() {
+  const z = prop_('ZALO_BOT_TOKEN', true); const t = prop_('TELEGRAM_BOT_TOKEN', true); if (!z && !t) return;
+  const P = PropertiesService.getScriptProperties(); let ds = null, sh = null;
+  const xuLy = function (kenh, cot, ds_, guiLai) {
+    ds_.forEach(function (u) {
+      const m = u.message || {}; const txt = String(m.text || '').trim().toLowerCase(); const id = (m.chat || {}).id || (m.from || {}).id; if (!id || !txt) return;
+      if (!ds) { const nen = nen_(); sh = nen.getSheetByName('NguoiDung'); ds = bang_(nen, 'NguoiDung'); }
+      const ng = ds.filter(function (x) { return String(x['Gmail']).trim().toLowerCase() === txt; })[0];
+      if (ng) { const o = {}; o[cot] = String(id); capNhat_(sh, function (x) { return x['Họ tên'] === ng['Họ tên']; }, o);
+        guiLai(id, '✅ Đã liên kết GreenLog cho ' + ng['Họ tên'] + '. Từ nay thông báo công việc sẽ gửi vào đây.'); console.log(kenh + ' liên kết: ' + ng['Họ tên']); }
+      else if (/@/.test(txt)) guiLai(id, 'Gmail này chưa có trong GreenLog. Gửi đúng Gmail anh/chị dùng để đăng nhập app.');
+      else guiLai(id, 'Để nhận thông báo GreenLog: gửi Gmail anh/chị dùng để đăng nhập app (ví dụ ten@gmail.com).');
+    });
+  };
+  if (z) try { const r = UrlFetchApp.fetch('https://bot-api.zaloplatforms.com/bot' + z + '/getUpdates', { method: 'post', contentType: 'application/json', payload: JSON.stringify({ timeout: 1 }), muteHttpExceptions: true });
+    if (r.getResponseCode() < 400) { const j = JSON.parse(r.getContentText() || '{}'); const a = Array.isArray(j.result) ? j.result : (j.result ? [j.result] : []);
+      xuLy('Zalo', 'Zalo chat_id', a, function (id, tx) { fetchIm_('https://bot-api.zaloplatforms.com/bot' + z + '/sendMessage', { chat_id: id, text: tx }); }); } } catch (e) { console.error(e); }
+  if (t) try { const off = +(P.getProperty('TELE_OFFSET') || 0);
+    const r = UrlFetchApp.fetch('https://api.telegram.org/bot' + t + '/getUpdates?timeout=0' + (off ? '&offset=' + off : ''), { muteHttpExceptions: true });
+    if (r.getResponseCode() < 400) { const a = (JSON.parse(r.getContentText() || '{}').result) || [];
+      if (a.length) P.setProperty('TELE_OFFSET', String(a[a.length - 1].update_id + 1));
+      xuLy('Telegram', 'Telegram chat_id', a, function (id, tx) { fetchIm_('https://api.telegram.org/bot' + t + '/sendMessage', { chat_id: id, text: tx }); }); } } catch (e) { console.error(e); }
+}
 function layChatId() {
   const nen = nen_(); const sh = nen.getSheetByName('NguoiDung'); const h = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
   ['Zalo chat_id', 'Telegram chat_id'].forEach(function (c) { if (h.indexOf(c) < 0) { sh.getRange(1, sh.getLastColumn() + 1).setValue(c); h.push(c); } });
@@ -1417,6 +1442,7 @@ function moiPhut() {
     try { const mp = sbM_('gl_may_moi_phut', {}) || {}; try { nhacKhan_(mp.khan || []); } catch (e) { console.error(e); } xuLySuKienSB_(mp.su_kien || []); } catch (e) { console.error(e); }
   } else try { nhacKhan_(); } catch (e) { console.error(e); }
   if (M % 10 === 0) try { hamNong_(); } catch (e) { console.error(e); }
+  try { lienKetTuDong_(); } catch (e) { console.error(e); } // 18/12: ai nhắn Gmail cho bot là tự liên kết, không cần chạy layChatId
   const luc = function (h, m) { return phut >= h * 60 + m && phut < h * 60 + m + 10; };
   try {
     if (luc(6, 0) && motLan_('lapLai')) taoViecLapLai_();
