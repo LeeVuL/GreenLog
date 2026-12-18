@@ -578,10 +578,12 @@
     return JSON.parse(JSON.stringify(x.kq));
   }
   let dangDB = false; let veLaiT = 0; let veLaiLuc = 0;
-  async function dongBo() {
+  async function dongBo(epGui) {
     if (dangDB || API.thu() || !LS.get('token') || !coIDB) return; dangDB = true; let daGui = 0;
     try {
       await napCho();
+      /* 18/12: mở lại app, có sóng lại → gửi ngay, không chờ hết thời gian hẹn thử lại (trước đây có thể chờ tới 5 phút) */
+      if (epGui) CHO.forEach((y) => { if (y.tt === 'cho') y.sau = 0; });
       for (;;) {
         const u = toi(); if (!u) break;
         const x = CHO.filter((y) => y.uid === u && y.tt === 'cho').sort((a, b) => a.t - b.t)[0];
@@ -597,12 +599,24 @@
       }
     } finally { dangDB = false; capNhatBang(); if (daGui) { NHO.clear(); veLai(); } }
   }
+  /* 18/12: còn mục chờ gửi → giữ màn hình sáng (điện thoại không tự khóa), gửi xong thì báo và thả ra.
+     Ứng dụng web không chạy được khi đã thoát app hoặc khóa màn hình, nên phải giữ app mở đến khi gửi xong. */
+  let khoaSang = null; let conCho = 0;
+  async function giuSang(can) {
+    try {
+      if (can && !khoaSang && document.visibilityState === 'visible' && navigator.wakeLock) { khoaSang = await navigator.wakeLock.request('screen'); khoaSang.addEventListener('release', () => { khoaSang = null; }); }
+      else if (!can && khoaSang) { const k = khoaSang; khoaSang = null; await k.release(); }
+    } catch (e) { khoaSang = null; }
+  }
   function capNhatBang() {
+    try { const n0 = CHO.filter((x) => x.uid === toi() && x.tt === 'cho').length; giuSang(n0 > 0);
+      if (conCho && n0 === 0 && window.GL && GL.bao) GL.bao('✅ Đã gửi hết lên hệ thống'); if (n0 === 0) conCho = 0; } catch (e) { /* bỏ qua */ }
     const u = toi(); const cua = CHO.filter((x) => x.uid === u); const loi = cua.filter((x) => x.tt === 'loi');
-    const lau = cua.filter((x) => x.tt === 'cho' && (navigator.onLine === false || Date.now() - x.t > 15000));
+    const lau = cua.filter((x) => x.tt === 'cho' && (navigator.onLine === false || Date.now() - x.t > 3000));
     const khac = CHO.filter((x) => x.uid && x.uid !== u && x.tt === 'cho').length;
     const nCho = cua.filter((x) => x.tt === 'cho').length;
-    const chu = loi.length ? `⚠️ ${loi.length} mục chưa lưu được lên máy chủ · bấm để xem` : HET_PHIEN && nCho ? `🔑 Phiên đăng nhập hết hạn: ${nCho} mục (điểm danh, báo cáo…) CHƯA lên máy chủ, Trưởng bộ phận chưa thấy. Bấm để đăng nhập lại, app tự gửi.` : lau.length ? `⏳ ${cua.filter((x) => x.tt === 'cho').length} mục đã lưu trên máy, đang chờ gửi lên máy chủ` : khac ? `ℹ️ Máy này còn ${khac} mục của tài khoản khác chưa gửi (người đó đăng nhập lại để gửi)` : '';
+    const chu = loi.length ? `⚠️ ${loi.length} mục chưa lưu được lên máy chủ · bấm để xem` : HET_PHIEN && nCho ? `🔑 Phiên đăng nhập hết hạn: ${nCho} mục (điểm danh, báo cáo…) CHƯA lên máy chủ, Trưởng bộ phận chưa thấy. Bấm để đăng nhập lại, app tự gửi.` : lau.length ? (navigator.onLine === false ? `📶 Mất sóng: ${nCho} mục đã lưu trên máy, có sóng app tự gửi. Đừng tắt app.` : `⏳ Đang gửi ${nCho} mục lên hệ thống… Giữ app mở, đừng khóa màn hình đến khi xong.`) : khac ? `ℹ️ Máy này còn ${khac} mục của tài khoản khác chưa gửi (người đó đăng nhập lại để gửi)` : '';
+    if (/^(⏳|📶)/.test(chu)) conCho = 1; // chỉ báo "đã gửi hết" khi đã từng hiện dòng đang gửi
     document.querySelectorAll('.bang-hang').forEach((b) => { b.textContent = chu; b.style.display = chu ? '' : 'none'; b.style.cursor = loi.length || (HET_PHIEN && nCho) ? 'pointer' : ''; b.onclick = loi.length ? xemLoi : HET_PHIEN && nCho ? () => { try { API.dangXuat(); } catch (e) { /* bỏ qua */ } location.reload(); } : null; });
   }
   function xemLoi() {
@@ -628,8 +642,10 @@
       capNhatBang(); dongBo();
     } catch (e) { /* bỏ qua */ } }, 2500);
     setInterval(() => { capNhatBang(); dongBo(); }, 15000);
-    window.addEventListener('online', () => dongBo());
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') dongBo(); });
+    window.addEventListener('online', () => dongBo(true));
+    document.addEventListener('visibilitychange', () => { dongBo(true); if (document.visibilityState === 'visible') capNhatBang(); }); // ẩn app: tranh thủ gửi trong vài giây còn lại
+    window.addEventListener('pageshow', () => dongBo(true));
+    window.addEventListener('focus', () => dongBo(true));
   }
 
   const API = {
