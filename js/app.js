@@ -77,7 +77,7 @@
     const giu = G._giuCuon; G._giuCuon = null;
     if (giu) document.body.style.minHeight = giu.h + 'px'; else if (!G._quayLai) window.scrollTo(0, 0);
     const traCuon = () => { if (!giu) return; const mo = [...document.querySelectorAll('#noiDung details')]; if (mo.length === giu.mo.length) mo.forEach((d, i) => { if (giu.mo[i]) d.open = true; });
-      window.scrollTo(0, giu.y); [120, 450].forEach((ms) => setTimeout(() => { if (window.scrollY < giu.y - 4) window.scrollTo(0, giu.y); if (ms === 450) document.body.style.minHeight = ''; }, ms)); };
+      if (giu.y < 5) { document.body.style.minHeight = ''; return; } window.scrollTo(0, giu.y); [120, 450].forEach((ms) => setTimeout(() => { if (window.scrollY < giu.y - 4) window.scrollTo(0, giu.y); if (ms === 450) document.body.style.minHeight = ''; }, ms)); };
     Promise.resolve().then(() => man(t[1], t[2])).then(() => { if (G.sauVe) G.sauVe(); traCuon(); }).catch((e) => { document.body.style.minHeight = '';
       console.error(e);
       const nd = document.getElementById('noiDung');
