@@ -151,8 +151,8 @@
     const ds = (S.dm.thuoc || []).filter((t) => /phân/i.test((t.nhom || '') + ' ' + t.ten) && !/lá|hữu cơ/i.test(t.nhom || '')).map((t) => t.tenNgan || t.ten);
     const cu = API.LS.get('phan_' + viec, ''); let xong = false;
     G.hop('Lượng phân đã dùng · ' + G.dvTen(viec), `<p class="mo" style="margin-top:0">${n} vị trí. Ghi một lần cho cả lượt này.</p><div id="f"></div><button class="nut chinh rong" id="l">Lưu</button>`, (o, dong) => {
-      const lay = G.form(o.querySelector('#f'), [{ k: 'sp', nhan: 'Loại phân', loai: 'chonds', ds, bb: true, gt: cu || '' }, { k: 'dv', nhan: 'Đơn vị', loai: 'chips', ds: ['Bao (25 kg)', 'kg'], gt: 'Bao (25 kg)', bb: true }, { k: 'sl', nhan: 'Số lượng', loai: 'so', bb: true }]);
-      o.querySelector('#l').onclick = () => { try { const v = lay(); const sp = v.sp.ten || v.sp; const kg = /Bao/.test(v.dv) ? +v.sl * 25 : +v.sl; if (!(kg > 0)) throw new Error('Nhập số lượng'); API.LS.set('phan_' + viec, sp); xong = true; dong(); ok({ sp, kg }); } catch (e) { bao(e.message, true); } };
+      const lay = G.form(o.querySelector('#f'), [{ k: 'sp', nhan: 'Loại phân', loai: 'chonds', ds, bb: true, gt: cu || '' }, { k: 'dv', nhan: 'Đơn vị', loai: 'chips', ds: ['kg', 'Bao (25 kg)'], gt: 'kg', bb: true }, { k: 'sl', nhan: 'Số lượng', loai: 'so', bb: true }]);
+      o.querySelector('#l').onclick = async () => { try { const v = lay(); const sp = v.sp.ten || v.sp; const kg = /Bao/.test(v.dv) ? +v.sl * 25 : +v.sl; if (!(kg > 0)) throw new Error('Nhập số lượng'); if (G.pbKiemBon && !(await G.pbKiemBon({ bon: true, viec, sp, kg }, n))) return; API.LS.set('phan_' + viec, sp); xong = true; dong(); ok({ sp, kg }); } catch (e) { bao(e.message, true); } };
     });
     const kt = setInterval(() => { if (!document.querySelector('.lop-phu #f')) { clearInterval(kt); if (!xong) ok(null); } }, 400);
   });

@@ -317,9 +317,9 @@
   const dongThuoc = (x, i) => `<div class="hang pb-dong" data-i="${i}" style="gap:6px;align-items:flex-end;margin-top:6px"><label class="o gian" style="margin:0"><span>${i ? '' : 'Thuốc / phân bón lá'}</span><input list="pb47ds" data-pb="sp" value="${esc(x.sp || '')}" placeholder="Chạm để chọn"></label>
     <label class="o" style="margin:0;width:92px"><span>${i ? '' : 'Liều / bình'}</span><input type="number" inputmode="decimal" step="any" data-pb="lieu" value="${esc(x.lieu || '')}"></label><label class="o" style="margin:0;width:70px"><span>${i ? '' : 'Đơn vị'}</span><select data-pb="dvt"><option ${x.dvt !== 'g' ? 'selected' : ''}>ml</option><option ${x.dvt === 'g' ? 'selected' : ''}>g</option></select></label><button type="button" class="nut nho" data-xoa="${i}" title="Bỏ" style="margin-bottom:2px">✕</button></div>`;
   const khoiPB = (viec, n) => { const bon = !!BON[viec]; const cu = API.LS.get('pb47_' + viec, {}) || {};
-    if (bon) return `<div class="the pb47" data-viec="${viec}" style="background:#F4F8EC;border-color:#CFE0B4;margin:10px 0"><b>🌱 Phân đã bón</b> <span class="mo">· tổng cho ${n} vị trí, app tự chia đều vào nhật ký từng vị trí</span>
+    if (bon) return `<div class="the pb47" data-viec="${viec}" data-n="${n}" style="background:#F4F8EC;border-color:#CFE0B4;margin:10px 0"><b>🌱 Phân đã bón</b> <span class="mo">· tổng cho ${n} vị trí, app tự chia đều vào nhật ký từng vị trí</span>
       <label class="o" style="margin-top:8px"><span>Loại phân</span><input list="pb47ds" data-pb="sp" value="${esc(cu.sp || '')}" placeholder="Chạm để chọn"><datalist id="pb47ds">${dsPhan().map((t) => `<option value="${esc(t)}">`).join('')}</datalist></label>
-      <div class="hang" style="gap:8px"><label class="o gian"><span>Tổng lượng</span><input type="number" inputmode="decimal" data-pb="sl" step="0.5" min="0"></label><label class="o" style="width:150px"><span>Đơn vị</span><select data-pb="dv"><option ${cu.dv === 'kg' ? 'selected' : ''}>kg</option><option ${cu.dv !== 'kg' ? 'selected' : ''}>Bao (25 kg)</option></select></label></div>
+      <div class="hang" style="gap:8px"><label class="o gian"><span>Tổng lượng</span><input type="number" inputmode="decimal" data-pb="sl" step="0.5" min="0"></label><label class="o" style="width:150px"><span>Đơn vị</span><select data-pb="dv"><option selected>kg</option><option>Bao (25 kg)</option></select></label></div><div data-pb="quydoi" class="mo" style="font-weight:600"></div>
       <label class="hang" style="gap:6px;margin-top:4px"><input type="checkbox" data-pb="ko"> <span class="mo">Lượt này không dùng phân</span></label></div>`;
     if (G.ktct) return G.ktct.html(viec, PHUN[viec], 'Phun thuốc', n); // 0.15.0: chọn phương án công thức đã duyệt
     const md = ctMacDinh(viec); const cts = dsCT();
@@ -333,7 +333,16 @@
       <label class="hang" style="gap:6px;margin-top:4px"><input type="checkbox" data-pb="ko"> <span class="mo">Lượt này không dùng thuốc</span></label></div>`; };
   /* điền liều khi chọn thuốc, cảnh báo pha kỵ, tính tổng */
   const docDong = (el) => [...el.querySelectorAll('.pb-dong')].map((d) => ({ sp: d.querySelector('[data-pb="sp"]').value.trim(), lieu: d.querySelector('[data-pb="lieu"]').value, dvt: d.querySelector('[data-pb="dvt"]').value }));
-  const capNhatPB = (el) => { if (!el || BON[el.dataset.viec]) return; const ds = docDong(el).filter((x) => x.sp); const binh = num((el.querySelector('[data-pb="binh"]') || {}).value);
+  /* 0.22.2: bón phân luôn quy về kg, hiện số kg ngay dưới ô; mỗi vị trí cao bất thường thì hỏi lại */
+  const NGUONG_BON = { DV38: 2, DV02: 5, DV03: 5 }; // kg mỗi vị trí
+  const soVN = (x) => String(Math.round(x * 1000) / 1000).replace('.', ',');
+  const quyDoiBon = (el) => { const sl = num((el.querySelector('[data-pb="sl"]') || {}).value); const bao_ = /Bao/.test((el.querySelector('[data-pb="dv"]') || {}).value || ''); const n = +el.dataset.n || 1;
+    const qd = el.querySelector('[data-pb="quydoi"]'); if (!qd) return; if (!(sl > 0)) { qd.textContent = ''; return; } const kg = bao_ ? sl * 25 : sl;
+    qd.textContent = `= ${soVN(kg)} kg${bao_ ? ` (${soVN(sl)} bao × 25 kg)` : ''} · mỗi vị trí ≈ ${soVN(kg / n)} kg`; qd.style.color = kg / n > (NGUONG_BON[el.dataset.viec] || 5) ? 'var(--do)' : ''; };
+  const kiemBon = async (pb, n) => { if (!pb || !pb.bon) return true; const ng = NGUONG_BON[pb.viec] || 5; const moi = pb.kg / (n || 1); if (moi <= ng) return true;
+    return G.xacNhan(`Tổng ${soVN(pb.kg)} kg ${pb.sp} cho ${n} vị trí, mỗi vị trí ≈ ${soVN(moi)} kg (thường không quá ${ng} kg). Có đúng không?`, 'Đúng, lưu'); };
+  G.pbKiemBon = kiemBon;
+  const capNhatPB = (el) => { if (el && BON[el.dataset.viec]) { quyDoiBon(el); return; } if (!el) return; const ds = docDong(el).filter((x) => x.sp); const binh = num((el.querySelector('[data-pb="binh"]') || {}).value);
     const canh = []; ds.forEach((a, i) => ds.forEach((b, k) => { if (k <= i) return; const ta = thuocCua(a.sp) || {}; const tb = thuocCua(b.sp) || {}; const ky = (t, o) => { const kp = String(t.khongPha || '').toLowerCase(); return kp && (kp.includes(String(o.sp).toLowerCase().split(' ')[0]) || (/phân bón lá/.test(kp) && laPhanLa(o.sp))); };
       if (ky(ta, b) || ky(tb, a)) canh.push(`⚠ ${a.sp} và ${b.sp} không nên pha chung: ${ta.khongPha || tb.khongPha}`); }));
     ds.forEach((a) => { const t = thuocCua(a.sp) || {}; if (/hồ|thủy sinh|cá/i.test(t.khongPha || '') && /DV0[456]/.test(el.dataset.viec)) canh.push(`⚠ ${a.sp}: ${t.khongPha}`); });
@@ -351,7 +360,7 @@
     capNhatPB(el); };
   const docPB = (el) => { if (!el) return null; if (el.dataset.ktct && G.ktct) return G.ktct.doc(el); const v = (k) => { const x = el.querySelector(`[data-pb="${k}"]`); return x ? (x.type === 'checkbox' ? x.checked : x.value) : ''; };
     const viec = el.dataset.viec; if (v('ko')) return { ko: true, viec };
-    if (BON[viec]) { const sp = String(v('sp')).trim(); if (!sp) throw new Error('Chọn loại phân đã bón'); const sl = num(v('sl')); if (!(sl > 0)) throw new Error('Nhập tổng lượng phân'); const kg = /Bao/.test(v('dv')) ? sl * 25 : sl; API.LS.set('pb47_' + viec, { sp, dv: v('dv') }); return { viec, bon: true, sp, kg }; }
+    if (BON[viec]) { const sp = String(v('sp')).trim(); if (!sp) throw new Error('Chọn loại phân đã bón'); const sl = num(v('sl')); if (!(sl > 0)) throw new Error('Nhập tổng lượng phân'); const kg = /Bao/.test(v('dv')) ? sl * 25 : sl; API.LS.set('pb47_' + viec, { sp }); return { viec, bon: true, sp, kg: Math.round(kg * 1000) / 1000 }; }
     const ds = docDong(el).filter((x) => x.sp); if (!ds.length) throw new Error('Chọn thuốc đã phun'); const thieu = ds.find((x) => !(num(x.lieu) > 0)); if (thieu) throw new Error('Nhập liều mỗi bình cho ' + thieu.sp);
     const binh = num(v('binh')); if (!(binh > 0)) throw new Error('Nhập số bình đã phun');
     API.LS.set('pb47_' + viec, { ds }); const ds2 = ds.map((x) => Object.assign({}, x, { lieu: num(x.lieu), tong: num(x.lieu) * binh }));
@@ -392,7 +401,7 @@
   };
   const hoiPB = (viec, n) => new Promise((ok) => { let xong = false;
     hopGoc(BON[viec] ? 'Phân đã bón · ' + G.dvTen(viec) : 'Thuốc đã phun · ' + G.dvTen(viec), `${khoiPB(viec, n)}<button class="nut chinh rong" id="l">Lưu</button>`, (o, dong) => { ganPB(o.querySelector('.pb47'));
-      o.querySelector('#l').onclick = () => { try { const v = docPB(o.querySelector('.pb47')); xong = true; dong(); ok(v); } catch (e) { bao(e.message, true); } };
+      o.querySelector('#l').onclick = async () => { try { const v = docPB(o.querySelector('.pb47')); if (!(await kiemBon(v, n))) return; xong = true; dong(); ok(v); } catch (e) { bao(e.message, true); } };
     });
     const kt = setInterval(() => { if (!document.querySelector('.lop-phu .pb47')) { clearInterval(kt); if (!xong) ok(null); } }, 400);
   });
@@ -401,7 +410,7 @@
     let pb = null; let dsVT = [];
     if (act === 'dinhKy.luu' && r && (BON[r.viec] || PHUN[r.viec]) && r.trangThai !== 'Đang làm' && !r.maNK && !r.maDH && !r.daPhan && r.anh && r.anh.length) {
       const el = G._pbHop && G._pbHop.isConnected ? G._pbHop.querySelector(`.pb47[data-viec="${r.viec}"]`) : null;
-      pb = el ? docPB(el) : await hoiPB(r.viec, r.ds.length); if (!pb) throw new Error(BON[r.viec] ? 'Chưa ghi phân đã bón' : 'Chưa ghi thuốc đã phun');
+      pb = el ? docPB(el) : await hoiPB(r.viec, r.ds.length); if (el && pb && !(await kiemBon(pb, r.ds.length))) throw new Error('Đã hủy · sửa lại lượng phân rồi lưu'); if (!pb) throw new Error(BON[r.viec] ? 'Chưa ghi phân đã bón' : 'Chưa ghi thuốc đã phun');
       r = Object.assign({}, r, { daPhan: true }); dsVT = r.ds.map((d) => d.vt);
     }
     if (act === 'phieu.chuyen' && r && r.hd === 'xong' && !r.daPhan) {
