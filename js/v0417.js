@@ -296,7 +296,9 @@
   const ngayThat = () => (tt() && tt().ngayThat) || '2026-12-20';
   const kh = G.khung; G.khung = function (...a) { const m = kh.apply(this, a);
     try { if (dangThu() && !document.querySelector('.bang-thunghiem')) { const dau = document.querySelector('header.dau');
-      if (dau) dau.insertAdjacentHTML('beforebegin', `<div class="bang-thu bang-thunghiem">🧪 Đang thử nghiệm · dữ liệu thật tính từ ${G.ngayVN(ngayThat())}${G.laAnhVu() ? ' · <a href="#/thunghiem" style="color:inherit;font-weight:700">Chốt thử nghiệm ›</a>' : ''}</div>`); } } catch (e) { /* bỏ qua */ }
+      if (dau) dau.insertAdjacentHTML('beforebegin', `<div class="bang-thu bang-thunghiem">🧪 Đang thử nghiệm · dữ liệu thật tính từ ${G.ngayVN(ngayThat())}${G.laAnhVu() ? ' · <a href="#/thunghiem" style="color:inherit;font-weight:700">Chốt thử nghiệm ›</a>' : ''}</div>`);
+      /* 0.23.9: máy còn danh mục cũ → hỏi máy chủ một lần; đã chốt thì bỏ dòng thử nghiệm ngay, không chờ mở lại app */
+      if (!G._ktThuNghiem) { G._ktThuNghiem = true; API.goi('thuNghiem.tt', {}).then((t) => { if (t && t.chot) { S.dm.thuNghiem = t; document.querySelectorAll('.bang-thunghiem').forEach((x) => x.remove()); } }).catch(() => { G._ktThuNghiem = false; }); } } } catch (e) { /* bỏ qua */ }
     return m; };
   /* gợi ý giữ / xóa từng bảng khi chốt (máy chủ cũng chặn xóa các bảng hệ thống) */
   const TEN = { CayDacBiet: 'Danh sách cây chăm sóc đặc biệt', KhoVatTu: 'Danh mục vật tư', DungCu: 'Danh sách dụng cụ (đang cấp cho ai)', KhuPhuTrach: 'Phân khu phụ trách',
