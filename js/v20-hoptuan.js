@@ -118,7 +118,7 @@
     const ph = maPhien ? phienTuMa(maPhien) : G.phienHop(); const thay = laTBP() && doi !== doiToi();
     const m = G.khung('Chuẩn bị họp tuần · ' + doi, `Họp ${G.thu(ph.hop)} ${G.ngayVN(ph.hop)} · báo cáo ${tenTuan(ph.baoCao)} · kế hoạch ${tenTuan(ph.keHoach)}`, '#/hop');
     if (!laTBP() && !laPhap() && doiToi() !== doi) { m.innerHTML = G.trong('Anh/chị chỉ xem và cập nhật đội của mình.'); return; }
-    const kq = await tongHop(ph, doi); const gy = goiY(kq); const n = docNhap(doi, ph); const bcDoi = kq.bcDoi;
+    const dl = st.dungLai; st.dungLai = null; const kq = dl && dl.k === ph.ma + '|' + doi ? dl.kq : await tongHop(ph, doi); const gy = goiY(kq); const n = docNhap(doi, ph); const bcDoi = kq.bcDoi;
     const khoaHop = kq.hopRow && /Đang họp|Đang chốt|Đã duyệt kết thúc/.test(kq.hopRow['Trạng thái'] || '') ? kq.hopRow['Trạng thái'] : '';
     const choSua = !laPhap() && (!khoaHop || laTBP());
     // chọn mặc định: đã đăng ký + bắt buộc; nháp đè lên
@@ -174,7 +174,8 @@
       ${choSua ? `<button class="nut chinh rong" id="gui" style="margin-top:8px">${bcDoi && bcDoi['Trạng thái'] === 'Đã gửi' ? 'Gửi lại báo cáo & kế hoạch' : 'Gửi báo cáo & kế hoạch'}</button>` : ''}</div>`;
     m.innerHTML = h;
     /* sự kiện */
-    const ve = () => { luuNhap(doi, ph, n); G._giuCuon = { y: window.scrollY, h: document.documentElement.scrollHeight, mo: [] }; manDoi(doi, ph.ma); };
+    /* 0.23.7: chọn/bỏ chọn không nhảy lên đầu — vẽ lại qua G.taiLai (giữ vị trí cuộn, giữ mục đang mở) và dùng lại số liệu vừa tải */
+    const ve = () => { luuNhap(doi, ph, n); st.dungLai = { k: ph.ma + '|' + doi, kq }; G.taiLai(); };
     m.querySelectorAll('details[data-mo]').forEach((x) => { x.ontoggle = () => { st.mo[x.dataset.mo] = x.open; }; });
     const nl = m.querySelector('#denNL'); if (nl) nl.onclick = () => { const x = chuaGhi[0] ? m.querySelector('#d-' + CSS.escape(chuaGhi[0].khoa)) : m.querySelector('#l-' + CSS.escape(gtThieu[0].ma)); if (x) { x.closest('details') && (x.closest('details').open = true); x.scrollIntoView({ behavior: 'smooth', block: 'center' }); } };
     m.querySelectorAll('[data-kh]').forEach((b) => { b.onclick = () => { const r = n.kh[b.dataset.kh] = n.kh[b.dataset.kh] || {}; r.tt = r.tt === b.dataset.v ? '' : b.dataset.v; n.sua = true; ve(); }; });
