@@ -79,7 +79,7 @@ table{width:100%;border-collapse:collapse}th{background:#E7EFE3;color:${DK};font
       return Object.keys(g).map((t) => { const x = g[t]; let tt = x.map((v) => v.trangThai).sort((a, b) => (MUC[b] ?? 1) - (MUC[a] ?? 1))[0];
         if (tt === 'Đang làm' && chot.length && x.every((v) => v.nguon === 'HN')) tt = 'Chưa xong';
         const ng = [...new Set(x.flatMap((v) => v.nguoi))]; const ly = tt === 'Xong' ? '' : x.map((v) => v.lyDo).filter(Boolean)[0] || '';
-        return `<tr><td>${esc(t)}</td><td>${esc(gopVT(x.map((v) => v.viTri)))}</td><td class="mu">${esc(ng.join(', '))}</td><td class="b">${esc(x[0].kl.chu)}</td><td>${chip(tt)}${ly ? ' <span class="mu">' + esc(ly) + '</span>' : ''}</td></tr>`; }).join(''); };
+        return `<tr><td>${esc(t)}</td><td>${esc(gopVT(x.map((v) => v.viTri)))}</td><td class="mu">${esc(x.every((v) => /^HN:(DV09|DV10|DV11)/.test(v.maNguon)) && ng.length > 3 ? 'Cả đội (' + ng.length + ' người)' : ng.join(', '))}</td><td class="b">${esc(x[0].kl.chu)}</td><td>${chip(tt)}${ly ? ' <span class="mu">' + esc(ly) + '</span>' : ''}</td></tr>`; }).join(''); };
     const coGV = new Set(F.viec.filter((v) => v.nguon === 'P').map((v) => v.maNguon.slice(2)));
     const phNgoai = (doi) => F.phieu.filter((p) => p.giao === doi && !coGV.has(p.ma)).map((p) => `<tr><td>📋 Phiếu ${esc(p.moTa || p.loai)}</td><td>${esc(p.viTri)}</td><td class="mu"></td><td class="b">phiếu ${esc(p.trangThai)}</td><td>${chip(p.xong ? 'Xong' : 'Làm một phần')}</td></tr>`).join('');
     const KVH = /^HN:(DV09|DV10|DV11)/;
