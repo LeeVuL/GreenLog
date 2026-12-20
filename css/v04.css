@@ -69,6 +69,8 @@ nav.duoi .bt svg { width: 26px; height: 26px; }
 .bv { background: var(--xanh-dam); color: #fff; border-radius: 22px; padding: 18px; margin-bottom: 14px; }
 .bv h2 { font-size: 18px; margin: 0; } .bv .mo { color: #A9BCAD; }
 .bv .chon button { background: transparent; color: #C8D6CB; border-color: rgba(255,255,255,.25); padding: 6px 12px; }
+.bv .bv-tuy { color: #C8D6CB; font-size: 14px; }
+.bv .bv-tuy input[type=date] { background: rgba(255,255,255,.08); color: #fff; border: 1px solid rgba(255,255,255,.3); border-radius: 10px; padding: 6px 8px; color-scheme: dark; }
 .bv .chon button.dang { background: var(--chanh); color: var(--xanh-dam); border-color: var(--chanh); }
 .bv-luoi { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 10px; }
 @media (min-width: 960px) { .bv-luoi { grid-template-columns: repeat(3, 1fr); } }

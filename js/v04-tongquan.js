@@ -101,13 +101,13 @@
     const tong = Object.values(o).reduce((a, b) => a + b, 0); const pt = (v) => (tong ? Math.round(v / tong * 100) : 0);
     return { o, tong, chu: `tự tạo ${so(o['Tự tạo'], 0)} (${pt(o['Tự tạo'])}%) · bứng chuyển ${so(o['Bứng chuyển'], 0)} · mua mới ${so(o['Mua mới'], 0)}${o['Chưa ghi'] ? ' · chưa ghi nguồn ' + so(o['Chưa ghi'], 0) : ''}` }; };
   /* ---------- TỔNG QUAN ---------- */
-  const st = { khoang: 'ngay' }; // 02/12: mặc định Hôm nay, cần thì chuyển tháng / năm
+  const st = { khoang: 'ngay', tu: '', den: '' }; // 02/12: mặc định Hôm nay, cần thì chuyển tháng / năm
   async function manTongQuan() {
     if (!G.laAnhVu()) return G.manHomNayMoi ? G.manHomNayMoi() : G.manHomNayGoc();
     if (!G.MT_IC) { G.MT_IC = {}; (G.MT_DK || []).forEach(([, r]) => r.forEach((x) => { if (x) G.MT_IC[x[0]] = x[1]; })); }
     const k = S.dm.ky; const ngayHN = hn(); if (G.kiemKy) G.kiemKy().catch(() => {});
     const m = G.khung('Tổng quan', `${G.thu()}, ${G.ngayVN(ngayHN)} · ${G.laAnhVu() ? 'Trưởng bộ phận Cảnh Quan' : 'Chào anh ' + S.u.ten.split(' ').pop()}`);
-    const [tu, den] = G.khoang(st.khoang);
+    const [tu, den] = st.khoang === 'tuy' ? [st.tu || G.dauThang(), st.den || ngayHN] : G.khoang(st.khoang);
     const [d, bvD] = await Promise.all([G.docNhieu([
       { bang: 'DiemDanh', loc: { 'Ngày': ngayHN } }, { bang: 'DuyetCong', loc: { 'Ngày': ngayHN } }, { bang: 'TickDinhKy', loc: { 'Kỳ': k.ten } }, { bang: 'TickDinhKy', ten: 'tk14', loc: { 'Ngày': { tu: G.congNgay(ngayHN, -15) } } }, { bang: 'Phieu', gioiHan: 500 }, { bang: 'Tuoi', loc: { 'Ngày': ngayHN } },
       { bang: 'ViecPhatSinh', loc: { 'Ngày': ngayHN } }, { bang: 'DichHai', gioiHan: 300 }, { bang: 'BatThuong', gioiHan: 300 }, { bang: 'CongNhanDangKy', loc: { 'Trạng thái duyệt': 'Chờ duyệt' } },
@@ -178,7 +178,8 @@
       ${kpi('noi_that', 'Cây nội thất bất thường', btMo.length, btMo.length ? 'đang mở · bấm để xử lý' : 'không có', btMo.length ? 'cam' : 'xanh', 'batthuong')}</div>`;
     // khối bền vững
     html += `<div class="bv"><div class="hang" style="flex-wrap:wrap;gap:8px"><div class="gian"><h2>🌿 Phát triển bền vững</h2><div class="mo" style="font-size:13px">Tự cộng từ ghi chép hằng ngày · dùng cho báo cáo GM tháng và lũy kế</div></div>
-      <div class="chon" style="margin:0">${['ngay', 'thang', 'nam'].map((x) => `<button data-kh="${x}" class="${st.khoang === x ? 'dang' : ''}">${G.TEN_KHOANG[x]}</button>`).join('')}</div></div>${G.theBV(bv, tu, den)}</div>`;
+      <div class="chon" style="margin:0">${['ngay', 'thang', 'nam', 'tuy'].map((x) => `<button data-kh="${x}" class="${st.khoang === x ? 'dang' : ''}">${x === 'tuy' ? 'Tùy chọn' : G.TEN_KHOANG[x]}</button>`).join('')}</div></div>
+      ${st.khoang === 'tuy' ? `<div class="hang bv-tuy" style="gap:10px;flex-wrap:wrap;margin:10px 0 4px;justify-content:flex-end"><label class="hang" style="gap:6px">Từ <input type="date" id="bvTu" value="${tu}" max="${ngayHN}"></label><label class="hang" style="gap:6px">Đến <input type="date" id="bvDen" value="${den}" max="${ngayHN}"></label><span class="mo" style="font-size:13px">${G.ngayVN(tu)} → ${G.ngayVN(den)}</span></div>` : ''}${G.theBV(bv, tu, den)}</div>`;
     // ma trận định kỳ + nhân sự + chờ duyệt + đang diễn ra
     const dkHtml = dvDK.map((v) => { const n = td[v.ma] || 0; const t = tongVT(v.ma); const p = Math.min(1, n / t); const tre = moc - p;
       return `<a href="#/dinhky/${v.ma}" style="display:block;color:inherit;text-decoration:none;margin-bottom:10px"><div class="hang" style="font-size:14px;margin-bottom:4px">${G.ic(G.MT_IC ? G.MT_IC[v.ma] || 'viec' : 'viec', 26)}<span class="gian">${esc(v.ten)}</span><b>${n}/${t} · ${Math.round(p * 100)}%</b></div><div class="thanh ${tre > 0.25 ? 'do' : tre > 0.1 ? 'cam' : ''}"><i style="width:${Math.round(p * 100)}%"></i></div>${dongTang(v.ma)}</a>`; }).join('');
@@ -213,8 +214,12 @@
     m.innerHTML = html;
     /* ô Chờ duyệt: cuộn tới danh sách chờ duyệt ngay trên trang (mỗi dòng có nút Duyệt) */
     const kc = m.querySelector('a.kpi[href="#/cho-duyet"]'); if (kc) kc.onclick = (e) => { e.preventDefault(); const t = m.querySelector('#theChoDuyet'); if (t) { t.scrollIntoView({ behavior: 'smooth', block: 'center' }); t.style.outline = '3px solid #E8B36B'; setTimeout(() => { t.style.outline = ''; }, 1800); } };
-    m.querySelectorAll('[data-kh]').forEach((b) => { b.onclick = () => { st.khoang = b.dataset.kh; G.taiLai(); }; });
-    m.querySelectorAll('a.bv-o').forEach((a) => { a.addEventListener('click', () => { stCT.khoang = st.khoang; }); }); // mở chi tiết theo đúng khoảng đang xem
+    m.querySelectorAll('[data-kh]').forEach((b) => { b.onclick = () => { st.khoang = b.dataset.kh; if (st.khoang === 'tuy' && !st.tu) { st.tu = G.dauThang(); st.den = ngayHN; } G.taiLai(); }; });
+    const doiTuy = (tuM, denM, giu) => { let a = tuM || G.dauThang(); let b = denM || ngayHN; if (a > b) { if (giu === 'tu') b = a; else a = b; } giu === undefined || Object.assign(st, { tu: a, den: b }); return [a, b]; }; // 0.22.3: tùy chọn khung thời gian
+    const iTu = m.querySelector('#bvTu'); const iDen = m.querySelector('#bvDen');
+    if (iTu) iTu.onchange = () => { doiTuy(iTu.value, iDen.value, 'tu'); G.taiLai(); };
+    if (iDen) iDen.onchange = () => { doiTuy(iTu.value, iDen.value, 'den'); G.taiLai(); };
+    m.querySelectorAll('a.bv-o').forEach((a) => { a.addEventListener('click', () => { stCT.khoang = st.khoang; if (st.khoang === 'tuy') { stCT.tu = tu; stCT.den = den; } }); }); // mở chi tiết theo đúng khoảng đang xem
     m.querySelector('#nnMoi').onclick = () => G.moNhacNho();
   }
   G.manTongQuan = manTongQuan;
@@ -248,7 +253,10 @@
       <div id="bvLoc"></div><div id="bvBD"></div>
       <div class="hang" style="margin:6px 0"><input type="search" id="loc" placeholder="Tìm nhanh trong bảng…" class="gian"><button class="nut nho" id="xl">⬇ Xuất Excel${locDang ? ' (' + dongL.length + ' dòng đã lọc)' : ''}</button></div>
       <div class="the cuon-ngang"><table class="bang" id="bang"><tr>${x.cot.map((c) => `<th>${esc(c)}</th>`).join('')}</tr>${dongL.slice().sort((a, c) => (String(a['Ngày'] || a['Thời gian']) < String(c['Ngày'] || c['Thời gian']) ? 1 : -1)).map((r) => `<tr>${x.cot.map((c) => `<td>${esc(c === 'Ngày' ? G.ngayVN(r[c]) : r[c])}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${x.cot.length}" class="mo">Chưa có ghi chép</td></tr>`}</table></div>`;
-    m.querySelectorAll('[data-kh]').forEach((bt) => { bt.onclick = () => { stCT.khoang = bt.dataset.kh; G.taiLai(); }; });
+    m.querySelectorAll('[data-kh]').forEach((bt) => { bt.onclick = () => { stCT.khoang = bt.dataset.kh; if (stCT.khoang === 'tuy' && !stCT.tu) { stCT.tu = tu; stCT.den = den; } G.taiLai(); }; });
+    const cTu = m.querySelector('#tu'); const cDen = m.querySelector('#den');
+    const doiCT = (giu) => { let a = cTu.value || tu; let b = cDen.value || den; if (a > b) { if (giu === 'tu') b = a; else a = b; } stCT.tu = a; stCT.den = b; G.taiLai(); };
+    if (cTu && cDen) { cTu.onchange = () => doiCT('tu'); cDen.onchange = () => doiCT('den'); }
     if (G.veBoLoc && dong0.length) { G.veBoLoc(m.querySelector('#bvLoc'), { rows: dong0, cot: x.cot, st: stL, nLoc: dongL.length, doi: () => G.taiLai() });
       if (locDang) { const nc = x.cot.find((c) => c !== 'Ngày' && G.kieuCot(dong0, c) === 'so'); m.querySelector('.so-lon').innerHTML = `${G.so(Math.round(dongL.reduce((a, r) => a + (G.soHoc(r[nc]) || 0), 0) * 100) / 100)} <small>${esc(nc || '')}</small>`;
         m.querySelector('.so-lon').nextElementSibling.textContent = 'Theo bộ lọc: ' + G.moTaLoc(stL).join(' · ');
