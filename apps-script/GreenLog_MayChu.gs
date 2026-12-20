@@ -1524,53 +1524,59 @@ function baoCaoNgay_(hq, opt) {
   const dv = bang_(nen, 'DauViec'); const tenDV = function (m) { const x = dv.filter(function (y) { return y['Mã'] === m; })[0]; return x ? x['Tên việc'] : m; };
   const dk = bang_(nen, 'DiemKhac'); const tenDK = function (m) { const x = dk.filter(function (y) { return y['Mã'] === m; })[0]; return x ? x['Tên'] : m; };
   const L = ['📊 BÁO CÁO NGÀY ' + THU[new Date(hq + 'T12:00:00').getDay()].toUpperCase() + ' ' + vn(hq) + '/' + hq.slice(0, 4)];
+  /* 0.23: mục 1–2 lấy từ tongHopNgay_ (TongHopNgay.gs) — cùng cách tính với nhật ký thi công trên app */
+  const F = lay(function () {
+    const tb = function (b) { return lay(function () { return bang_(vh, b); }) || []; };
+    const D = {}; ['DiemDanh', 'GiaoViecNgay', 'ViecHangNgay', 'Tuoi', 'VanChuyen', 'VuonUom', 'ViecPhatSinh', 'KhoKhan', 'NhacNho'].forEach(function (b) { D[b] = ngay(b); });
+    D.DongHoNuoc = tb('DongHoNuoc').filter(function (x) { return x['Ngày'] >= cong_(hq, -5) && x['Ngày'] <= hq; });
+    D.TickDinhKy = tb('TickDinhKy').filter(function (x) { return x['Kỳ'] === ky_(hq).ten; });
+    D.NhatKyPhunBon = tb('NhatKyPhunBon').filter(function (x) { return String(x['Ngày giờ']).slice(0, 10) === hq; });
+    const maNK = {}; D.NhatKyPhunBon.forEach(function (x) { maNK[x['Mã NK']] = 1; }); D.NhatKyPhunBonChiTiet = tb('NhatKyPhunBonChiTiet').filter(function (x) { return maNK[x['Mã NK']]; });
+    D.Phieu = tb('Phieu');
+    const vtAll = vitri.map(function (r) { return { ma: r['Mã'], cum: r['Cụm'], kv: r['Khu vực'], ten: r['Vị trí'], ap: r['Áp dụng 8 việc chính'] }; });
+    const nAp = vtAll.filter(function (v) { return v.ap === 'Có'; }).length; const tongDK = {}; const tenViec = {};
+    dv.forEach(function (x) { tenViec[x['Mã']] = x['Tên việc']; tongDK[x['Mã']] = nAp; });
+    tongDK.DV37 = (lay(function () { return bang_(nen, 'HangRao').filter(function (r) { return r['Mã'] && !/\(mẫu\)/.test(r['Vị trí'] || ''); }).length; }) || 0) || nAp;
+    tongDK.DV38 = lay(function () { return bang_(nen, 'HoThuySinh').filter(function (r) { return r['Mã']; }).length; }) || 0;
+    tongDK.DV40 = vtAll.filter(function (v) { return /Đường N2|Đường N4/i.test(v.ten || ''); }).length || 2; tongDK.DV42 = 27;
+    const nbRow = function (r) { return /nội bộ/i.test(String(r['Đội'] || '')) || ['Người ghi', 'Người tick', 'Giao cho', 'Người'].some(function (k) { return r[k] && laNoiBo_(r[k]); }); };
+    return tongHopNgay_(D, hq, { vitri: vtAll, tongDK: tongDK, tenViec: tenViec, congHD: congHDNgay_(hq), boNoiBo: true, laNoiBo: nbRow, tenVT: function (ma, khac) { return khac || (ma ? vt(ma) : ''); } });
+  });
   /* 1. Nhân sự */
   lay(function () {
-    const K = 'Trạng thái (Có mặt/Vắng/Về sớm)'; const dd = ngay('DiemDanh'); const tc = ngay('TangCa');
+    const NL = F.nhanLuc; const tc = ngay('TangCa');
     L.push('', '1. NHÂN SỰ');
-    ['Đội khu vực', 'Đội cơ động', 'Quản lý nhà thầu'].forEach(function (doi) {
-      const r = dd.filter(function (x) { return x['Đội'] === doi; }); if (!r.length) return;
-      const dem = function (b) { return r.filter(function (x) { return x['Buổi'] === b && x[K] === 'Có mặt'; }).length; };
-      const vang = {}; r.filter(function (x) { return (x['Buổi'] === 'Sáng' || x['Buổi'] === 'Chiều') && x[K] && x[K] !== 'Có mặt'; }).forEach(function (x) { (vang[x['Họ tên']] = vang[x['Họ tên']] || []).push(x['Buổi'].toLowerCase() + (x[K] !== 'Vắng' ? ' (' + x[K] + ')' : '') + (x['Lý do'] ? ': ' + x['Lý do'] : '')); });
-      const v = Object.keys(vang).map(function (n) { return n + ' (' + (vang[n].length >= 2 && vang[n].every(function (z) { return /^(sáng|chiều)$/.test(z); }) ? 'cả ngày' : vang[n].join(', ')) + ')'; });
-      L.push('• ' + doi + ': sáng ' + dem('Sáng') + ', chiều ' + dem('Chiều') + (v.length ? ' · vắng: ' + v.join('; ') : ''));
-    });
+    NL.doi.forEach(function (x) { if (!x.sang && !x.chieu && !x.congCa) return; const v = NL.vang.filter(function (y) { return y.doi === x.doi; }).map(function (y) { return y.chu; });
+      L.push('• ' + x.doi + ': sáng ' + x.sang + ', chiều ' + x.chieu + (v.length ? ' · vắng: ' + v.join('; ') : '')); });
     const nghi = lay(function () { return ngay('NghiNoiBo').map(function (x) { return x['Người']; }).filter(String); }) || [];
     if (nghi.length && !NGOAI) L.push('• Nội bộ nghỉ: ' + nghi.join(', '));
-    const chinh = dd.filter(function (x) { return x['Buổi'] !== 'Tăng ca'; }).reduce(function (a, x) { return a + (+String(x['Công'] || 0).replace(',', '.') || 0); }, 0);
-    const tcDuyet = tc.filter(function (x) { return x['Trạng thái duyệt'] === 'Đã duyệt'; }).reduce(function (a, x) { return a + (+String(x['Số giờ'] || 0).replace(',', '.') || 0); }, 0) / 8; // 8 giờ tăng ca = 1 công
     const gioCho = tc.filter(function (x) { return x['Trạng thái duyệt'] !== 'Đã duyệt' && x['Trạng thái duyệt'] !== 'Từ chối'; }).reduce(function (a, x) { return a + (+x['Số giờ'] || 0); }, 0);
-    const hd = congHDNgay_(hq); const tong = chinh + tcDuyet;
-    L.push('• Công: ca chính ' + so(chinh) + ' + tăng ca ' + so(tcDuyet) + ' = ' + so(tong) + ' / hợp đồng ' + hd + ' (' + (tong >= hd ? '+' : '') + so(tong - hd) + ')'
-      + (gioCho ? '\n  Tăng ca chờ duyệt ' + so(gioCho) + ' giờ = ' + so(gioCho / 8) + ' công, chưa tính' : ''));
+    L.push('• Công: trong ca ' + so(NL.congCa) + ' + tăng ca ' + so(NL.tangCa) + ' = ' + so(NL.cong) + ' / hợp đồng ' + F.congHD + ' (' + (NL.chenh >= 0 ? '+' : '') + so(NL.chenh) + ')'
+      + (NL.thieuDB ? '\n  Thiếu định biên ' + NL.thieuDB + ' người' : '') + (gioCho ? '\n  Tăng ca chờ duyệt ' + so(gioCho) + ' giờ = ' + so(gioCho / 8) + ' công, chưa tính' : ''));
   });
-  /* 2. Công việc */
+  /* 2. Công việc: có làm việc gì thì có việc đó, kèm khối lượng */
   L.push('', '2. CÔNG VIỆC');
   lay(function () {
-    const ap = vitri.filter(function (v) { return v['Áp dụng 8 việc chính'] === 'Có'; });
-    const cum = []; ap.forEach(function (v) { if (cum.indexOf(v['Cụm']) < 0) cum.push(v['Cụm']); });
-    const vhn = ngay('ViecHangNgay'); const vs = cum.filter(function (c) { return vhn.some(function (x) { return x['Mã việc'] === 'DV10' && x['Cụm'] === c && x['Trạng thái'] === 'Xong'; }); }).length;
-    const tu = ngay('Tuoi'); const daT = ap.filter(function (v) { return tu.some(function (x) { return x['Mã vị trí'] === v['Mã'] && x['Trạng thái'] === 'Đã tưới'; }); }).length;
-    const mua = ap.filter(function (v) { return tu.some(function (x) { return x['Mã vị trí'] === v['Mã'] && /mưa/i.test(x['Trạng thái']); }); }).length;
-    const pt = function (a, b) { return b ? Math.round(a / b * 100) + '%' : '—'; };
-    L.push('Đội khu vực', '• Vệ sinh, thu gom rác: ' + pt(vs, cum.length) + ' (' + vs + '/' + cum.length + ' cụm)', '• Tưới: ' + pt(daT, ap.length) + (mua ? ' · ' + mua + ' vị trí mưa không cần tưới' : ''));
-    const nc = vhn.filter(function (x) { return x['Mã việc'] === 'DV11'; }); if (nc.length) L.push('• Nhổ cỏ: ' + nc.map(function (x) { return vt(x['Mã vị trí']) + ' (' + x['Trạng thái'] + ')'; }).join('; '));
-    const vu = ngay('VuonUom').map(function (x) { return x['Việc']; }); if (vu.length) L.push('• Vườn ươm cây bụi: ' + vu.join(', ').toLowerCase());
-    const dh = bang_(vh, 'DongHoNuoc'); const cs = function (m, d) { const r = dh.filter(function (x) { return x['Mã đồng hồ'] === m && x['Ngày'] === d; }).pop(); return r ? +String(r['Chỉ số']).replace(/[^\d.]/g, '') : null; };
-    [['DH01', 'nước sau xử lý'], ['DH02', 'tổng tưới']].forEach(function (m) {
-      const a = cs(m[0], cong_(hq, -2)), b = cs(m[0], cong_(hq, -1)), c = cs(m[0], hq); if (c == null) return;
-      L.push('• ' + m[0] + ' (' + m[1] + '): ' + c + ' · dùng ' + (b != null ? so(c - b) + ' m³' : '—') + ' (hôm trước ' + (a != null && b != null ? so(b - a) + ' m³' : '—') + ')');
-    });
-  });
-  lay(function () {
-    const gv = ngay('GiaoViecNgay').filter(function (x) { return x['Đội'] === 'Đội cơ động'; }); const tk = ngay('TickDinhKy'); const vc = ngay('VanChuyen');
-    L.push('Đội cơ động'); gv.filter(function (x) { return x['Nguồn'] !== 'Định kỳ'; }).forEach(function (x) { L.push('• ' + x['Nội dung'] + ': ' + (x['Trạng thái'] || '').toLowerCase()); });
-    const nhom = {}; tk.forEach(function (x) { const k = tenDV(x['Mã việc']); const p2 = vt(x['Mã vị trí']).split(' · '); (nhom[k] = nhom[k] || {})[/^Villa/.test(p2[1] || '') ? p2[1] : p2[0]] = 1; });
-    Object.keys(nhom).forEach(function (k) { L.push('• ' + k + ': ' + Object.keys(nhom[k]).join(', ')); });
-    if (vc.length) { const t = vc.reduce(function (a, x) { return a + (+x['Số chuyến'] || 0); }, 0); L.push('• Vận chuyển ' + t + ' chuyến: ' + vc.map(function (x) { return x['Số chuyến'] + ' ' + String(x['Loại hàng']).toLowerCase(); }).join(', ')); }
-    const nk = bang_(vh, 'NhatKyPhunBon').filter(function (x) { return String(x['Ngày giờ']).slice(0, 10) === hq; }); const ct = bang_(vh, 'NhatKyPhunBonChiTiet');
-    nk.forEach(function (x) { const sp = ct.filter(function (y) { return y['Mã NK'] === x['Mã NK']; }).map(function (y) { return y['Sản phẩm'] + ' ' + y['Tổng lượng'] + ' ' + y['ĐVT']; });
-      L.push('• ' + (x['Loại (Phun thuốc/Phun phân bón lá/Bón gốc)'] || 'Phun') + (x['Vấn đề'] ? ' trị ' + String(x['Vấn đề']).toLowerCase() : '') + ' · ' + (x['Vị trí chi tiết'] || vt(x['Mã vị trí'])) + ' · ' + x['Số bình'] + ' bình: ' + sp.join(', ') + (x['Hết cách ly'] ? ' · hết cách ly ' + vn(x['Hết cách ly']) : '')); });
+    const KV = F.khuVuc; const tt = function (t) { return t === 'Xong' ? 'xong' : t === 'Làm một phần' ? 'một phần' : String(t || '').toLowerCase(); };
+    const dongV = function (v) { return '• ' + v.ten + (v.viTri ? ' (' + v.viTri + ')' : '') + ': ' + v.kl.chu + ' · ' + tt(v.trangThai) + (v.lyDo ? ' · ' + v.lyDo : ''); };
+    const khac = function (doi) { return F.viec.filter(function (v) { return v.doi === doi && !/^HN:(DV09|DV10|DV11|DV12|DV17)/.test(v.maNguon); }); };
+    L.push('Đội khu vực');
+    if (KV.vs.pt === 100 && KV.tuoi.pt === 100) L.push('• Vệ sinh, thu gom rác và tưới đều xong 100%' + (KV.tuoi.mua ? ' (' + KV.tuoi.mua + ' vị trí mưa không cần tưới)' : ''));
+    else L.push('• Vệ sinh, thu gom rác: ' + KV.vs.pt + '% (' + KV.vs.xong + '/' + KV.vs.tong + ' cụm' + (KV.vs.mot ? ', ' + KV.vs.mot + ' một phần' : '') + ')', '• Tưới: ' + KV.tuoi.pt + '% (' + (KV.tuoi.da + KV.tuoi.mua) + '/' + KV.tuoi.tong + ' vị trí' + (KV.tuoi.mua ? ', ' + KV.tuoi.mua + ' mưa không cần tưới' : '') + ')');
+    if (KV.nc.coLam) L.push('• Nhổ cỏ: ' + KV.nc.pt + '% (' + KV.nc.xong + '/' + KV.nc.tong + ' cụm' + (KV.nc.mot ? ', ' + KV.nc.mot + ' một phần' : '') + ')');
+    const vu = F.viec.filter(function (v) { return /^HN:DV17/.test(v.maNguon); })[0]; if (vu || F.vuonUom.ghi) L.push('• Vườn ươm cây bụi: ' + (vu ? vu.kl.chu : 'đã ghi'));
+    [['DH01', 'nước sau xử lý'], ['DH02', 'tổng tưới']].forEach(function (m) { const x = F.nuoc[m[0]]; L.push('• ' + m[0] + ' (' + m[1] + '): ' + (x.dung == null ? 'chưa có số' : so(x.dung) + ' m³') + ' (hôm trước ' + (x.truoc == null ? '—' : so(x.truoc) + ' m³') + ')'); });
+    khac('Đội khu vực').forEach(function (v) { L.push(dongV(v)); });
+    L.push('Đội cơ động'); const cd = khac('Đội cơ động'); if (!cd.length) L.push('• Không có kế hoạch ngày'); cd.forEach(function (v) { L.push(dongV(v)); });
+    if (F.dinhKy.length) { L.push('Khối lượng định kỳ trong ngày'); F.dinhKy.forEach(function (x) { L.push('• ' + x.ten + ': ' + x.xN + ' vị trí' + (x.dN ? ' (+' + x.dN + ' đang làm)' : '') + (x.tong ? ' · lũy kế kỳ ' + x.lk + '/' + x.tong + ' (' + x.pt + '%)' : '')); }); }
+    if (F.vanChuyen.tong) L.push('Vận chuyển: ' + F.vanChuyen.tong + ' chuyến (' + Object.keys(F.vanChuyen.theoLoai).map(function (k) { return F.vanChuyen.theoLoai[k] + ' ' + k.toLowerCase(); }).join(', ') + ')');
+    const V = F.vatTu; if (V.phun.length || V.bon.length) { L.push('Vật tư');
+      if (V.phun.length) L.push('• Phun ' + so(V.soBinh) + ' bình 16 L: ' + V.phun.map(function (x) { return x.sp + ' ' + so(x.tong) + ' ' + x.dvt; }).join(', '));
+      V.bon.forEach(function (x) { L.push('• Bón ' + (x.nhom || '').toLowerCase() + ': ' + x.sp + ' ' + so(x.tong) + ' ' + x.dvt + (x.vt ? ' (' + x.vt + ' vị trí)' : '')); }); }
+    const ps = F.phatSinh.map(function (r) { return 'Phát sinh: ' + r.moTa + (r.nguoi ? ' · ' + r.nguoi + ' người' : '') + (r.gio ? ' · ' + so(r.gio) + ' giờ' : ''); })
+      .concat(F.khoKhan.map(function (r) { return 'Khó khăn: ' + r.loai + ' · ' + r.moTa + (r.xong ? ' → đã xử lý' : ''); }))
+      .concat(F.nhacNho.map(function (r) { return (r.khach ? 'Phản ánh khách' : 'Nhắc nhở') + ' (' + r.nguon + '): ' + r.noiDung + (r.xong ? ' → xong' : ''); }));
+    if (ps.length) { L.push('Phát sinh, nhắc nhở, phản ánh khách'); ps.forEach(function (x) { L.push('• ' + x); }); }
   });
   if (!NGOAI) lay(function () {
     L.push('Nội bộ');

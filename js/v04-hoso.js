@@ -58,122 +58,79 @@ table{width:100%;border-collapse:collapse}th{background:#E7EFE3;color:${DK};font
     const o = {}; Object.keys(d).forEach((k) => { o[k] = Array.isArray(d[k]) ? d[k].filter((r) => !laNB(r)) : d[k]; });
     o.VuonUomNoiThat = []; return o;
   }
+  /* 0.23: mọi số trong nhật ký lấy từ tongHopNgay_ (js/tonghop-ngay.js), cùng cách tính với báo cáo 8h và báo cáo tuần/kỳ */
+  G.ngucanhTH = (ngay) => { const tongDK = {}; const tenViec = {}; (S.dm.dauviec || []).forEach((v) => { tenViec[v.ma] = v.ten; try { tongDK[v.ma] = G.dsVT(v.ma).length; } catch (e) { tongDK[v.ma] = 0; } });
+    return { vitri: S.dm.vitri || [], tongDK, tenViec, congHD: G.congHD(ngay), tenVT: (ma, khac) => (G.tenVT ? G.tenVT(ma, khac) : khac || ma || '') }; };
+  G.thNgay = (d, ngay) => window.tongHopNgay_(d, ngay, G.ngucanhTH(ngay));
   function trangNK(d, ngay, k, stt) {
     d = boNoiBo(d);
-    const dd = d.DiemDanh.filter((r) => r['Ngày'] === ngay); const nlv = d.NgayLamViec.filter((r) => r['Ngày'] === ngay); const chot = nlv.filter((r) => r['Loại'] === 'Chốt ngày');
-    const dem = (doi, b) => dd.filter((r) => (doi ? r['Đội'] === doi : true) && r['Buổi'] === b && /Có mặt/.test(r['Trạng thái (Có mặt/Vắng/Về sớm)'])).length;
-    const cong = (doi) => dd.filter((r) => !doi || r['Đội'] === doi).reduce((a, r) => a + (+r['Công'] || 0), 0);
+    const F = G.thNgay(d, ngay); const NL = F.nhanLuc; const KV = F.khuVuc;
+    const nlv = d.NgayLamViec.filter((r) => r['Ngày'] === ngay); const chot = nlv.filter((r) => r['Loại'] === 'Chốt ngày');
     const anhTT = (doi) => { const x = d.DuyetCong.find((r) => r['Ngày'] === ngay && r['Đội'] === doi && r['Buổi'] === 'Sáng'); const g_ = x ? String(x['Giờ gửi']).slice(11, 16) : ''; return x ? (g_ > '07:30' ? `<span class="chip o">${esc(g_)} · gửi muộn</span>` : `<span class="chip g">${esc(g_)}</span>`) : '<span class="mu">—</span>'; };
-    /* 0.22.4: ghi đủ tên người vắng, vắng 2 buổi gom "cả ngày"; tách thiếu định biên (chưa có người trong danh sách điểm danh) */
-    const vangR = dd.filter((r) => !/Có mặt/.test(r['Trạng thái (Có mặt/Vắng/Về sớm)'])); const vangG = {};
-    vangR.forEach((r) => { const t = r['Họ tên'] || ''; const x = vangG[t] = vangG[t] || { b: new Set(), ly: new Set() }; x.b.add(r['Buổi']); if (r['Lý do']) x.ly.add(r['Lý do']); });
-    const vang = Object.keys(vangG).map((t) => `${t} (${vangG[t].b.size > 1 ? 'cả ngày' : [...vangG[t].b][0].toLowerCase()}${vangG[t].ly.size ? ', ' + [...vangG[t].ly].join('; ') : ''})`);
-    const coTen = (b) => new Set(dd.filter((r) => r['Buổi'] === b).map((r) => r['Mã CN'] || r['Họ tên'])).size;
-    const thieuDB = G.congHD(ngay) === 20 ? 0 : Math.max(0, 31 - Math.max(coTen('Sáng'), coTen('Chiều')));
-    const cn20 = G.congHD(ngay) === 20; // Chủ nhật, ngày lễ: định biên 20
-    const so0 = (x) => G.so(Math.round(+x || 0), 0); const so1_ = (x) => G.so(Math.round((+x || 0) * 10) / 10, 1); const binh05 = (x) => G.so(Math.round((+x || 0) * 2) / 2, 1);
-    const dvChuan = (u) => (/^ml$/i.test(String(u || '').trim()) ? 'ml' : String(u || '').trim());
-    const soDV = (x, u) => (/^(ml|g)$/i.test(dvChuan(u)) ? so0(x) : so1_(x));
-    const dh = (ma) => { const t = G.dungNuoc(d.DongHoNuoc.filter((x) => x['Mã đồng hồ'] === ma)); return t[ngay] != null ? t[ngay] : null; };
-    const n1 = dh('DH01'), n2 = dh('DH02');
-    const dhTruoc = (ma) => { const t = G.dungNuoc(d.DongHoNuoc.filter((x) => x['Mã đồng hồ'] === ma)); const h = G.congNgay(ngay, -1); return t[h] != null ? t[h] : null; };
-    const nuocTxt = (ma, v) => `${ma === 'DH01' ? 'Đồng hồ 1' : 'Đồng hồ 2'}: ${v == null ? 'chưa có số' : G.so(v, 1) + ' m³'}${dhTruoc(ma) != null ? ' (hôm trước ' + G.so(dhTruoc(ma), 1) + ' m³)' : ''}`; const vc = d.VanChuyen.filter((r) => r['Ngày'] === ngay);
-    const gv = d.GiaoViecNgay.filter((r) => r['Ngày'] === ngay);
+    const cn20 = F.congHD === 20; const DB = { 'Quản lý nhà thầu': 1, 'Đội cơ động': 10, 'Đội khu vực': 20 }; const TEN_DOI = { 'Quản lý nhà thầu': 'Quản lý' };
     const mua = d.Tuoi.some((r) => r['Ngày'] === ngay && r['Hôm nay mưa'] === 'Có');
-    const chip = (t) => (t === 'Xong' ? '<span class="chip g">Xong</span>' : t === 'Làm một phần' ? '<span class="chip o">Một phần</span>' : t === 'Chưa làm' ? '<span class="chip rd">Hoãn</span>' : t === 'Chưa xong' ? '<span class="chip o">Chưa xong</span>' : `<span class="chip gr">${esc(t || '')}</span>`);
-    const phN = (d.Phieu || []).filter((p) => String(p['Giờ tạo'] || '').slice(0, 10) === ngay || String(p['Giờ xong'] || p['Giờ báo xong'] || '').slice(0, 10) === ngay);
-    const ttPh = (t) => (/Báo xong|Đã duyệt/.test(t) ? 'Xong' : /Đang xử lý/.test(t) ? 'Làm một phần' : 'Chưa làm');
-    /* 175+198: mục 2 gọn: gom theo việc, gộp vị trí; Đội khu vực là bảng cụm (vệ sinh · nhổ cỏ · tưới) + việc khác gom lại */
-    const MUC = { 'Xong': 0, 'Làm một phần': 1, 'Chưa làm': 2 };
-    const gopVT = (ds) => { const u = [...new Set(ds.flatMap((x) => String(x || '').split(/\s*[,|]\s*/)).filter(Boolean))]; const vil = u.filter((x) => /^Villa\s*\d+/i.test(x)).map((x) => +x.match(/\d+/)[0]).sort((a, b) => a - b);
-      const khac = u.filter((x) => !/^Villa\s*\d+/i.test(x)); let vs = ''; if (vil.length) { const r = []; let i = 0; while (i < vil.length) { let j = i; while (j + 1 < vil.length && vil[j + 1] === vil[j] + 1) j++; r.push(j > i + 1 ? vil[i] + '–' + vil[j] : vil.slice(i, j + 1).join(', ')); i = j + 1; } vs = 'Villa ' + r.join(', '); }
+    const chip = (t) => (t === 'Xong' ? '<span class="chip g">Xong</span>' : t === 'Làm một phần' ? '<span class="chip o">Một phần</span>' : t === 'Chưa làm' ? '<span class="chip rd">Chưa làm</span>' : t === 'Chưa xong' ? '<span class="chip o">Chưa xong</span>' : `<span class="chip gr">${esc(t || '')}</span>`);
+    const MUC = { 'Xong': 0, 'Làm một phần': 1, 'Đang làm': 1, 'Chưa xong': 2, 'Chưa làm': 2 };
+    const gopVT = (ds) => { const u = [...new Set(ds.flatMap((x) => String(x || '').split(/\s*[,|·]\s*/)).filter(Boolean))]; const vil = u.filter((x) => /^Villa\s*\d+$/i.test(x)).map((x) => +x.match(/\d+/)[0]).sort((a, b) => a - b);
+      const khac = u.filter((x) => !/^Villa\s*\d+$/i.test(x)); let vs = ''; if (vil.length) { const r = []; let i = 0; while (i < vil.length) { let j = i; while (j + 1 < vil.length && vil[j + 1] === vil[j] + 1) j++; r.push(j > i + 1 ? vil[i] + '–' + vil[j] : vil.slice(i, j + 1).join(', ')); i = j + 1; } vs = 'Villa ' + r.join(', '); }
       const all = (vs ? [vs] : []).concat(khac); return all.length > 4 ? all.slice(0, 3).join(' · ') + ` · và ${all.length - 3} nơi khác` : all.join(' · '); };
-    const gomViec = (rows) => { const g = {}; rows.forEach((r) => { const k = r['Nội dung'] || ''; (g[k] = g[k] || []).push(r); });
-      return Object.keys(g).map((k) => { const ds = g[k]; let tt = ds.map((r) => r['Trạng thái']).sort((x, y) => (MUC[y] ?? 1) - (MUC[x] ?? 1))[0]; if (tt === 'Đang làm' && chot.length && ds.every((r) => /^HN:/.test(String(r['Mã nguồn'] || '')))) tt = 'Chưa xong'; const td = ds.filter((r) => r['Tiến độ'] && r['Trạng thái'] !== 'Xong').map((r) => +r['Tiến độ'] || 0);
-        const ng = [...new Set(ds.flatMap((r) => String(r['Người'] || '').split(/\s*,\s*/)).filter(Boolean))];
-        return `<tr><td>${esc(k)}${ds.length > 1 ? ` <span class="mu">(${ds.length})</span>` : ''}</td><td>${esc(gopVT(ds.map((r) => r['Vị trí'])))}</td><td class="mu">${esc(ng.join(', '))}</td><td>${chip(tt)}${td.length ? ' ~' + Math.round(td.reduce((a, x) => a + x, 0) / td.length) + '%' : ''}${tt === 'Xong' ? '' : ds.map((r) => r['Lý do']).filter(Boolean).slice(0, 1).map((x) => ' ' + esc(x === 'Khác' ? 'Khác (chưa ghi rõ lý do)' : x)).join('')}</td></tr>`; }).join(''); };
-    const viecDoi = (doi) => gv.filter((r) => r['Đội'] === doi).concat(phN.filter((p) => p['Giao cho'] === doi && !gv.some((r) => r['Mã nguồn'] === 'P:' + p['Mã phiếu'])).map((p) => ({ 'Nội dung': '📋 Phiếu ' + (p['Mô tả'] || p['Loại lỗi'] || ''), 'Vị trí': G.tenVT(p['Mã vị trí'], p['Vị trí khác']), 'Người': p['Người nhận'] || '', 'Trạng thái': ttPh(p['Trạng thái']) })));
-    const hdn = (d.ViecHangNgay || []).filter((r) => r['Ngày'] === ngay); const tuoiN = d.Tuoi.filter((r) => r['Ngày'] === ngay);
-    const vtAp = ((S.dm && S.dm.vitri) || []).filter((v) => v.ap === 'Có' && v.cum); const cums = [...new Set(vtAp.map((v) => v.cum))].sort((a, b) => String(a).localeCompare(String(b), 'vi', { numeric: true }));
-    const nguoiCum = (c) => ((S.dm && S.dm.khu) || []).filter((x) => x['Cụm'] === c).map((x) => (((S.dm && S.dm.congnhan) || []).find((n) => n.ma === x['Mã CN']) || {}).ten || '').filter(Boolean).map((t) => t.split(' ').pop());
-    const dau = (ma, c) => { const r = hdn.find((x) => x['Mã việc'] === ma && x['Cụm'] === c); return r ? (r['Trạng thái'] === 'Xong' ? '✓' : '½') : '<span class="mu">—</span>'; };
-    const tuoiCum = (c) => { const vs = vtAp.filter((v) => v.cum === c).map((v) => v.ma); const n = tuoiN.filter((r) => vs.includes(r['Mã vị trí']) && /Đã tưới|Xong|Không cần/.test(r['Trạng thái'] || '')).length; return n ? (n >= vs.length ? '✓' : n + '/' + vs.length) : '<span class="mu">—</span>'; };
-    const bangCum = cums.length ? `<tr><td colspan="4" style="padding:0"><table style="margin:0"><tr><th>Cụm</th><th>Người phụ trách</th><th class="r">Vệ sinh</th><th class="r">Nhổ cỏ</th><th class="r">Tưới</th></tr>${cums.map((c) => `<tr><td>${esc(c)}</td><td class="mu">${esc(nguoiCum(c).join(', '))}</td><td class="r">${dau('DV10', c)}</td><td class="r">${dau('DV11', c)}</td><td class="r">${tuoiCum(c)}</td></tr>`).join('')}</table></td></tr>` : '';
-    const vuDong = (() => { const r = (d.VuonUom || []).concat(d.VuonUomNoiThat || []).filter((x) => x['Ngày'] === ngay && x['Tên cây']); if (!r.length) return ''; const u = r.filter((x) => x['Loại ghi'] !== 'Xuất vườn'), xv = r.filter((x) => x['Loại ghi'] === 'Xuất vườn');
-      return `<tr><td>🌱 Vườn ươm</td><td colspan="2" class="mu">${u.length ? 'ươm ' + u.length + ' loại' : ''}${u.length && xv.length ? ' · ' : ''}${xv.length ? 'xuất ' + xv.length + ' loại' : ''}</td><td>${chip('Xong')}</td></tr>`; })();
-    const thuongNgay = /^(Vệ sinh|Nhổ cỏ|Tưới)/;
-    /* 0.22.4: việc khu vực chỉ tính Xong khi mọi cụm đều ✓ (½ không tính xong) */
-    const htCum = (ma) => cums.every((c) => (ma === 'DV09' ? tuoiCum(c) === '✓' : dau(ma, c) === '✓'));
-    const xongThat = (r) => { if (r['Trạng thái'] !== 'Xong') return false; const m = /^HN:(DV09|DV10|DV11)$/.exec(String(r['Mã nguồn'] || '')); return m && r['Đội'] === 'Đội khu vực' && cums.length ? htCum(m[1]) : true; };
-    const xong = gv.filter(xongThat).length;
-    const wrows = `<tr><td colspan="4" class="b" style="background:${BG};color:${DK}">Đội cơ động · ${dem('Đội cơ động', 'Sáng')} người</td></tr>` + (gomViec(viecDoi('Đội cơ động')) || '<tr><td colspan="4" class="mu">Không có kế hoạch ngày</td></tr>')
-      + `<tr><td colspan="4" class="b" style="background:${BG};color:${DK}">Đội khu vực · ${dem('Đội khu vực', 'Sáng')} người · ${cums.length} cụm</td></tr>` + bangCum + gomViec(viecDoi('Đội khu vực').filter((r) => !thuongNgay.test(r['Nội dung'] || ''))) + vuDong
-      + `<tr><td>💧 Nước tưới sử dụng</td><td colspan="3">${esc(nuocTxt('DH01', n1))} · ${esc(nuocTxt('DH02', n2))}</td></tr>`;
-    const nk = d.NhatKyPhunBon.filter((r) => String(r['Ngày giờ']).slice(0, 10) === ngay);
-    /* 175: mục 3 chỉ tổng theo sản phẩm, tách Phun / Bón gốc, liều giữ nguyên để đối chiếu, một dòng tổng */
-    const LPB = 'Loại (Phun thuốc/Phun phân bón lá/Bón gốc)'; const ct = d.NhatKyPhunBonChiTiet.filter((c) => nk.some((n) => n['Mã NK'] === c['Mã NK']));
-    const gopSP = (goc) => { const g = {}; ct.forEach((c) => { const n = nk.find((x) => x['Mã NK'] === c['Mã NK']); if ((n[LPB] === 'Bón gốc') !== goc) return; const k = c['Sản phẩm'] + '|' + dvChuan(c['ĐVT']) + (goc ? '|' + (n['Nhóm cây'] || '') : '');
-        const x = g[k] = g[k] || { sp: c['Sản phẩm'], dvt: dvChuan(c['ĐVT']), nhom: goc ? n['Nhóm cây'] || '' : '', tong: 0, binh: 0, lieu: new Set(), viec: new Set(), cl: 0, vt: 0 };
-        x.tong += +c['Tổng lượng'] || 0; x.binh += +n['Số bình'] || 0; if (c['Liều / bình']) x.lieu.add(G.so(+c['Liều / bình'] || 0, 1) + ' ' + dvChuan(c['ĐVT'])); x.viec.add([n[LPB] === 'Phun phân bón lá' ? 'Bón lá' : n[LPB] === 'Bón gốc' ? '' : 'Phun', n['Nhóm cây']].filter(Boolean).join(' ')); x.cl = Math.max(x.cl, +n['Cách ly dài nhất (ngày)'] || 0); x.vt += String(n['Mã vị trí'] || '').split('|').filter((v) => v.trim()).length; });
-      return Object.values(g); };
-    const phun = gopSP(false), bon = gopSP(true);
-    /* 0.22.4: bỏ cột cách ly (chỉ theo dõi trên app), làm tròn số, bón tách theo nhóm cây, không cộng chéo các sản phẩm */
-    const vt = (phun.length ? `<tr><td colspan="3" class="b" style="background:${BG};color:${DK}">Phun · ${binh05(nk.filter((n) => n[LPB] !== 'Bón gốc').reduce((a, n) => a + (+n['Số bình'] || 0), 0))} bình 16 L</td></tr>` + phun.map((x) => `<tr><td>${esc(x.sp)}<div class="mu">${esc([...x.viec].join(', '))}</div></td><td>${esc([...x.lieu].join(' / ') || '—')}/bình${x.binh ? ' × ' + binh05(x.binh) + ' bình' : ''}</td><td class="r">${soDV(x.tong, x.dvt)} ${esc(x.dvt)}</td></tr>`).join('') : '')
-      + (bon.length ? `<tr><td colspan="3" class="b" style="background:${BG};color:${DK}">Bón gốc</td></tr>` + bon.map((x) => `<tr><td>${esc(x.sp)}<div class="mu">${esc(x.nhom ? 'Bón ' + x.nhom.toLowerCase() : '')}</div></td><td class="mu">${x.vt ? x.vt + ' vị trí' : ''}</td><td class="r">${soDV(x.tong, x.dvt)} ${esc(x.dvt)}</td></tr>`).join('') : '');
-    const vu = '';
-    const ps = d.ViecPhatSinh.filter((r) => r['Ngày'] === ngay).map((r) => `<tr><td><span class="chip o">Phát sinh</span> ${esc(r['Mô tả'])}${r['Số người'] ? ' · ' + esc(r['Số người']) + ' người' : ''}${r['Số giờ'] ? ' · ' + esc(r['Số giờ']) + ' giờ' : ''}</td></tr>`)
-      .concat(d.KhoKhan.filter((r) => r['Ngày'] === ngay).map((r) => `<tr><td><span class="chip rd">Khó khăn</span> ${esc(r['Loại'])}: ${esc(r['Mô tả'])}</td></tr>`))
-      .concat(d.NhacNho.filter((r) => r['Ngày'] === ngay).map((r) => `<tr><td>${/khách|phàn nàn|complain|guest/i.test(r['Nội dung'] || '') ? '<span class="chip rd">Phản ánh khách</span>' : '<span class="chip gr">Nhắc nhở</span>'} ${esc(r['Nguồn'])}: ${esc(r['Nội dung'])}${r['Trạng thái'] === 'Đã xong' ? ' → xong' : ''}</td></tr>`)).join('') || '<tr><td class="mu">Không có</td></tr>';
-    const anh = [...new Set(d.AnhNgay.filter((r) => r['Ngày'] === ngay).map((r) => r['Link ảnh']).concat(d.DuyetCong.filter((r) => r['Ngày'] === ngay).flatMap((r) => API.dsAnh(r['Ảnh tập thể'])))
-      .concat(d.TickDinhKy.filter((r) => (r['Ngày xong'] || r['Ngày']) === ngay).flatMap((r) => API.dsAnh(r['Ảnh'])))
-      .concat(gv.flatMap((r) => API.dsAnh(r['Ảnh']))).concat(phN.flatMap((p) => API.dsAnh(p['Ảnh sau']))).filter(Boolean))].slice(0, 12);
+    /* mục 2: gom việc trùng tên trong đội; mỗi dòng luôn có cột Khối lượng */
+    const dongViec = (ds) => { const g = {}; ds.forEach((v) => { (g[v.ten] = g[v.ten] || []).push(v); });
+      return Object.keys(g).map((t) => { const x = g[t]; let tt = x.map((v) => v.trangThai).sort((a, b) => (MUC[b] ?? 1) - (MUC[a] ?? 1))[0];
+        if (tt === 'Đang làm' && chot.length && x.every((v) => v.nguon === 'HN')) tt = 'Chưa xong';
+        const ng = [...new Set(x.flatMap((v) => v.nguoi))]; const ly = tt === 'Xong' ? '' : x.map((v) => v.lyDo).filter(Boolean)[0] || '';
+        return `<tr><td>${esc(t)}</td><td>${esc(gopVT(x.map((v) => v.viTri)))}</td><td class="mu">${esc(ng.join(', '))}</td><td class="b">${esc(x[0].kl.chu)}</td><td>${chip(tt)}${ly ? ' <span class="mu">' + esc(ly === 'Khác' ? 'Khác (chưa ghi rõ)' : ly) + '</span>' : ''}</td></tr>`; }).join(''); };
+    const coGV = new Set(F.viec.filter((v) => v.nguon === 'P').map((v) => v.maNguon.slice(2)));
+    const phNgoai = (doi) => F.phieu.filter((p) => p.giao === doi && !coGV.has(p.ma)).map((p) => `<tr><td>📋 Phiếu ${esc(p.moTa || p.loai)}</td><td>${esc(p.viTri)}</td><td class="mu"></td><td class="b">phiếu ${esc(p.trangThai)}</td><td>${chip(p.xong ? 'Xong' : 'Làm một phần')}</td></tr>`).join('');
+    const KVH = /^HN:(DV09|DV10|DV11)/;
+    const sym = (x) => (x === 'xong' ? '✓' : x === 'mot' ? '½' : '<span class="mu">✗</span>');
+    const bangCum = KV.cum.length ? `<tr><td colspan="5" style="padding:0"><table style="margin:0"><tr><th>Cụm</th><th class="r">Vệ sinh</th><th class="r">Nhổ cỏ</th><th class="r">Tưới</th></tr>${KV.cum.map((c) => `<tr><td>${esc(c.cum)}</td><td class="r">${sym(c.vs)}</td><td class="r">${sym(c.nc)}</td><td class="r">${c.tuoiXong ? '✓' : c.tuoi.da + c.tuoi.mua ? (c.tuoi.da + c.tuoi.mua) + '/' + c.tuoi.tong : '<span class="mu">✗</span>'}</td></tr>`).join('')}
+      <tr><td class="b">Tỷ lệ</td><td class="r b">${KV.vs.pt}%</td><td class="r b">${KV.nc.pt}%</td><td class="r b">${KV.tuoi.pt}%</td></tr></table><div class="mu" style="padding:2px 5px">✓ xong · ½ làm một phần · ✗ chưa làm${KV.tuoi.mua ? ` · tưới: ${KV.tuoi.mua} vị trí mưa không cần tưới` : ''}</div></td></tr>` : '';
+    const wrows = `<tr><td colspan="5" class="b" style="background:${BG};color:${DK}">Đội cơ động · ${NL.doi[1].sang} người</td></tr>` + (dongViec(F.viec.filter((v) => v.doi === 'Đội cơ động')) + phNgoai('Đội cơ động') || '<tr><td colspan="5" class="mu">Không có kế hoạch ngày</td></tr>')
+      + `<tr><td colspan="5" class="b" style="background:${BG};color:${DK}">Đội khu vực · ${NL.doi[2].sang} người · ${KV.cum.length} cụm</td></tr>`
+      + dongViec(F.viec.filter((v) => v.doi === 'Đội khu vực' && KVH.test(v.maNguon))) + bangCum + dongViec(F.viec.filter((v) => v.doi === 'Đội khu vực' && !KVH.test(v.maNguon))) + phNgoai('Đội khu vực');
+    const dkHtml = `<h2>3. Khối lượng việc định kỳ<b>${F.dinhKyTong ? F.dinhKyTong + ' vị trí xong · ' + F.dinhKy.length + ' việc' : ''}</b></h2><table class="chia" data-ten="3. Khối lượng việc định kỳ"><tr><th style="width:34%">Việc</th><th class="r">Xong hôm nay</th><th class="r">Lũy kế kỳ</th><th>Người ghi</th></tr>${F.dinhKy.map((x) => `<tr><td>${esc(x.ten)}</td><td class="r b">${x.xN} vị trí${x.dN ? ` <span class="mu">· ${x.dN} đang làm</span>` : ''}</td><td class="r">${x.lk}${x.tong ? '/' + x.tong + ' · ' + x.pt + '%' : ''}</td><td class="mu">${esc(x.nguoi.map((t) => t.split(' ').pop()).join(', '))}</td></tr>`).join('') || '<tr><td colspan="4" class="mu">Không có việc định kỳ trong ngày</td></tr>'}</table>`;
+    const V = F.vatTu; const soU = (x, u) => G.so(x, /^(ml|g)$/i.test(u) ? 0 : 1);
+    const vt = (V.phun.length ? `<tr><td colspan="3" class="b" style="background:${BG};color:${DK}">Phun · ${G.so(V.soBinh, 1)} bình 16 L</td></tr>` + V.phun.map((x) => `<tr><td>${esc(x.sp)}<div class="mu">${esc(x.viec.join(', '))}</div></td><td>${esc(x.lieu.map((l) => l.replace('.', ',')).join(' / ') || '—')}/bình${x.binh ? ' × ' + G.so(x.binh, 1) + ' bình' : ''}</td><td class="r">${soU(x.tong, x.dvt)} ${esc(x.dvt)}</td></tr>`).join('') : '')
+      + (V.bon.length ? `<tr><td colspan="3" class="b" style="background:${BG};color:${DK}">Bón gốc</td></tr>` + V.bon.map((x) => `<tr><td>${esc(x.sp)}<div class="mu">${esc(x.nhom ? 'Bón ' + x.nhom.toLowerCase() : '')}</div></td><td class="mu">${x.vt ? x.vt + ' vị trí' : ''}</td><td class="r">${soU(x.tong, x.dvt)} ${esc(x.dvt)}</td></tr>`).join('') : '');
+    const ps = F.phatSinh.map((r) => `<tr><td><span class="chip o">Phát sinh</span> ${esc(r.moTa)}${r.nguoi ? ' · ' + r.nguoi + ' người' : ''}${r.gio ? ' · ' + G.so(r.gio) + ' giờ' : ''}</td></tr>`)
+      .concat(F.khoKhan.map((r) => `<tr><td><span class="chip rd">Khó khăn</span> ${esc(r.loai)}: ${esc(r.moTa)}${r.xong ? ' → đã xử lý' : ''}</td></tr>`))
+      .concat(F.nhacNho.map((r) => `<tr><td>${r.khach ? '<span class="chip rd">Phản ánh khách</span>' : '<span class="chip gr">Nhắc nhở</span>'} ${esc(r.nguon)}: ${esc(r.noiDung)}${r.xong ? ' → xong' : ''}</td></tr>`)).join('') || '<tr><td class="mu">Không có</td></tr>';
     const yk = chot.map((r) => r['Ý kiến giám sát']).filter(Boolean).join(' · ') || '';
     const nguoiLap = [...new Set(nlv.map((r) => r['Người ghi']).filter(Boolean))].join(' · ') || 'Phan Văn Thìn · Phạm Nhật Trường';
     const daChot = chot.length && chot.every((r) => r['Trạng thái'] === 'Đã chốt');
-    /* 07/12 (nâng cấp 08): nhật ký là dòng nội dung, trình duyệt tự chia thành nhiều trang A4 dọc (Trang X/Y), không giới hạn số trang,
-       bảng dài lặp lại hàng tiêu đề, ảnh không bị cắt, khối ý kiến + chữ ký luôn đi cùng nhau ở cuối. Ảnh: điểm danh 2 ca + 1 ảnh đại diện mỗi đầu việc. */
-    /* 0.22.4: khối lượng việc định kỳ trong ngày (căn cứ nghiệm thu) */
-    const ttT = (r) => r['Trạng thái'] || 'Xong'; const ngT = (r) => r['Ngày xong'] || r['Ngày'];
-    const tkN = d.TickDinhKy.filter((r) => ngT(r) === ngay || (ttT(r) === 'Đang làm' && r['Ngày'] === ngay));
-    const dkV = [...new Set(tkN.map((r) => r['Mã việc']))].map((ma) => { const v = (S.dm.dauviec || []).find((x) => x.ma === ma) || { ten: ma }; const r1 = tkN.filter((r) => r['Mã việc'] === ma);
-      const xN = new Set(r1.filter((r) => ttT(r) === 'Xong').map((r) => r['Mã vị trí'])).size; const dN = new Set(r1.filter((r) => ttT(r) === 'Đang làm').map((r) => r['Mã vị trí'])).size;
-      const tong = (G.dsVT ? G.dsVT(ma).length : 0) || 0; const lk_ = new Set(d.TickDinhKy.filter((r) => r['Mã việc'] === ma && ttT(r) === 'Xong' && ngT(r) <= ngay).map((r) => r['Mã vị trí'])).size;
-      const ng = [...new Set(r1.map((r) => r['Người tick']).filter(Boolean))]; return { ten: v.ten, xN, dN, tong, lk: tong ? Math.min(lk_, tong) : lk_, ng }; }).filter((x) => x.xN || x.dN).sort((a, b) => b.xN - a.xN);
-    const dkTong = dkV.reduce((a, x) => a + x.xN, 0);
-    const dkHtml = `<h2>3. Khối lượng việc định kỳ<b>${dkTong ? dkTong + ' vị trí xong · ' + dkV.length + ' việc' : ''}</b></h2><table class="chia" data-ten="3. Khối lượng việc định kỳ"><tr><th style="width:34%">Việc</th><th class="r">Xong hôm nay</th><th class="r">Lũy kế kỳ</th><th>Người ghi</th></tr>${dkV.map((x) => `<tr><td>${esc(x.ten)}</td><td class="r b">${x.xN} vị trí${x.dN ? ` <span class="mu">· ${x.dN} đang làm</span>` : ''}</td><td class="r">${x.lk}${x.tong ? '/' + x.tong + ' · ' + Math.round(x.lk / x.tong * 100) + '%' : ''}</td><td class="mu">${esc(x.ng.map((t) => t.split(' ').pop()).join(', '))}</td></tr>`).join('') || '<tr><td colspan="4" class="mu">Không có việc định kỳ trong ngày</td></tr>'}</table>`;
     const lk = G.anhLienKet ? G.anhLienKet(d, ngay) : { dd: { 'Sáng': [], 'Chiều': [] }, viec: [] };
-    const oAnh = (a, c1, c2) => `<div class="o-anh">${a ? `<img class="ph2" src="${esc(API.anhUrl(a))}">` : '<div class="ph2 trong">📷 Chưa có ảnh minh chứng</div>'}<div class="cap"><b>${esc(c1)}</b>${c2 ? `<br><span class="mu">${esc(c2)}</span>` : ''}</div></div>`;
+    const oAnh = (a, c1, c2) => `<div class="o-anh">${a ? `<img class="ph2" src="${esc(API.anhUrl(a))}">` : '<div class="ph2 trong">📷 Chưa có ảnh</div>'}<div class="cap"><b>${esc(c1)}</b>${c2 ? `<br><span class="mu">${esc(c2)}</span>` : ''}</div></div>`;
     const hangAnh = (ds) => { const o = []; for (let i = 0; i < ds.length; i += 3) o.push(`<div class="khoi hang-anh">${ds.slice(i, i + 3).join('')}</div>`); return o.join(''); };
-    ['Sáng', 'Chiều'].forEach((b) => { const da = new Set(); lk.dd[b] = lk.dd[b].filter((a) => { const k_ = a.doi || ''; if (da.has(k_)) return false; da.add(k_); return true; }); }); // 0.22.4: mỗi đội mỗi ca 1 ảnh
+    ['Sáng', 'Chiều'].forEach((b) => { const da = new Set(); lk.dd[b] = lk.dd[b].filter((a) => { const k_ = a.doi || ''; if (da.has(k_)) return false; da.add(k_); return true; }); });
     const anhDD = ['Sáng', 'Chiều'].flatMap((b) => (lk.dd[b].length ? lk.dd[b].map((a) => oAnh(a.anh, 'Điểm danh ca ' + b.toLowerCase(), (a.doi || '') + (a.gio ? ' · ' + a.gio : ''))) : [oAnh('', 'Điểm danh ca ' + b.toLowerCase(), 'Chưa có ảnh tập thể')]));
-    const nhomViec = {}; lk.viec.filter((v) => v.tt !== 'Chưa làm').forEach((v) => { const k = v.doi + '|' + v.ten; const x = nhomViec[k] = nhomViec[k] || { ten: v.ten, doi: v.doi, vt: [], anh: '' }; if (v.vt) x.vt.push(v.vt); if (!x.anh && v.anh) x.anh = v.anh; });
+    const nhomViec = {}; lk.viec.filter((v) => v.tt !== 'Chưa làm').forEach((v) => { const k_ = v.doi + '|' + v.ten; const x = nhomViec[k_] = nhomViec[k_] || { ten: v.ten, doi: v.doi, vt: [], anh: '' }; if (v.vt) x.vt.push(v.vt); if (!x.anh && v.anh) x.anh = v.anh; });
     const anhViec = Object.values(nhomViec).filter((x) => x.anh).map((x) => oAnh(x.anh, x.ten.replace(/^[^\wÀ-ỹ]+/, ''), [x.doi, gopVT(x.vt)].filter(Boolean).join(' · ')));
     const thieuAnh = Object.values(nhomViec).filter((x) => !x.anh).map((x) => x.ten.replace(/^[^\wÀ-ỹ]+/, ''));
     const maNK = 'NK-' + ngay.replace(/-/g, '');
+    const gioCD = (r) => `${esc(G.ngayVN(String(r['Giờ'] || '').slice(0, 10)).slice(0, 5))} ${esc(String(r['Giờ'] || '').slice(11, 16))}`;
     return `<div class="nk-nguon" data-ma="${maNK}" data-ngay="${G.thu(ngay)} ${G.ngayVN(ngay)}">
       <div class="khoi">${top('NHẬT KÝ THI CÔNG HẰNG NGÀY', `Ngày <b style="color:#14261B">${G.thu(ngay)} ${G.ngayVN(ngay)}</b><br>Trang số ${String(stt).padStart(3, '0')} · kỳ ${G.ngayVN(k.tu).slice(0, 5)}–${G.ngayVN(k.den).slice(0, 5)}<br>${daChot ? `<span class="chip g">Đã chốt · Trưởng bộ phận duyệt</span>` : chot.length ? '<span class="chip o">Tổ trưởng đã chốt · chờ duyệt</span>' : '<span class="chip gr">Chưa chốt ngày</span>'}`)}</div>
       <div class="khoi"><div class="grid" style="grid-template-columns:repeat(6,1fr)"><div class="box"><div class="k">Thời tiết</div><div class="v">${mua ? 'Có mưa' : 'Không mưa'}</div><div class="k">${mua ? 'Tổ trưởng báo mưa, không tưới' : 'theo tổ trưởng'}</div></div>
-        <div class="box"><div class="k">Công thực tế / HĐ</div><div class="v">${G.so(cong())}/${G.congHD(ngay)}</div><div class="k">${dem('', 'Sáng')} người · chênh ${cong() - G.congHD(ngay) > 0 ? '+' : ''}${G.so(cong() - G.congHD(ngay))}</div></div>
-        <div class="box"><div class="k">Định kỳ hôm nay</div><div class="v">${dkTong} vị trí</div><div class="k">${dkV.length} việc</div></div>
-        <div class="box"><div class="k">Kế hoạch ngày</div><div class="v">${xong}/${gv.length} việc</div><div class="k">${gv.length - xong ? gv.length - xong + ' chưa xong trọn' : 'xong hết'}</div></div>
-        <div class="box"><div class="k">Phiếu</div><div class="v">${phN.length}</div><div class="k">${phN.length ? phN.filter((p) => /Báo xong|Đã duyệt/.test(p['Trạng thái'])).length + ' đã xử lý' : 'không có'}</div></div>
-        <div class="box"><div class="k">Vận chuyển</div><div class="v">${vc.reduce((a, r) => a + (+r['Số chuyến'] || 0), 0)} chuyến</div><div class="k">rác cắt tỉa ${vc.filter((r) => r['Nhóm'] === 'Rác cắt tỉa').reduce((a, r) => a + (+r['Số chuyến'] || 0), 0)}</div></div></div></div>
-      <h2>1. Nhân lực<b>${vang.length ? vang.length + ' người vắng' : 'Không ai vắng'}${thieuDB ? ' · thiếu định biên ' + thieuDB : ''}</b></h2>
-      <table class="chia" data-ten="1. Nhân lực"><tr><th>Đội</th><th class="r">Định biên</th><th class="r">Sáng</th><th class="r">Chiều</th><th class="r">Công</th><th>Ảnh tập thể</th></tr>
-        <tr><td>Quản lý</td><td class="r">${cn20 ? '—' : 1}</td><td class="r">${dem('Quản lý nhà thầu', 'Sáng')}</td><td class="r">${dem('Quản lý nhà thầu', 'Chiều')}</td><td class="r">${G.so(cong('Quản lý nhà thầu'))}</td><td class="mu">—</td></tr>
-        <tr><td>Đội cơ động</td><td class="r">${cn20 ? '—' : 10}</td><td class="r">${dem('Đội cơ động', 'Sáng')}</td><td class="r">${dem('Đội cơ động', 'Chiều')}</td><td class="r">${G.so(cong('Đội cơ động'))}</td><td>${anhTT('Đội cơ động')}</td></tr>
-        <tr><td>Đội khu vực</td><td class="r">${cn20 ? '—' : 20}</td><td class="r">${dem('Đội khu vực', 'Sáng')}</td><td class="r">${dem('Đội khu vực', 'Chiều')}</td><td class="r">${G.so(cong('Đội khu vực'))}</td><td>${anhTT('Đội khu vực')}</td></tr>
-        <tr><td class="b">Tổng</td><td class="r b">${G.congHD(ngay)}</td><td class="r b">${dem('', 'Sáng')}</td><td class="r b">${dem('', 'Chiều')}</td><td class="r b">${G.so(cong())}</td><td class="mu">${(() => { const ca_ = (dem('', 'Sáng') + dem('', 'Chiều')) / 2; const tc = cong() - ca_; return `Trong ca ${G.so(ca_)}${tc > 0.001 ? ' + tăng ca ' + G.so(tc) : ''} · HĐ ${G.congHD(ngay)}${G.congHD(ngay) === 20 ? ' (CN, lễ)' : ''}`; })()}</td></tr>
-        <tr><td colspan="6">${vang.length ? '<b>Vắng:</b> ' + esc(vang.join(' · ')) : '<span class="mu">Không ai vắng</span>'}${thieuDB ? ` · <b>Thiếu định biên:</b> ${thieuDB} người (chưa có trong danh sách điểm danh)` : ''}</td></tr></table>
+        <div class="box"><div class="k">Công thực tế / HĐ</div><div class="v">${G.so(NL.cong)}/${F.congHD}</div><div class="k">${NL.sang} người · chênh ${NL.chenh > 0 ? '+' : ''}${G.so(NL.chenh)}</div></div>
+        <div class="box"><div class="k">Định kỳ hôm nay</div><div class="v">${F.dinhKyTong} vị trí</div><div class="k">${F.dinhKy.length} việc</div></div>
+        <div class="box"><div class="k">Kế hoạch ngày</div><div class="v">${F.keHoach.xong}/${F.keHoach.tong} việc</div><div class="k">${F.keHoach.tong - F.keHoach.xong ? F.keHoach.tong - F.keHoach.xong + ' chưa xong trọn' : 'xong hết'}</div></div>
+        <div class="box"><div class="k">Vệ sinh · Tưới</div><div class="v">${KV.vs.pt}% · ${KV.tuoi.pt}%</div><div class="k">nhổ cỏ ${KV.nc.pt}%</div></div>
+        <div class="box"><div class="k">Vận chuyển</div><div class="v">${F.vanChuyen.tong} chuyến</div><div class="k">rác cắt tỉa ${F.vanChuyen.racCatTia}</div></div></div></div>
+      <h2>1. Nhân lực<b>${NL.vang.length ? NL.vang.length + ' người vắng' : 'Không ai vắng'}${NL.thieuDB ? ' · thiếu định biên ' + NL.thieuDB : ''}</b></h2>
+      <table class="chia" data-ten="1. Nhân lực"><tr><th>Đội</th><th class="r">Định biên</th><th class="r">Sáng</th><th class="r">Chiều</th><th class="r">Công trong ca</th><th class="r">Tăng ca</th><th>Ảnh tập thể</th></tr>
+        ${NL.doi.map((x) => `<tr><td>${esc(TEN_DOI[x.doi] || x.doi)}</td><td class="r">${cn20 ? '—' : DB[x.doi]}</td><td class="r">${x.sang}</td><td class="r">${x.chieu}</td><td class="r">${G.so(x.congCa)}</td><td class="r">${x.tangCa ? G.so(x.tangCa) : '—'}</td><td>${x.doi === 'Quản lý nhà thầu' ? '<span class="mu">—</span>' : anhTT(x.doi)}</td></tr>`).join('')}
+        <tr><td class="b">Tổng</td><td class="r b">${F.congHD}</td><td class="r b">${NL.sang}</td><td class="r b">${NL.chieu}</td><td class="r b">${G.so(NL.congCa)}</td><td class="r b">${G.so(NL.tangCa)}</td><td class="b">= ${G.so(NL.cong)} công · HĐ ${F.congHD}${cn20 ? ' (CN, lễ)' : ''}</td></tr>
+        <tr><td colspan="7">${NL.vang.length ? '<b>Vắng:</b> ' + esc(NL.vang.map((v) => v.chu).join(' · ')) : '<span class="mu">Không ai vắng</span>'}${NL.thieuDB ? ` · <b>Thiếu định biên:</b> ${NL.thieuDB} người (chưa có trong danh sách điểm danh)` : ''}</td></tr></table>
       <h2>2. Công việc theo kế hoạch ngày<b>${nlv.find((r) => r['Loại'] === 'Bắt đầu ngày') ? 'Kế hoạch gửi ' + esc(String(nlv.find((r) => r['Loại'] === 'Bắt đầu ngày')['Giờ']).slice(11, 16)) : ''}${chot[0] ? ' · chốt ' + esc(String(chot[0]['Giờ']).slice(11, 16)) : ''}</b></h2>
-      <table class="chia" data-ten="2. Công việc"><tr><th style="width:30%">Công việc</th><th style="width:25%">Vị trí</th><th>Người thực hiện</th><th style="width:20%">Kết quả</th></tr>${wrows}</table>
+      <table class="chia" data-ten="2. Công việc"><tr><th style="width:24%">Công việc</th><th style="width:17%">Vị trí</th><th>Người thực hiện</th><th style="width:20%">Khối lượng</th><th style="width:13%">Kết quả</th></tr>${wrows}</table>
       ${dkHtml}
-      <h2>4. Vật tư, thuốc, phân</h2><table class="chia" data-ten="4. Vật tư, thuốc, phân"><tr><th>Loại</th><th>Liều / lượng</th><th class="r">Tổng</th></tr>${vt + vu || '<tr><td colspan="3" class="mu">Không dùng</td></tr>'}</table>
+      <h2>4. Vật tư, thuốc, phân</h2><table class="chia" data-ten="4. Vật tư, thuốc, phân"><tr><th>Loại</th><th>Liều / lượng</th><th class="r">Tổng</th></tr>${vt || '<tr><td colspan="3" class="mu">Không dùng</td></tr>'}</table>
       <h2>5. Phát sinh, nhắc nhở, phản ánh khách</h2><table class="chia" data-ten="5. Phát sinh, nhắc nhở, phản ánh khách"><tr><th>Nội dung</th></tr>${ps}</table>
       <h2>6. Ảnh điểm danh<b>mỗi đội mỗi ca 1 ảnh</b></h2>${hangAnh(anhDD)}
       <h2>7. Ảnh từng đầu việc<b>${anhViec.length} việc có ảnh${thieuAnh.length ? ' · ' + thieuAnh.length + ' thiếu ảnh' : ''}</b></h2>${anhViec.length ? hangAnh(anhViec) : '<div class="khoi mu">Không có ảnh việc trong ngày.</div>'}${thieuAnh.length ? `<div class="khoi mu" style="margin:2px 0 4px">📷 Chưa có ảnh minh chứng: ${esc(thieuAnh.join(' · '))}</div>` : ''}
       <div class="khoi ky"><h2>8. Ý kiến giám sát</h2><div class="box" style="background:#fff;border:1px solid #E1E8DE;min-height:26px">${esc(yk)}</div>
-      <div class="meta" style="margin-top:5px">Người lập: ${esc(nguoiLap)} – chốt trên app${chot.length ? '<br>' + chot.map((r) => `${esc(r['Đội'] || '')}: tổ trưởng chốt ${esc(G.ngayVN(String(r['Giờ'] || '').slice(0, 10)).slice(0, 5))} ${esc(String(r['Giờ'] || '').slice(11, 16))}${r['Giờ duyệt'] ? ` · Trưởng bộ phận duyệt ${esc(G.ngayVN(String(r['Giờ duyệt']).slice(0, 10)).slice(0, 5))} ${esc(String(r['Giờ duyệt']).slice(11, 16))}` : ' · chờ Trưởng bộ phận duyệt'}`).join('<br>') : ''}</div>
+      <div class="meta" style="margin-top:5px">Người lập: ${esc(nguoiLap)} – chốt trên app${chot.length ? '<br>' + chot.map((r) => `${esc(r['Đội'] || '')}: tổ trưởng chốt ${gioCD(r)}${r['Giờ duyệt'] ? ` · Trưởng bộ phận duyệt ${esc(G.ngayVN(String(r['Giờ duyệt']).slice(0, 10)).slice(0, 5))} ${esc(String(r['Giờ duyệt']).slice(11, 16))}` : ' · chờ Trưởng bộ phận duyệt'}`).join('<br>') : ''}</div>
       <div class="sig"><div style="width:42%">ĐẠI DIỆN NHÀ THẦU<br>${CT.nt.toUpperCase()}<div class="cho-ky"></div>${KY_NT}</div><div style="width:42%">ĐẠI DIỆN KHÁCH SẠN<br>MÖVENPICK RESORT WAVERLY PHU QUOC<div class="cho-ky"></div>${KY_KS}</div></div></div></div>`;
   }
   /* ---- số liệu kỳ dùng chung cho YCNT, BBNT, phụ lục ---- */

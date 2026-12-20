@@ -85,7 +85,8 @@ function tongHopNgay_(D, ngay, C) {
   F.nuoc = {}; ['DH01', 'DH02'].forEach(function (ma) { var t = dungNuoc(ma); F.nuoc[ma] = { dung: t[ngay] != null ? t[ngay] : null, truoc: t[homTruoc] != null ? t[homTruoc] : null }; });
   var vu = cua('VuonUom').filter(function (r) { return r['Vườn ươm'] !== 'Vườn ươm cây nội thất'; });
   F.vuonUom = { uom: vu.filter(function (r) { return r['Loại ghi'] === 'Ươm vào'; }).reduce(function (a, r) { return a + num(r['Số lượng']); }, 0),
-    xuat: vu.filter(function (r) { return r['Loại ghi'] === 'Xuất vườn'; }).reduce(function (a, r) { return a + num(r['Số lượng']); }, 0), ghi: vu.length };
+    xuat: vu.filter(function (r) { return r['Loại ghi'] === 'Xuất vườn'; }).reduce(function (a, r) { return a + num(r['Số lượng']); }, 0), ghi: vu.length, cham: [] };
+  vu.filter(function (r) { return r['Loại ghi'] === 'Chăm sóc'; }).forEach(function (r) { String(r['Việc'] || '').split('|').map(function (x) { return x.trim().toLowerCase(); }).filter(String).forEach(function (x) { if (F.vuonUom.cham.indexOf(x) < 0) F.vuonUom.cham.push(x); }); });
 
   /* ---------- 5. PHUN, BÓN (theo sản phẩm; bón tách nhóm cây; kg) ---------- */
   var LPB = 'Loại (Phun thuốc/Phun phân bón lá/Bón gốc)';
@@ -125,7 +126,8 @@ function tongHopNgay_(D, ngay, C) {
       if (ma === 'DV09') return { chu: (KV.tuoi.da + KV.tuoi.mua) + '/' + KV.tuoi.tong + ' vị trí (' + KV.tuoi.pt + '%)' + (KV.tuoi.mua ? ' · ' + KV.tuoi.mua + ' mưa không cần tưới' : ''), so: KV.tuoi.pt, dv: '%', tuDong: KV.tuoi.tong ? (KV.tuoi.pt >= 100 ? 'Xong' : KV.tuoi.coLam ? 'Làm một phần' : 'Chưa làm') : '' };
       if (ma === 'DV12') { var mo = function (k, t) { var x = F.nuoc[k]; return t + ' ' + (x.dung == null ? 'chưa có số' : x.dung + ' m³') + (x.truoc != null ? ' (hôm trước ' + x.truoc + ')' : ''); };
         return { chu: mo('DH01', 'ĐH1') + ' · ' + mo('DH02', 'ĐH2'), so: (F.nuoc.DH01.dung || 0) + (F.nuoc.DH02.dung || 0), dv: 'm³' }; }
-      if (ma === 'DV17') return { chu: F.vuonUom.ghi ? 'ươm ' + F.vuonUom.uom + ' · xuất ' + F.vuonUom.xuat + ' cây' : 'tưới, vệ sinh', so: F.vuonUom.uom + F.vuonUom.xuat, dv: 'cây' };
+      if (ma === 'DV17') { var VU = F.vuonUom; var t = [VU.cham.length ? VU.cham.join(', ') : '', VU.uom ? 'ươm ' + VU.uom + ' cây' : '', VU.xuat ? 'xuất ' + VU.xuat + ' cây' : ''].filter(String);
+        return { chu: t.length ? t.join(' · ') : 'chưa ghi', so: VU.uom + VU.xuat, dv: 'cây', tuDong: VU.ghi ? 'Xong' : '' }; }
       if (ma === 'CN04') return { chu: F.vanChuyen.tong + ' chuyến' + (F.vanChuyen.racCatTia ? ' (rác cắt tỉa ' + F.vanChuyen.racCatTia + ')' : ''), so: F.vanChuyen.tong, dv: 'chuyến', tuDong: F.vanChuyen.tong ? 'Xong' : '' };
     }
     if (loai === 'P') { var q = (D.Phieu || []).filter(function (y) { return y['Mã phiếu'] === ma; })[0]; return { chu: 'phiếu ' + (q ? q['Trạng thái'] : ''), so: 1, dv: 'phiếu' }; }
