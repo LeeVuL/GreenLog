@@ -79,7 +79,7 @@
     const luuY = [];
     loc('NhacNho').filter((x) => (G.nnMo ? G.nnMo(x) : !/Đã xong|Bỏ/.test(x['Trạng thái'] || '')) || (x['Ngày'] >= a && x['Ngày'] <= ph.baoCao.den)).forEach((x) => {
       const traLoi = (ctDoi.phanHoi || {})[x['Mã']] || (x['Phản hồi'] ? { nd: x['Phản hồi'], ai: x['Người phản hồi'], luc: x['Giờ phản hồi'] } : null);
-      luuY.push({ ma: x['Mã'], bang: 'NhacNho', loai: x['Cần giải trình'] === 'Có' ? 'giaiTrinh' : x['Mã phiếu'] ? 'hanhDong' : 'traoDoi', nd: x['Nội dung'], doi: x['Giao đội'], noi: x['Khu vực'] || '', anh: x['Ảnh'] || '', phieu: x['Mã phiếu'] || '', traLoi, ttTraoDoi: G.ttNN ? G.ttNN(x) : x['Trạng thái'], cauHoi: x['Câu hỏi giải trình'] || '' }); });
+      luuY.push({ tt: G.ttNN ? G.ttNN(x) : '', ma: x['Mã'], bang: 'NhacNho', loai: x['Cần giải trình'] === 'Có' ? 'giaiTrinh' : x['Mã phiếu'] ? 'hanhDong' : 'traoDoi', nd: x['Nội dung'], doi: x['Giao đội'], noi: x['Khu vực'] || '', anh: x['Ảnh'] || '', phieu: x['Mã phiếu'] || '', traLoi, ttTraoDoi: G.ttNN ? G.ttNN(x) : x['Trạng thái'], cauHoi: x['Câu hỏi giải trình'] || '' }); });
     loc('DuaVaoHop').filter((x) => x['Trạng thái'] === 'Chờ họp').forEach((x) => luuY.push({ ma: x['Mã'], bang: 'DuaVaoHop', loai: 'traoDoi', nd: (x['Loại'] === 'Pha kỵ' ? '⚠ Pha kỵ: ' : '') + x['Nội dung'], doi: x['Đội'] || '', anh: x['Ảnh'] || '' }));
     loc('KhoKhan').forEach((x) => luuY.push({ ma: x['Mã'], bang: 'KhoKhan', loai: 'traoDoi', nd: `${x['Loại'] ? x['Loại'] + ': ' : ''}${x['Mô tả'] || x['Nội dung'] || ''}`, doi: G.doiCuaDong('KhoKhan', x) }));
     if (kq.hopTruoc) json(kq.hopTruoc['Lưu ý'], []).filter((x) => /Theo dõi|Giao phiếu/.test(x.xl || '') && (!doi || !x.doi || x.doi === doi)).forEach((x) => luuY.push({ ma: 'HT:' + (x.ma || x.nd.slice(0, 30)), bang: 'Hop', loai: x.phieu ? 'hanhDong' : 'traoDoi', nd: '↺ Họp ' + n5(String(kq.hopTruoc['Bắt đầu']).slice(0, 10)) + ': ' + x.nd, phieu: x.phieu || '' }));
@@ -318,6 +318,12 @@
       await API.goi('sua', { bang: 'Hop', khoa: { 'Mã họp': ph.ma }, doi: { 'Trạng thái': 'Đang chốt', 'Bản chốt': JSON.stringify(snap) } }); }
     const kh = (await G.doc('KeHoachTuan', { 'Tuần': ph.keHoach.tu })).filter((x) => x['Trạng thái'] === 'Đăng ký' && (!G.phamVi || G.phamVi('KeHoachTuan', x) !== 'NB'));
     for (const x of kh) await API.goi('sua', { bang: 'KeHoachTuan', khoa: { 'Mã KHT': x['Mã KHT'] }, doi: { 'Trạng thái': 'Đang triển khai', 'Mã họp duyệt': ph.ma } });
+    /* 0.23.6: duyệt họp xong → nhắc nhở đã đưa ra trao đổi chuyển "Đã trao đổi", khó khăn trong tuần chuyển "Đã xử lý" (mục đang "Theo dõi tiếp" hoặc chờ giải trình thì giữ) */
+    for (const x of (tat.luuY || [])) { try {
+      if (x.bang === 'NhacNho' && (x.loai === 'traoDoi' || (x.loai === 'giaiTrinh' && x.traLoi && x.traLoi.nd)) && x.tt !== 'Tiếp tục theo dõi')
+        await API.goi('sua', { bang: 'NhacNho', khoa: { 'Mã': x.ma }, doi: { 'Trạng thái': 'Đã trao đổi', 'Người xử lý': S.u.ten, 'Giờ xử lý': API.bayGio(), 'Xử lý': 'Đã trao đổi trong họp ' + ph.ma } });
+      else if (x.bang === 'KhoKhan') await API.goi('sua', { bang: 'KhoKhan', khoa: { 'Mã': x.ma }, doi: { 'Trạng thái': 'Đã xử lý', 'Nội dung': 'Đã trao đổi trong họp ' + ph.ma } });
+    } catch (e) { console.warn(e); } }
     const html = bienBan(snap); await API.goi('sua', { bang: 'Hop', khoa: { 'Mã họp': ph.ma }, doi: { 'Trạng thái': 'Đã duyệt kết thúc', 'Kết thúc': API.bayGio(), 'Biên bản HTML': html.length < 180000 ? html : '', 'Lý do duyệt ngoại lệ': ly || '' } });
   }
   /* bản chốt: số liệu + nội dung + nguồn, đủ để in lại đúng như lúc duyệt */

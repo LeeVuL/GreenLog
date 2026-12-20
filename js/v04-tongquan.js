@@ -188,7 +188,9 @@
     d.DuAn.filter((x) => x['Trạng thái'] === 'Đang làm').forEach((x) => dangDR.push(['Dự án', x['Tên'], (x['Tiến độ (%)'] || '') + (x['Tiến độ (%)'] ? '%' : 'đang làm'), 'xanh', 'duan/' + encodeURIComponent(x['Mã DA'])]));
     pMo.filter((x) => x['Mức độ'] === 'Khẩn cấp' || pQH.includes(x)).forEach((x) => dangDR.push(['Phiếu', x['Mô tả'] || x['Loại lỗi'], pQH.includes(x) ? 'quá hạn' : 'khẩn', 'do', 'phieu']));
     ps.filter((x) => x['Trạng thái'] === 'Đang làm').forEach((x) => dangDR.push(['Phát sinh', x['Mô tả'], (x['Số người'] || 1) + ' người', 'chanh', 'phatsinh']));
-    const nnMo = d.NhacNho.filter((x) => G.nnMo(x)); const kkMo = d.KhoKhan.filter((x) => x['Trạng thái'] !== 'Đã xử lý');
+    const nnMo = d.NhacNho.filter((x) => G.nnMo(x)); const kkMo = d.KhoKhan.filter((x) => !/Đã xử lý|Không cần xử lý/.test(x['Trạng thái'] || ''));
+    /* 0.23.6: đóng nhắc nhở / khó khăn ngay trên Tổng quan (Trưởng bộ phận); mục để lâu hiện số ngày */
+    const laTBPtq = !!(G.laAnhVu && G.laAnhVu()); const tuoiNgay = (ng) => { const n = Math.round((new Date(API.ngay()) - new Date(String(ng || '').slice(0, 10))) / 864e5); return n >= 3 ? ` · <b style="color:#B4621E">${n} ngày</b>` : ''; };
     html += `<div class="luoi-tq">
       <div class="the"><div class="hang"><h2 class="gian" style="margin:0">Việc định kỳ kỳ ${esc(k.ten)}</h2><span class="chip xanh">mốc kỳ: ${Math.round(moc * 100)}%</span></div><p class="mo" style="margin:4px 0 10px">Xanh đúng tiến độ · vàng hơi chậm · đỏ chậm. Định kỳ chỉ 1 biểu đồ tổng.</p>
       <div class="hang" style="gap:8px;flex-wrap:wrap;margin:0 0 12px"><span class="chip xanh">Hôm nay +${tongTang.hn} vị trí</span><span class="chip">Hôm qua +${tongTang.hq}</span><span class="chip ${tongTang.tuan >= tongTang.tuanTruoc ? 'xanh' : 'cam'}">Tuần này +${tongTang.tuan} (tuần trước cùng kỳ +${tongTang.tuanTruoc})</span></div>${dkHtml}</div>
@@ -203,8 +205,10 @@
       <div class="the rong2"><div class="hang"><h2 class="gian" style="margin:0">Đang diễn ra</h2><a class="mo" href="#/lich">xem tất cả</a></div>
         <table class="bang-tq"><tr><th>Loại</th><th>Nội dung</th><th>Trạng thái</th></tr>${dangDR.slice(0, 10).map((x) => `<tr><td><span class="chip ${x[3]}">${esc(x[0])}</span></td><td><a href="#/${x[4]}" style="color:inherit">${esc(x[1])}</a></td><td><span class="chip ${x[3]}">${esc(x[2])}</span></td></tr>`).join('') || '<tr><td colspan="3" class="mo">Không có</td></tr>'}</table></div>
       <div class="the"><div class="hang"><h2 class="gian" style="margin:0">📣 Nhắc nhở · ⚠ Khó khăn</h2><button class="nut nho" id="nnMoi">＋ Nhắc nhở</button></div>
-        ${nnMo.slice(0, 5).map((x) => `<a href="#/nhacnho" style="display:block;color:inherit;margin-top:8px"><b>${esc(x['Nội dung'])}</b><div class="mo">${esc(x['Nguồn'])} → ${esc(x['Giao đội'])} · ${esc(G.ttNN(x))}</div></a>`).join('') || '<p class="mo">Không có nhắc nhở đang mở.</p>'}
-        ${kkMo.slice(0, 5).map((x) => `<div style="margin-top:8px">⚠ <b>${esc(x['Loại'])}</b>: ${esc(x['Mô tả'])}<div class="mo">${esc(x['Người báo'])} · ${G.ngayVN(x['Ngày'])}</div></div>`).join('')}
+        ${nnMo.slice(0, 5).map((x) => `<div style="margin-top:10px"><a href="#/nhacnho" style="color:inherit"><b>${esc(x['Nội dung'])}</b></a><div class="mo">${esc(x['Nguồn'])} → ${esc(x['Giao đội'])} · ${esc(G.ttNN(x))}${tuoiNgay(x['Ngày'])}</div>${laTBPtq ? `<div class="nhom-nut" style="margin-top:4px"><button class="nut nho" data-nnx="${esc(x['Mã'])}" data-t="Đã trao đổi">✓ Đã trao đổi</button><button class="nut nho" data-nnx="${esc(x['Mã'])}" data-t="Tiếp tục theo dõi">Theo dõi tiếp</button><button class="nut nho" data-nnx="${esc(x['Mã'])}" data-t="Lưu trữ">Lưu trữ</button></div>` : ''}</div>`).join('') || '<p class="mo">Không có nhắc nhở đang mở.</p>'}
+        ${nnMo.length > 5 ? `<a class="mo" href="#/nhacnho">+ ${nnMo.length - 5} nhắc nhở khác ›</a>` : ''}
+        ${kkMo.slice(0, 6).map((x) => `<div style="margin-top:10px">⚠ <b>${esc(x['Loại'])}</b>: ${esc(x['Mô tả'])}<div class="mo">${esc(x['Người báo'])} · ${G.ngayVN(x['Ngày'])}${tuoiNgay(x['Ngày'])}</div>${laTBPtq ? `<div class="nhom-nut" style="margin-top:4px"><button class="nut nho" data-kkx="${esc(x['Mã'])}">✓ Đã xử lý</button><button class="nut nho" data-kkx="${esc(x['Mã'])}" data-bo="1">Không cần xử lý</button></div>` : ''}</div>`).join('')}
+        ${kkMo.length > 6 ? `<p class="mo">+ ${kkMo.length - 6} khó khăn khác</p>` : ''}
         <p class="mo" style="margin-top:10px">📌 ${d.DuaVaoHop.length} mục đang chờ đưa vào họp tuần · <a href="#/hop">mở họp</a></p></div>
       <div class="the"><div class="hang"><h2 class="gian" style="margin:0">🥀 Cây nội thất bất thường</h2><span class="chip ${btMo.length ? 'cam' : 'xanh'}">${btMo.length}</span></div>
         ${btMo.slice(0, 6).map((x) => `<a href="#/batthuong/${encodeURIComponent(G.maBT(x))}" style="display:block;color:inherit;margin-top:8px"><b>${esc(x['Tên cây'])}</b> · ${esc(x['Tình trạng'])}<div class="mo">${esc(G.tenVT(x['Mã điểm'] || x['Mã vị trí']))} · ${G.ngayVN(x['Ngày'])}</div></a>`).join('') || '<p class="mo">Không có việc đang mở.</p>'}</div>
@@ -221,6 +225,12 @@
     if (iDen) iDen.onchange = () => { doiTuy(iTu.value, iDen.value, 'den'); G.taiLai(); };
     m.querySelectorAll('a.bv-o').forEach((a) => { a.addEventListener('click', () => { stCT.khoang = st.khoang; if (st.khoang === 'tuy') { stCT.tu = tu; stCT.den = den; } }); }); // mở chi tiết theo đúng khoảng đang xem
     m.querySelector('#nnMoi').onclick = () => G.moNhacNho();
+    m.querySelectorAll('[data-nnx]').forEach((b) => { b.onclick = () => G.chay(async () => { await API.goi('sua', { bang: 'NhacNho', khoa: { 'Mã': b.dataset.nnx }, doi: { 'Trạng thái': b.dataset.t, 'Người xử lý': S.u.ten, 'Giờ xử lý': API.bayGio() } }); G.bao(b.dataset.t); G.taiLai(); }, b); });
+    m.querySelectorAll('[data-kkx]').forEach((b) => { b.onclick = () => G.chay(async () => { const bo = !!b.dataset.bo;
+      const kq = bo ? '' : await G.hoi('Kết quả xử lý (không bắt buộc, để trống cũng được)', ''); if (kq === null) return;
+      const x = d.KhoKhan.find((y) => y['Mã'] === b.dataset.kkx) || {};
+      await API.goi('sua', { bang: 'KhoKhan', khoa: { 'Mã': b.dataset.kkx }, doi: { 'Trạng thái': bo ? 'Không cần xử lý' : 'Đã xử lý', 'Nội dung': [x['Nội dung'], (bo ? 'Không cần xử lý' : 'Đã xử lý') + (kq ? ': ' + kq : '') + ' · ' + S.u.ten + ' ' + API.bayGio().slice(0, 16)].filter(Boolean).join(' · ') } });
+      G.bao(bo ? 'Đã đóng · không cần xử lý' : 'Đã xử lý'); G.taiLai(); }, b); });
   }
   G.manTongQuan = manTongQuan;
   G.man[''] = { an: true, thay: true, fn: manTongQuan };
