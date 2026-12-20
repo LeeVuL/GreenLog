@@ -943,6 +943,8 @@ function ghiTrong_(u, p, vh) {
 /* ================= Phiếu ================= */
 function phieuTao_(u, r) { // 01/12: nhận mã do máy cấp sẵn khi lưu tức thì (dạng P261201-K7Q2)
   can_(u, 'phieu', 2);
+  /* 0.23: mã cấp sẵn đã có (việc lặp lại tạo từ nhiều máy) → không tạo trùng */
+  if (/^P\d{6}-[A-Z0-9]{3,5}$/.test(String(r.ma || '')) && bang_(vh_(), 'Phieu').some(function (x) { return x['Mã phiếu'] === r.ma; })) return { ma: r.ma, daCo: true };
   const han = new Date(Date.now() + (HAN_GIO[r.muc] || 72) * 36e5);
   const p = ghiAPI_(u, { bang: 'Phieu', dong: { 'Mã phiếu': /^P\d{6}-[A-Z0-9]{3,5}$/.test(String(r.ma || '')) ? r.ma : '', 'Loại': r.loaiPhieu || 'Lỗi', 'Nguồn': r.nguon || 'Nhân viên tự phát hiện', 'Nhóm lỗi': r.nhom || '', 'Loại lỗi': r.loai,
     'Mức độ': r.muc, 'Mã vị trí': r.vt || '', 'Vị trí khác': r.vtKhac || '', 'Mô tả': r.moTa || '', 'Giao cho': r.giao || '', 'Người tạo': '', 'Giờ tạo': '',
@@ -1527,7 +1529,7 @@ function baoCaoNgay_(hq, opt) {
   /* 0.23: mục 1–2 lấy từ tongHopNgay_ (TongHopNgay.gs) — cùng cách tính với nhật ký thi công trên app */
   const F = lay(function () {
     const tb = function (b) { return lay(function () { return bang_(vh, b); }) || []; };
-    const D = {}; ['DiemDanh', 'GiaoViecNgay', 'ViecHangNgay', 'Tuoi', 'VanChuyen', 'VuonUom', 'ViecPhatSinh', 'KhoKhan', 'NhacNho'].forEach(function (b) { D[b] = ngay(b); });
+    const D = {}; ['DiemDanh', 'GiaoViecNgay', 'ViecHangNgay', 'Tuoi', 'VanChuyen', 'VuonUom', 'ViecPhatSinh', 'KhoKhan', 'NhacNho', 'TangCa'].forEach(function (b) { D[b] = ngay(b); });
     D.DongHoNuoc = tb('DongHoNuoc').filter(function (x) { return x['Ngày'] >= cong_(hq, -5) && x['Ngày'] <= hq; });
     D.TickDinhKy = tb('TickDinhKy').filter(function (x) { return x['Kỳ'] === ky_(hq).ten; });
     D.NhatKyPhunBon = tb('NhatKyPhunBon').filter(function (x) { return String(x['Ngày giờ']).slice(0, 10) === hq; });
@@ -1583,7 +1585,7 @@ function baoCaoNgay_(hq, opt) {
     const s = function (b, k) { return ngay(b).reduce(function (a, x) { return a + (+String(x[k] || 0).replace(',', '.') || 0); }, 0); };
     const rac = s('RacHuuCo', 'kg rác thu gom'); if (rac) L.push('• Rau củ làm compost: ' + so(rac) + ' kg');
     const bien = s('VeSinhBien', 'kg rác'); if (bien) L.push('• Rác biển: ' + so(bien) + ' kg');
-    ngay('KiemTraBien').forEach(function (x) { L.push('• Kiểm tra biển ' + String(x['Buổi'] || '').toLowerCase() + ': ' + String(x['Tình trạng'] || '').toLowerCase()); });
+    const ktb = {}; ngay('KiemTraBien').forEach(function (x) { ktb['• Kiểm tra biển ' + String(x['Buổi'] || '').toLowerCase() + ': ' + String(x['Tình trạng'] || '').toLowerCase()] = 1; }); Object.keys(ktb).forEach(function (x) { L.push(x); });
     ngay('MaySangCat').filter(function (x) { return x['Số giờ']; }).forEach(function (x) { L.push('• ' + x['Máy'] + ' chạy ' + so(+x['Số giờ']) + ' giờ' + (x['Đoạn bãi'] ? ' · ' + x['Đoạn bãi'] : '')); });
     const xang = s('MaySangCat', 'Nhiên liệu (lít)'); if (xang) L.push('• Đổ xăng máy sàng: ' + so(xang) + ' lít');
     const nt = s('CayNoiThat', 'Số chậu tưới'); if (nt) L.push('• Tưới cây nội thất: ' + nt + ' chậu');
@@ -1603,7 +1605,8 @@ function baoCaoNgay_(hq, opt) {
     const tcc = {}; bang_(vh, 'TangCa').filter(function (x) { return x['Ngày'] >= tu7 && x['Trạng thái duyệt'] !== 'Đã duyệt' && x['Trạng thái duyệt'] !== 'Từ chối'; }).forEach(function (x) { const k = 'Duyệt tăng ca ' + (x['Buổi'] ? x['Buổi'].toLowerCase() + ' ' : '') + vn(x['Ngày']) + ' · ' + x['Đội']; tcc[k] = (tcc[k] || 0) + 1; });
     Object.keys(tcc).forEach(function (k) { ds.push(k + ' (' + tcc[k] + ' người)'); });
     bang_(vh, 'Phieu').filter(function (p) { return p['Trạng thái'] === 'Báo xong'; }).forEach(function (p) { ds.push('Duyệt phiếu ' + p['Mã phiếu'] + ' · ' + (p['Loại lỗi'] || '')); });
-    L.push('', '4. VIỆC ANH CHƯA THAO TÁC'); if (!ds.length) L.push('• Không có'); ds.forEach(function (x) { L.push('• ' + x); });
+    const ds2 = ds.filter(function (x, i) { return ds.indexOf(x) === i; });
+    L.push('', '4. VIỆC ANH CHƯA THAO TÁC'); if (!ds2.length) L.push('• Không có'); ds2.forEach(function (x) { L.push('• ' + x); });
   });
   /* 5. Cần lưu ý */
   lay(function () {
@@ -2379,11 +2382,14 @@ function tongHopNgay_(D, ngay, C) {
   var dd = cua('DiemDanh');
   var coMat = function (r) { return /Có mặt/.test(r[TT] || ''); };
   var DOI = ['Quản lý nhà thầu', 'Đội cơ động', 'Đội khu vực'];
+  /* tăng ca: trên app, điểm danh đã có dòng "Tăng ca" (8 giờ = 1 công); máy chủ đọc thẳng bảng TangCa đã duyệt — hai cách cho cùng số */
+  var tcBang = D.TangCa && !dd.some(function (x) { return x['Buổi'] === 'Tăng ca'; }) ? cua('TangCa').filter(function (x) { return x['Trạng thái duyệt'] === 'Đã duyệt'; }) : null;
   F.nhanLuc = { doi: DOI.map(function (doi) {
     var r = dd.filter(function (x) { return x['Đội'] === doi; });
     return { doi: doi, sang: r.filter(function (x) { return x['Buổi'] === 'Sáng' && coMat(x); }).length, chieu: r.filter(function (x) { return x['Buổi'] === 'Chiều' && coMat(x); }).length,
       congCa: r2(r.filter(function (x) { return x['Buổi'] !== 'Tăng ca'; }).reduce(function (a, x) { return a + num(x['Công']); }, 0)),
-      tangCa: r2(r.filter(function (x) { return x['Buổi'] === 'Tăng ca'; }).reduce(function (a, x) { return a + num(x['Công']); }, 0)) }; }) };
+      tangCa: tcBang ? r2(tcBang.filter(function (x) { return x['Đội'] === doi; }).reduce(function (a, x) { return a + num(x['Số giờ']); }, 0) / 8)
+        : r2(r.filter(function (x) { return x['Buổi'] === 'Tăng ca'; }).reduce(function (a, x) { return a + num(x['Công']); }, 0)) }; }) };
   var NL = F.nhanLuc;
   NL.sang = NL.doi.reduce(function (a, x) { return a + x.sang; }, 0); NL.chieu = NL.doi.reduce(function (a, x) { return a + x.chieu; }, 0);
   NL.congCa = r2(NL.doi.reduce(function (a, x) { return a + x.congCa; }, 0)); NL.tangCa = r2(NL.doi.reduce(function (a, x) { return a + x.tangCa; }, 0));
@@ -2492,7 +2498,7 @@ function tongHopNgay_(D, ngay, C) {
   F.viec = gv.map(function (r) { var kl = KL(r); var tt = kl.tuDong || r['Trạng thái'] || 'Chưa làm';
     var nguoi = String(r['Người'] || '').split(/\s*,\s*/).filter(String);
     return { ma: r['Mã'], doi: r['Đội'], ten: r['Nội dung'] || '', nguon: String(r['Mã nguồn'] || '').split(':')[0], maNguon: r['Mã nguồn'] || '', viTri: r['Vị trí'] || '', nguoi: nguoi,
-      trangThai: tt, lyDo: tt === 'Xong' ? '' : (r['Lý do'] || ''), kl: kl }; });
+      trangThai: tt, lyDo: tt === 'Xong' ? '' : (r['Lý do'] === 'Khác' ? 'lý do: khác (chưa ghi rõ)' : (r['Lý do'] || '')), kl: kl }; });
   F.keHoach = { tong: F.viec.length, xong: F.viec.filter(function (v) { return v.trangThai === 'Xong'; }).length };
   return F;
 }

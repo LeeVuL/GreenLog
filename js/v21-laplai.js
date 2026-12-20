@@ -16,7 +16,7 @@
     const k = 'gl_laplai_' + hn(); const lan = +localStorage.getItem(k) || 0; if (!ep && Date.now() - lan < 30 * 60000) return { bo: 'vừa chạy' };
     const ds = await G.doc('ViecLapLai', {}).catch(() => null); if (!ds) return { bo: 'lỗi đọc' };
     const den = ds.filter((r) => G.denHanLapLai(r, new Date(hn() + 'T08:00:00'))); const tao = [];
-    if (den.length) { const ph = await G.doc('Phieu', null, 3000).catch(() => null); if (!ph) return { bo: 'lỗi đọc phiếu' };
+    if (den.length) { const ph = await API.goi('docNhieu', { ds: [{ bang: 'Phieu', gioiHan: 3000, moi: true }] }).then((x) => x.Phieu || []).catch(() => null); // 0.23: đọc mới từ máy chủ, tránh tạo trùng từ nhiều máy if (!ph) return { bo: 'lỗi đọc phiếu' };
       for (const r of den) { const ma = 'P' + hn().replace(/-/g, '').slice(2) + '-' + String(r['Mã LL'] || '').split('-').pop().replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(0, 5).padEnd(3, 'X');
         if (ph.some((p) => p['Mã phiếu'] === ma || (p['Mã lặp lại'] === r['Mã LL'] && String(p['Giờ tạo'] || '').slice(0, 10) === hn()))) continue;
         const vt = /^VT\d+$/.test(r['Mã vị trí'] || '') ? r['Mã vị trí'] : '';

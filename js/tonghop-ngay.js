@@ -23,11 +23,14 @@ function tongHopNgay_(D, ngay, C) {
   var dd = cua('DiemDanh');
   var coMat = function (r) { return /Có mặt/.test(r[TT] || ''); };
   var DOI = ['Quản lý nhà thầu', 'Đội cơ động', 'Đội khu vực'];
+  /* tăng ca: trên app, điểm danh đã có dòng "Tăng ca" (8 giờ = 1 công); máy chủ đọc thẳng bảng TangCa đã duyệt — hai cách cho cùng số */
+  var tcBang = D.TangCa && !dd.some(function (x) { return x['Buổi'] === 'Tăng ca'; }) ? cua('TangCa').filter(function (x) { return x['Trạng thái duyệt'] === 'Đã duyệt'; }) : null;
   F.nhanLuc = { doi: DOI.map(function (doi) {
     var r = dd.filter(function (x) { return x['Đội'] === doi; });
     return { doi: doi, sang: r.filter(function (x) { return x['Buổi'] === 'Sáng' && coMat(x); }).length, chieu: r.filter(function (x) { return x['Buổi'] === 'Chiều' && coMat(x); }).length,
       congCa: r2(r.filter(function (x) { return x['Buổi'] !== 'Tăng ca'; }).reduce(function (a, x) { return a + num(x['Công']); }, 0)),
-      tangCa: r2(r.filter(function (x) { return x['Buổi'] === 'Tăng ca'; }).reduce(function (a, x) { return a + num(x['Công']); }, 0)) }; }) };
+      tangCa: tcBang ? r2(tcBang.filter(function (x) { return x['Đội'] === doi; }).reduce(function (a, x) { return a + num(x['Số giờ']); }, 0) / 8)
+        : r2(r.filter(function (x) { return x['Buổi'] === 'Tăng ca'; }).reduce(function (a, x) { return a + num(x['Công']); }, 0)) }; }) };
   var NL = F.nhanLuc;
   NL.sang = NL.doi.reduce(function (a, x) { return a + x.sang; }, 0); NL.chieu = NL.doi.reduce(function (a, x) { return a + x.chieu; }, 0);
   NL.congCa = r2(NL.doi.reduce(function (a, x) { return a + x.congCa; }, 0)); NL.tangCa = r2(NL.doi.reduce(function (a, x) { return a + x.tangCa; }, 0));
@@ -136,7 +139,7 @@ function tongHopNgay_(D, ngay, C) {
   F.viec = gv.map(function (r) { var kl = KL(r); var tt = kl.tuDong || r['Trạng thái'] || 'Chưa làm';
     var nguoi = String(r['Người'] || '').split(/\s*,\s*/).filter(String);
     return { ma: r['Mã'], doi: r['Đội'], ten: r['Nội dung'] || '', nguon: String(r['Mã nguồn'] || '').split(':')[0], maNguon: r['Mã nguồn'] || '', viTri: r['Vị trí'] || '', nguoi: nguoi,
-      trangThai: tt, lyDo: tt === 'Xong' ? '' : (r['Lý do'] || ''), kl: kl }; });
+      trangThai: tt, lyDo: tt === 'Xong' ? '' : (r['Lý do'] === 'Khác' ? 'lý do: khác (chưa ghi rõ)' : (r['Lý do'] || '')), kl: kl }; });
   F.keHoach = { tong: F.viec.length, xong: F.viec.filter(function (v) { return v.trangThai === 'Xong'; }).length };
   return F;
 }
