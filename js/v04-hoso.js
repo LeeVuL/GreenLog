@@ -24,7 +24,7 @@ table{width:100%;border-collapse:collapse}th{background:#E7EFE3;color:${DK};font
 .sig{display:flex;justify-content:space-around;text-align:center;margin-top:8px;font-size:9px}.cho-ky{height:40mm}
 .pg.nk{display:flex;flex-direction:column}.nk-than{flex:1;min-height:0;overflow:hidden}.nk-dau{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid ${DK};padding-bottom:4px;margin-bottom:6px;font-size:9px;color:${MU}}.nk-dau b{color:${DK};font-size:11px}
 .hang-anh{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:6px}.ph2{width:100%;height:46mm;object-fit:cover;border-radius:6px;display:block}.ph2.trong{background:#EEF1EC;display:grid;place-items:center;color:${MU};font-size:9px}
-.cap{font-size:8.4px;margin-top:2px;line-height:1.3;height:22px;overflow:hidden}.tiep{font-size:8.6px;color:${MU};font-style:italic;margin:2px 0 3px}.ky{break-inside:avoid}
+.cap{font-size:8.4px;margin-top:2px;line-height:1.3;height:22px;overflow:hidden}.luoi6{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-bottom:4px}.ph3{width:100%;height:23mm;object-fit:cover;border-radius:4px;display:block}.cap3{font-size:7px;line-height:1.2;height:17px;overflow:hidden;margin-top:1px}.nk .cho-ky,.cho-ky.gon{height:16mm}.tiep{font-size:8.6px;color:${MU};font-style:italic;margin:2px 0 3px}.ky{break-inside:avoid}
 @media screen{.tong-trang{position:sticky;top:0;background:${DK};color:#fff;text-align:center;padding:6px;font:600 13px sans-serif;margin:-10px -10px 10px;z-index:2}}@media print{.tong-trang{display:none}}
 .foot{position:absolute;bottom:6mm;left:11mm;right:11mm;display:flex;justify-content:space-between;color:${MU};font-size:8px;border-top:1px solid #E6ECE4;padding-top:3px}
 .ck{display:inline-block;width:9px;height:9px;border:1.3px solid ${DK};border-radius:2px;margin-right:4px;vertical-align:-1px}.ck.x{background:${DK}}
@@ -107,6 +107,12 @@ table{width:100%;border-collapse:collapse}th{background:#E7EFE3;color:${DK};font
     const nhomViec = {}; lk.viec.filter((v) => v.tt !== 'Chưa làm').forEach((v) => { const k_ = v.doi + '|' + v.ten; const x = nhomViec[k_] = nhomViec[k_] || { ten: v.ten, doi: v.doi, vt: [], anh: '' }; if (v.vt) x.vt.push(v.vt); if (!x.anh && v.anh) x.anh = v.anh; });
     const anhViec = Object.values(nhomViec).filter((x) => x.anh).map((x) => oAnh(x.anh, x.ten.replace(/^[^\wÀ-ỹ]+/, ''), [x.doi, gopVT(x.vt)].filter(Boolean).join(' · ')));
     const thieuAnh = Object.values(nhomViec).filter((x) => !x.anh).map((x) => x.ten.replace(/^[^\wÀ-ỹ]+/, ''));
+    /* 0.23.3: in gọn 1 tờ A4 hai mặt — ảnh nhỏ 6 cột, tối đa 12 ảnh (điểm danh trước, rồi ảnh việc) */
+    const o3 = (a, c1, c2) => `<div class="khoi"><img class="ph3" src="${esc(API.anhUrl(a))}"><div class="cap3"><b>${esc(c1)}</b>${c2 ? '<br><span class="mu">' + esc(c2) + '</span>' : ''}</div></div>`;
+    const anhDD3 = ['Sáng', 'Chiều'].flatMap((b) => lk.dd[b].filter((a) => a.anh).map((a) => o3(a.anh, 'Điểm danh ' + b.toLowerCase(), (a.doi || '').replace('Đội ', '') + (a.gio ? ' · ' + a.gio : ''))));
+    const viecCoAnh = Object.values(nhomViec).filter((x) => x.anh); const choViec = Math.max(0, 12 - anhDD3.length);
+    const anhViec3 = viecCoAnh.slice(0, choViec).map((x) => o3(x.anh, x.ten.replace(/^[^\wÀ-ỹ]+/, ''), gopVT(x.vt))); const anhViecDu = Math.max(0, viecCoAnh.length - choViec);
+    const luoi6 = (ds) => (ds.length ? `<div class="luoi6">${ds.join('')}</div>` : '<div class="khoi mu">Không có ảnh trong ngày.</div>');
     const maNK = 'NK-' + ngay.replace(/-/g, '');
     const gioCD = (r) => `${esc(G.ngayVN(String(r['Giờ'] || '').slice(0, 10)).slice(0, 5))} ${esc(String(r['Giờ'] || '').slice(11, 16))}`;
     return `<div class="nk-nguon" data-ma="${maNK}" data-ngay="${G.thu(ngay)} ${G.ngayVN(ngay)}">
@@ -127,11 +133,10 @@ table{width:100%;border-collapse:collapse}th{background:#E7EFE3;color:${DK};font
       ${dkHtml}
       <h2>4. Vật tư, thuốc, phân</h2><table class="chia" data-ten="4. Vật tư, thuốc, phân"><tr><th>Loại</th><th>Liều / lượng</th><th class="r">Tổng</th></tr>${vt || '<tr><td colspan="3" class="mu">Không dùng</td></tr>'}</table>
       <h2>5. Phát sinh, nhắc nhở, phản ánh khách</h2><table class="chia" data-ten="5. Phát sinh, nhắc nhở, phản ánh khách"><tr><th>Nội dung</th></tr>${ps}</table>
-      <h2>6. Ảnh điểm danh<b>mỗi đội mỗi ca 1 ảnh</b></h2>${hangAnh(anhDD)}
-      <h2>7. Ảnh từng đầu việc<b>${anhViec.length} việc có ảnh${thieuAnh.length ? ' · ' + thieuAnh.length + ' thiếu ảnh' : ''}</b></h2>${anhViec.length ? hangAnh(anhViec) : '<div class="khoi mu">Không có ảnh việc trong ngày.</div>'}${thieuAnh.length ? `<div class="khoi mu" style="margin:2px 0 4px">📷 Chưa có ảnh minh chứng: ${esc(thieuAnh.join(' · '))}</div>` : ''}
-      <div class="khoi ky"><h2>8. Ý kiến giám sát</h2><div class="box" style="background:#fff;border:1px solid #E1E8DE;min-height:26px">${esc(yk)}</div>
+      <h2>6. Hình ảnh<b>điểm danh ${anhDD3.length} · việc ${anhViec3.length}${anhViecDu ? ' (+' + anhViecDu + ' ảnh xem trên app)' : ''}${thieuAnh.length ? ' · ' + thieuAnh.length + ' việc thiếu ảnh' : ''}</b></h2>${luoi6(anhDD3.concat(anhViec3))}${thieuAnh.length ? `<div class="khoi mu" style="margin:1px 0 3px;font-size:8px">📷 Chưa có ảnh minh chứng: ${esc(thieuAnh.join(' · '))}</div>` : ''}
+      <div class="khoi ky"><h2>7. Ý kiến giám sát</h2><div class="box" style="background:#fff;border:1px solid #E1E8DE;min-height:26px">${esc(yk)}</div>
       <div class="meta" style="margin-top:5px">Người lập: ${esc(nguoiLap)} – chốt trên app${chot.length ? '<br>' + chot.map((r) => `${esc(r['Đội'] || '')}: tổ trưởng chốt ${gioCD(r)}${r['Giờ duyệt'] ? ` · Trưởng bộ phận duyệt ${esc(G.ngayVN(String(r['Giờ duyệt']).slice(0, 10)).slice(0, 5))} ${esc(String(r['Giờ duyệt']).slice(11, 16))}` : ' · chờ Trưởng bộ phận duyệt'}`).join('<br>') : ''}</div>
-      <div class="sig"><div style="width:42%">ĐẠI DIỆN NHÀ THẦU<br>${CT.nt.toUpperCase()}<div class="cho-ky"></div>${KY_NT}</div><div style="width:42%">ĐẠI DIỆN KHÁCH SẠN<br>MÖVENPICK RESORT WAVERLY PHU QUOC<div class="cho-ky"></div>${KY_KS}</div></div></div></div>`;
+      <div class="sig"><div style="width:42%">ĐẠI DIỆN NHÀ THẦU<br>${CT.nt.toUpperCase()}<div class="cho-ky gon"></div>${KY_NT}</div><div style="width:42%">ĐẠI DIỆN KHÁCH SẠN<br>MÖVENPICK RESORT WAVERLY PHU QUOC<div class="cho-ky gon"></div>${KY_KS}</div></div></div></div>`;
   }
   /* ---- số liệu kỳ dùng chung cho YCNT, BBNT, phụ lục ---- */
   async function soKyNT(d, k) {
