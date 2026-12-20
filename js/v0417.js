@@ -699,7 +699,7 @@
     const ghi = await G.doc('ViecHangNgay', { 'Mã việc': 'DV11', 'Ngày': { tu } }).catch(() => []); const con = [];
     for (const x of ds) { const ng = String(x['Ngày'] || x['Giờ ghi'] || '').slice(0, 10); const v = vtCua(x['Mã vị trí']);
       const tg = (g) => (String(g['Giờ ghi'] || '').length >= 16 ? String(g['Giờ ghi']) : g['Ngày'] + ' ' + (String(g['Giờ'] || '').slice(-8) || '23:59')); const moc = String(x['Giờ ghi'] || ng + ' 00:00');
-      const r = ghi.find((g) => g['Ngày'] >= ng && tg(g) >= moc && g['Cụm'] === v.cum && (!g['Mã vị trí'] || String(g['Mã vị trí']).split(',').map((t) => t.trim()).includes(x['Mã vị trí'])));
+      const r = ghi.find((g) => g['Ngày'] >= ng && tg(g) >= moc && g['Cụm'] === v.cum && (!g['Mã vị trí'] || String(g['Mã vị trí']).split(/[|,]/).map((t) => t.trim()).includes(x['Mã vị trí'])));
       if (r) await API.goi('sua', { bang: 'NhacNho', khoa: { 'Mã': x['Mã'] }, doi: { 'Trạng thái': 'Đã xong', 'Xử lý': 'Đã nhổ cỏ ' + G.ngayVN(r['Ngày']) + (r['Người ghi'] ? ' · ' + r['Người ghi'] : '') } }).catch(() => {});
       else con.push(x); }
     return con;

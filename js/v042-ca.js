@@ -19,7 +19,7 @@
     'nb/rac': (d) => `${so(cong(d, 'kg rác thu gom'))} kg rau củ`,
     'nb/compost': (d) => `${so(cong(d, 'Phân compost tuần hoàn (kg)'))} kg compost`,
     tuoi: (d) => `${new Set(d.map((r) => r['Mã vị trí'])).size} vị trí`,
-    'cum/DV10': (d) => `${d.length} cụm`, 'cum/DV11': (d) => `${d.length} cụm`,
+    'cum/DV10': (d) => `${d.length} cụm`, 'cum/DV11': (d) => `${new Set(d.flatMap((r) => String(r['Mã vị trí'] || '').split('|').map((t) => t.trim()).filter(Boolean))).size || d.length} vị trí`,
     vanchuyen: (d) => `${so(cong(d, 'Số chuyến'), 0)} chuyến`,
     donghonuoc: (d) => `${d.length} đồng hồ`,
     phatsinh: (d) => `${d.length} việc`,
