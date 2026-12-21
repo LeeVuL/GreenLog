@@ -258,6 +258,9 @@
     if (q('congnhan') < 3) return cnGoc();
     await cnGoc(); const m = document.getElementById('noiDung');
     const cn = S.dm.congnhan || [];
+    m.insertAdjacentHTML('afterbegin', `<button class="nut rong" id="lamMoiDM" style="margin-bottom:8px">🔄 Làm mới danh mục (sau khi sửa file Google Sheet)</button>`);
+    m.querySelector('#lamMoiDM').onclick = (e) => chay(async () => { await API.goi('danhMuc.lamMoi', {}); const d = await API.goi('khoiDong', { moi: true }); S.dm = d; S.u = d.user || S.u;
+      bao(`Đã làm mới danh mục · ${(d.congnhan || []).filter((x) => x.tt === 'Đang làm').length} công nhân đang làm`); G.taiLai(); }, e.target);
     m.insertAdjacentHTML('afterbegin', `<button class="nut chinh rong" id="themCN" style="margin-bottom:10px">＋ Thêm công nhân</button><p class="mo">Bấm vào tên để sửa, chuyển đội, đổi trạng thái. Không xóa, chỉ chuyển "Đã nghỉ". Mọi lần sửa ghi nhật ký.</p>`);
     const da = cn.filter((x) => x.tt === 'Đã nghỉ');
     if (da.length) m.insertAdjacentHTML('beforeend', `<details class="the"><summary>Đã nghỉ (${da.length})</summary>${da.map((x) => `<div class="muc" data-sua="${x.ma}" style="cursor:pointer"><div class="gian">${esc(x.ten)}<div class="mo">${esc(x.ma)} · ${esc(x.cd)}</div></div></div>`).join('')}</details>`);

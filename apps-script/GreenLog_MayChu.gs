@@ -545,7 +545,7 @@ const API = {
   'diemDanh.gui': function (u, r) { if (u.nhom === 'Quản lý nhà thầu') throw new Error('Anh Pháp chỉ tự điểm danh cho mình'); return ghiDD_(u, r); },
   'diemDanh.tuDiem': ddTuDiem_, 'diemDanh.huyTuDiem': ddHuyTuDiem_, 'diemDanh.duyet': ddDuyet_,
   'dinhKy.luu': dkLuu_, 'phieu.tao': phieuTao_, 'phieu.chuyen': phieuChuyen_,
-  'congNhan.duyet': cnDuyet_, 'congNhan.sua': cnSua_, 'vanChuyen.gui': vcGui_, 'hoanTac': hoanTac_, 'thoiTiet': function () { return thoiTiet_(); },
+  'congNhan.duyet': cnDuyet_, 'congNhan.sua': cnSua_, 'danhMuc.lamMoi': dmLamMoi_, 'vanChuyen.gui': vcGui_, 'hoanTac': hoanTac_, 'thoiTiet': function () { return thoiTiet_(); },
   'lienKet.tt': lkTrangThai_, 'lienKet.ma': lkMa_, 'lienKet.cho': lkCho_, 'ai.cay': aiCay_, 'ai.trieuChung': aiTrieuChung_, 'ai.troLy': aiTroLy_, 'ai.suKien': aiSuKien_, 'thuNghiem.tt': function (u) { return thuNghiemTT_(); }, 'sb.phien': sbPhien_, 'anh.luu': anhLuu_, 'push.dangKy': dangKyDay_, 'push.huy': huyDay_, 'push.caiDat': caiDatDay_, 'push.lichSu': lichSuDay_, 'push.thu': thuDay_, 'thuNghiem.chot': chotThuNghiem_, 'thuNghiem.dauKy': dauKyKho_,
 };
 
@@ -1163,6 +1163,8 @@ function bang_(ss, ten, dongTD) {
   const out = v.slice(dongTD).filter(function (r) { return r.join('') !== ''; }).map(function (r) { const o = {}; h.forEach(function (kk, i) { if (kk) o[kk] = r[i]; }); return o; });
   BANG_NHO[k] = out; if (laNen) nhoLuu_('B|' + ten + '|' + dongTD, out); return out.slice();
 }
+/* 21/12: Trưởng bộ phận sửa trực tiếp file danh mục (GreenLog_DuLieuNen) → bấm "Làm mới danh mục" để máy chủ bỏ bản nhớ 15 phút, đọc lại ngay */
+function dmLamMoi_(u) { can_(u, 'homnay', 3); const nen = nen_(); const ds = nen.getSheets().map(function (sh) { return sh.getName(); }); ds.forEach(function (t) { quenBang_(nen, t); }); return { n: ds.length, luc: Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyyy-MM-dd HH:mm:ss') }; }
 function quenBang_(ss, ten) { delete BANG_NHO[ss.getId() + '|' + ten]; if (ss.getId() === CFG.DULIEU_NEN) [1, 2, 3, 4].forEach(function (d) { try { CacheService.getScriptCache().remove('B|' + ten + '|' + d + '#n'); } catch (e) { /* bỏ qua */ } }); }
 /* 30/11: bộ nhớ đệm máy chủ (CacheService, mỗi ô tối đa ~100KB nên chia khúc) */
 function nhoLay_(k) { try { const c = CacheService.getScriptCache(); const n = +(c.get(k + '#n') || 0); if (!n) return null; const ks = []; for (let i = 0; i < n; i++) ks.push(k + '#' + i);

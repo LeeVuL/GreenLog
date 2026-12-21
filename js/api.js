@@ -247,6 +247,7 @@
       const moi = r.ds.filter((x) => +x.n > 0).map((x, i) => ({ 'Ngày': hn, 'Đội': doi, 'Loại hàng': x.loai, 'Nhóm': /rác cắt tỉa/i.test(x.loai) ? 'Rác cắt tỉa' : 'Khác', 'Số chuyến': String(x.n), 'Mã DA': r.maDA || '', 'Ghi chú': r.ghiChu || '', 'Ảnh': i === 0 ? (r.anh || []).join(' | ') : '', 'Người ghi': u.ten, 'Giờ ghi': gio }));
       luuTb('VanChuyen', ds.concat(moi)); return { n: moi.length };
     },
+    async 'danhMuc.lamMoi'(u) { can(u, 'homnay', 3); return { n: 0 }; },
     async 'congNhan.sua'(u, r) {
       can(u, 'congnhan', 3); const d = await dm(); const sua = tb('CongNhanSua');
       const goc = d.congnhan.find((x) => x.ma === r.ma) || {}; const cu = Object.assign({}, goc, sua.find((x) => x.ma === r.ma) || {});

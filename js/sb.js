@@ -87,7 +87,7 @@
       if (j && j.ok && j.data) { try { Object.keys(localStorage).filter((x) => x.indexOf('gl_kd_') === 0 && x !== k).forEach((x) => localStorage.removeItem(x)); } catch (e) { /* */ }
         LSs(k, { luc: Date.now(), data: j.data, bam: j.bam }); }
       return j; });
-    if (cu && cu.data) { lamMoi.catch(() => {}); return traVe({ ok: true, data: cu.data, bam: cu.bam }); }
+    if (cu && cu.data && !b.moi) { lamMoi.catch(() => {}); return traVe({ ok: true, data: cu.data, bam: cu.bam }); } // moi: làm mới danh mục → chờ bản mới
     return traVe(await lamMoi);
   }
   /* cho các màn chỉ có trên Supabase (lịch sử thay đổi…) */
