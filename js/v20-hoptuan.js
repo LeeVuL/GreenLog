@@ -276,6 +276,9 @@
       <div class="cuon-ngang"><table class="bang"><tr><th></th><th>Kết quả</th><th>Giải trình</th><th>Kế hoạch</th><th>Gửi</th></tr>${dong(a)}${dong(b)}
       <tr><td><a href="#/hop/phap/${ph.ma}"><b>Rà soát PQC</b></a></td><td colspan="3">${rs ? esc(rs['Trạng thái']) + (+rs['Còn thiếu'] ? ' · ' + rs['Còn thiếu'] + ' mục tồn' : '') : '<span class="chip cam">Chưa xác nhận</span>'}</td><td>${rs ? esc(rs['Người gửi']) + ' · ' + esc(String(rs['Giờ gửi']).slice(11, 16)) : ''}</td></tr></table></div>
       ${tat.chuaRo.length ? `<div class="mo" style="margin-top:6px">? ${tat.chuaRo.length} dòng chưa rõ phạm vi (nội bộ hay PQC) · chưa đưa vào họp, Trưởng bộ phận phân loại.</div>` : ''}</div>
+      <div class="the"><div class="hang"><h2 class="gian" style="margin:0">📋 Nội dung họp</h2><span class="mo">kết quả tuần, giải trình, kế hoạch tuần tới của từng đội</span></div>
+        <div class="nhom-nut" style="margin:8px 0">${[a, b].map((k) => `<a class="nut nho" href="#/hop/doi/${encodeURIComponent(k.doi)}/${ph.ma}">Mở chi tiết ${esc(k.doi)} ›</a>`).join('')}<a class="nut nho" href="#/hop/phap/${ph.ma}">Rà soát PQC ›</a></div>
+        <iframe id="ndHop" title="Nội dung họp" style="width:100%;border:1px solid #E1E8DE;border-radius:10px;min-height:420px;background:#fff"></iframe></div>
       <div class="the"><h2>Trước khi duyệt (${ton.length})</h2>${ton.map((x) => `<div class="mo">• ${esc(x)}</div>`).join('') || '<div class="mo">Không còn mục tồn.</div>'}
       <div class="nhom-nut" style="margin-top:10px">${/Đã duyệt/.test(tt) ? '<button class="nut chinh" id="pdf">⬇ Biên bản (PDF)</button><button class="nut" id="xlsx">⬇ Excel</button><button class="nut" id="dinhChinh">Lập bản đính chính</button>'
         : `${tt === 'Đang họp' ? '<button class="nut nho" id="moKhoa">🔓 Mở lại để chỉnh</button>' : '<button class="nut nho" id="batDau">▶ Bắt đầu họp · khóa sửa tự do</button>'}<button class="nut" id="pdf">Xem trước biên bản</button><button class="nut" id="xlsx">⬇ Excel</button><button class="nut chinh" id="duyet">${tt === 'Đang chốt' ? 'Tiếp tục duyệt (lần trước gián đoạn)' : 'Duyệt kết thúc họp'}</button>`}</div></div>
@@ -284,6 +287,11 @@
     const taoHop = async () => { if (h0) return; await API.goi('ghi', { imLang: true, bang: 'Hop', dong: { 'Mã họp': ph.ma, 'Loại': 'Họp nhà thầu tuần', 'Tiêu đề': `Họp nhà thầu tuần ${G.ngayVN(ph.hop)}`, 'Bắt đầu': ph.hop + ' 09:00', 'Địa điểm': 'Văn phòng cảnh quan', 'Người dự': 'Trưởng bộ phận, Mai Hòa Pháp, Phan Văn Thìn, Phạm Nhật Trường', 'Trạng thái': 'Chuẩn bị', 'Người lập': '' } }); };
     const bd = m.querySelector('#batDau'); if (bd) bd.onclick = () => chay(async () => { await taoHop(); await API.goi('sua', { bang: 'Hop', khoa: { 'Mã họp': ph.ma }, doi: { 'Trạng thái': 'Đang họp', 'Giờ khóa': API.bayGio() } }); G.taiLai(); });
     const mk = m.querySelector('#moKhoa'); if (mk) mk.onclick = () => chay(async () => { await API.goi('sua', { bang: 'Hop', khoa: { 'Mã họp': ph.ma }, doi: { 'Trạng thái': 'Chuẩn bị', 'Giờ mở lại': API.bayGio() } }); G.taiLai(); });
+    /* 21/12: hiện ngay nội dung họp trên màn (cùng nội dung biên bản), không phải bấm xem trước mới thấy */
+    try { const ifr = m.querySelector('#ndHop'); const snap0 = json(h0 && h0['Bản chốt'], null) || banChot(ph, a, b, tat, rs, h0);
+      ifr.srcdoc = '<!doctype html><html lang="vi"><head><meta charset="utf-8"><style>body{margin:10px}@media(max-width:700px){body{font-size:12px}}</style></head><body>' + G.doiTenHien(bienBan(snap0)) + '</body></html>';
+      const caoLai = () => { try { ifr.style.height = (ifr.contentDocument.documentElement.scrollHeight + 6) + 'px'; } catch (e) { /* bỏ qua */ } };
+      ifr.onload = () => { caoLai(); setTimeout(caoLai, 400); setTimeout(caoLai, 1500); }; } catch (e) { console.warn(e); }
     const pdf = m.querySelector('#pdf'); if (pdf) pdf.onclick = () => chay(async () => { const snap = json(h0 && h0['Bản chốt'], null) || banChot(ph, a, b, tat, rs, h0); G.inA4('Biên bản họp ' + ph.ma, bienBan(snap)); });
     const xl = m.querySelector('#xlsx'); if (xl) xl.onclick = () => chay(async () => { const snap = json(h0 && h0['Bản chốt'], null) || banChot(ph, a, b, tat, rs, h0); G.xlsx('HopTuan_' + ph.ma, G.excelHopTuan(snap)); });
     const dy = m.querySelector('#duyet'); if (dy) dy.onclick = (e) => chay(async () => {
