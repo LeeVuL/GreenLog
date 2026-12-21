@@ -47,6 +47,7 @@ declare b gl.cau_hinh_bang;
 begin
   select * into b from gl.cau_hinh_bang where bang = p_bang; if not found then raise exception 'Không có bảng %', p_bang; end if;
   if u.khach then raise exception 'Anh/chị chưa có quyền này'; end if;
+  if p_bang = 'GopY' and cap = 2 and hd is null then return; end if; -- 21/12: ai đăng nhập (trừ khách) cũng gửi được góp ý app
   if p_bang = 'DuAnTienDo' and cap = 2 and coalesce((u.quyen->>'duan')::int, 0) >= 2 then return; end if;
   if p_bang = 'SuKien' and hd = 'sua' and cap = 2 and coalesce((u.quyen->>'sukien')::int, 0) >= 2 then return; end if;
   if cap >= 2 and u.nhom = 'Quản lý nhà thầu' and gl.cfg('nha_thau_ghi') ? p_bang then return; end if;
@@ -166,7 +167,7 @@ declare u gl.phien; n int := 0; w text; kq jsonb; c jsonb; hn text := gl.hom_nay
 begin
   u := gl.nguoi(p_phien);
   if p_cid is not null then c := gl.lenh_cu(p_cid); if c is not null then return c; end if; end if;
-  perform gl.quyen_bang(u, p_bang, 2);
+  perform gl.quyen_bang(u, p_bang, 2, 'xoa');
   if to_regclass(format('gl.%I', p_bang)) is not null then
     w := gl.dieu_kien(p_khoa);
     if coalesce((u.quyen->>'homnay')::int, 0) < 3 then
