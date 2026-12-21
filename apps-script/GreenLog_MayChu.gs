@@ -1576,7 +1576,7 @@ function baoCaoNgay_(hq, opt) {
     if (F.dinhKy.length) { L.push('Khối lượng định kỳ trong ngày'); F.dinhKy.forEach(function (x) { L.push('• ' + x.ten + ': ' + x.xN + ' vị trí' + (x.dN ? ' (+' + x.dN + ' đang làm)' : '') + (x.tong ? ' · lũy kế kỳ ' + x.lk + '/' + x.tong + ' (' + x.pt + '%)' : '')); }); }
     if (F.vanChuyen.tong) L.push('Vận chuyển: ' + F.vanChuyen.tong + ' chuyến (' + Object.keys(F.vanChuyen.theoLoai).map(function (k) { return F.vanChuyen.theoLoai[k] + ' ' + k.toLowerCase(); }).join(', ') + ')');
     const V = F.vatTu; if (V.phun.length || V.bon.length) { L.push('Vật tư');
-      if (V.phun.length) L.push('• Phun ' + so(V.soBinh) + ' bình 16 L: ' + V.phun.map(function (x) { return x.sp + ' ' + so(x.tong) + ' ' + x.dvt; }).join(', '));
+      if (V.phun.length) L.push('• Phun ' + (V.binhChu || so(V.soBinh) + ' bình') + ': ' + V.phun.map(function (x) { return x.sp + ' ' + so(x.tong) + ' ' + x.dvt; }).join(', '));
       V.bon.forEach(function (x) { L.push('• Bón ' + (x.nhom || '').toLowerCase() + ': ' + x.sp + ' ' + so(x.tong) + ' ' + x.dvt + (x.vt ? ' (' + x.vt + ' vị trí)' : '')); }); }
     const ps = F.phatSinh.map(function (r) { return 'Phát sinh: ' + r.moTa + (r.nguoi ? ' · ' + r.nguoi + ' người' : '') + (r.gio ? ' · ' + so(r.gio) + ' giờ' : ''); })
       .concat(F.khoKhan.map(function (r) { return 'Khó khăn: ' + r.loai + ' · ' + r.moTa + (r.xong ? ' → đã xử lý' : ''); }))
@@ -2477,6 +2477,12 @@ function tongHopNgay_(D, ngay, C) {
     return Object.keys(g).map(function (k) { var x = g[k]; x.tong = /^(ml|g)$/i.test(x.dvt) ? Math.round(x.tong) : Math.round(x.tong * 10) / 10; x.binh = Math.round(x.binh * 2) / 2; return x; }); };
   F.vatTu = { phun: gop(false), bon: gop(true),
     soBinh: Math.round(nk.filter(function (n) { return n[LPB] !== 'Bón gốc'; }).reduce(function (a, n) { return a + num(n['Số bình']); }, 0) * 2) / 2 };
+  /* 21/12: dung tích bình theo dữ liệu đã ghi (bình 16 L trước đây, 20 L từ 21/12) — không in cố định 16 L */
+  var theoV = {}; var nuoc = 0; nk.filter(function (n) { return n[LPB] !== 'Bón gốc'; }).forEach(function (n) { var V = num(n['Dung tích bình (L)']) || 16; theoV[V] = (theoV[V] || 0) + num(n['Số bình']);
+    nuoc += n['Tổng nước (L)'] !== '' && n['Tổng nước (L)'] != null ? num(n['Tổng nước (L)']) : num(n['Số bình']) * V; });
+  var lamTron = function (x) { return String(Math.round(x * 2) / 2).replace('.', ','); };
+  F.vatTu.theoV = theoV; F.vatTu.nuoc = Math.round(nuoc);
+  F.vatTu.binhChu = Object.keys(theoV).sort(function (x, y) { return x - y; }).filter(function (V) { return theoV[V] > 0; }).map(function (V) { return lamTron(theoV[V]) + ' bình ' + String(V).replace('.', ',') + ' L'; }).join(' + ') + (nuoc ? ' · ' + Math.round(nuoc) + ' lít nước' : '');
 
   /* ---------- 6. PHIẾU, PHÁT SINH, NHẮC NHỞ, PHẢN ÁNH KHÁCH ---------- */
   var ph = (D.Phieu || []).filter(function (p) { return !nb(p) && ['Giờ tạo', 'Giờ nhận', 'Giờ xong', 'Giờ báo xong', 'Giờ duyệt'].some(function (k) { return String(p[k] || '').slice(0, 10) === ngay; }); });

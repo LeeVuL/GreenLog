@@ -60,7 +60,7 @@
       const rows = []; const maDS = []; ngs.forEach((n) => FX[n].dinhKy.forEach((x) => { if (!maDS.includes(x.ma)) maDS.push(x.ma); }));
       const phun = {}; const bon = {}; // gộp vật tư cả tuần
       ngs.forEach((n) => { const binhNgay = {}; /* số bình của một lần phun lặp lại trên từng sản phẩm → lấy lớn nhất trong ngày, không cộng theo sản phẩm */
-        FX[n].vatTu.phun.forEach((x) => { const k = x.viec.join(',') || 'Phun'; const p = phun[k] = phun[k] || { viec: k, binh: 0, sp: {}, ngay: [] }; binhNgay[k] = Math.max(binhNgay[k] || 0, x.binh); p.sp[x.sp + '|' + x.dvt] = (p.sp[x.sp + '|' + x.dvt] || 0) + x.tong; if (!p.ngay.includes(n)) p.ngay.push(n); });
+        FX[n].vatTu.phun.forEach((x) => { const k = x.viec.join(',') || 'Phun'; const p = phun[k] = phun[k] || { viec: k, binh: 0, sp: {}, ngay: [], V: new Set() }; Object.keys(FX[n].vatTu.theoV || {}).forEach((v) => p.V.add(v)); binhNgay[k] = Math.max(binhNgay[k] || 0, x.binh); p.sp[x.sp + '|' + x.dvt] = (p.sp[x.sp + '|' + x.dvt] || 0) + x.tong; if (!p.ngay.includes(n)) p.ngay.push(n); });
         Object.keys(binhNgay).forEach((k) => { phun[k].binh += binhNgay[k]; });
         FX[n].vatTu.bon.forEach((x) => { const k = x.nhom || 'Khác'; const b = bon[k] = bon[k] || { nhom: k, sp: {}, vt: 0, ngay: [] }; b.sp[x.sp + '|' + x.dvt] = (b.sp[x.sp + '|' + x.dvt] || 0) + x.tong; b.vt = Math.max(b.vt, x.vt); if (!b.ngay.includes(n)) b.ngay.push(n); }); });
       const spChu = (o) => Object.keys(o).map((k) => { const [sp, dv] = k.split('|'); return `${so(o[k])} ${dv} ${sp}`; }).join(' · ');
@@ -73,11 +73,11 @@
         const cuoi = ngs.slice().reverse().map((n) => Fall[n].dinhKy.find((y) => y.ma === ma)).find(Boolean);
         let kq = `${xong} vị trí xong${dang ? ` · ${dang} đang làm` : ''}${cuoi && cuoi.tong ? ` · lũy kế ${cuoi.lk}/${cuoi.tong}` : ''}`;
         if (BON[ma]) Object.keys(bon).filter((k) => BON[ma].test(k)).forEach((k) => { kq += `<br><b>${esc(spChu(bon[k].sp))}</b>`; dungBon.add(k); });
-        if (PHUN[ma]) Object.keys(phun).filter((k) => PHUN[ma].test(k)).forEach((k) => { kq += `<br>${so(phun[k].binh)} bình: ${esc(spChu(phun[k].sp))}`; dungPhun.add(k); });
+        if (PHUN[ma]) Object.keys(phun).filter((k) => PHUN[ma].test(k)).forEach((k) => { kq += `<br>${so(phun[k].binh)} bình${phun[k].V.size ? ' ' + [...phun[k].V].join('/') + ' L' : ''}: ${esc(spChu(phun[k].sp))}`; dungPhun.add(k); });
         rows.push({ ma, viec: tenViec(ma), noi: noi.length ? noi.join('<br>') : `Ngày ${gopNgay(nNgay)}`, kq, gc: '', loai: 'dk', xong });
       });
       Object.keys(bon).filter((k) => !dungBon.has(k)).forEach((k) => rows.push({ viec: 'Bón phân ' + k.toLowerCase(), noi: `Ngày ${gopNgay(bon[k].ngay)}${bon[k].vt ? ` · ${bon[k].vt} vị trí` : ''}`, kq: `<b>${esc(spChu(bon[k].sp))}</b>`, gc: '', loai: 'vt' }));
-      Object.keys(phun).filter((k) => !dungPhun.has(k)).forEach((k) => rows.push({ viec: k.replace(/^Phun/, 'Phun thuốc').replace(/^Bón lá/, 'Phun phân bón lá'), noi: `Ngày ${gopNgay(phun[k].ngay)}`, kq: `${so(phun[k].binh)} bình: ${esc(spChu(phun[k].sp))}`, gc: '', loai: 'vt' }));
+      Object.keys(phun).filter((k) => !dungPhun.has(k)).forEach((k) => rows.push({ viec: k.replace(/^Phun/, 'Phun thuốc').replace(/^Bón lá/, 'Phun phân bón lá'), noi: `Ngày ${gopNgay(phun[k].ngay)}`, kq: `${so(phun[k].binh)} bình${phun[k].V.size ? ' ' + [...phun[k].V].join('/') + ' L' : ''}: ${esc(spChu(phun[k].sp))}`, gc: '', loai: 'vt' }));
       return rows;
     };
 

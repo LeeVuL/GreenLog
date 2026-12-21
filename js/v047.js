@@ -328,7 +328,7 @@
       <div class="mo" data-pb="tenct" style="margin-top:4px">${md.ten ? 'Đang dùng: ' + esc(md.ten) : ''}</div>
       <datalist id="pb47ds">${dsThuoc().map((t) => `<option value="${esc(t)}">`).join('')}</datalist><div data-pb="ds">${md.ds.map(dongThuoc).join('')}</div>
       <button type="button" class="nut nho" data-them="1" style="margin-top:6px">＋ Thêm thuốc</button>
-      <label class="o" style="margin-top:8px"><span>Số bình 16 lít đã phun</span><input type="number" inputmode="decimal" data-pb="binh" step="1" min="0"></label>
+      <label class="o" style="margin-top:8px"><span>Số bình đã phun</span><input type="number" inputmode="decimal" data-pb="binh" step="1" min="0"></label>
       <div data-pb="canh" class="mo" style="color:var(--do)"></div><div data-pb="tong" class="mo"></div>
       <label class="hang" style="gap:6px;margin-top:4px"><input type="checkbox" data-pb="ko"> <span class="mo">Lượt này không dùng thuốc</span></label></div>`; };
   /* điền liều khi chọn thuốc, cảnh báo pha kỵ, tính tổng */

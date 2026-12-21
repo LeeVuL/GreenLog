@@ -7,7 +7,7 @@
   const API = window.GL_API; const G = window.GL; if (!API || !G || !G.ktct) return; const S = G.S; const { esc } = G;
   const num = (v) => +String(v == null ? '' : v).replace(',', '.') || 0;
   const so = (v) => { const x = Math.round(num(v) * 1000) / 1000; return String(x).replace('.', ','); };
-  const LS_V = 'pb16_V'; const LS_R = 'pb16_rows_';
+  const LS_V = 'pb20_V'; /* 21/12: đội đổi sang bình 20 L — khóa mới để máy đang nhớ 16 L chuyển về mặc định 20 L */ const LS_R = 'pb16_rows_';
   const thuoc = (ma) => (S.dm.thuoc || []).find((t) => t.ma === ma) || null;
   const tenT = (t) => (t && (t.tenNgan || t.ten)) || '';
   const laRai = (t) => /\b(\d+(GR|AB|GB|RB))\b|bait|bả|hạt rải/i.test(tenT(t) + ' ' + ((t && t.dc && t.dc.lieu) || ''));
@@ -52,7 +52,7 @@
   const html0 = G.ktct.html;
   G.ktct.html = (key, nhom, loai, n, vd0) => html0(key, nhom, loai, n, vd0).replace('data-ktct="1"', `data-ktct="1" data-n="${+n || 0}"`).replace('chọn phương án đã duyệt, nhập số bình', 'chọn thuốc, app gợi ý liều, nhập số bình');
   G.ktct.gan = (el) => { if (el.dataset.ganKT) return; el.dataset.ganKT = 1; const loai = el.dataset.loai; const key = el.dataset.viec || loai;
-    const st = el._st = { loai, nhom: el.dataset.nhom, vd: el.dataset.vd || '', V: num(API.LS.get(LS_V, '')) || 16, nb: '', rows: [], ko: false, raiA: '', them: [], n0: +el.dataset.n || 0 };
+    const st = el._st = { loai, nhom: el.dataset.nhom, vd: el.dataset.vd || '', V: num(API.LS.get(LS_V, '')) || 20, nb: '', rows: [], ko: false, raiA: '', them: [], n0: +el.dataset.n || 0 };
     const ganGoiY = (r, giuDL) => { r.gy = goiY(r.t); const chon = r.gy.find((g) => st.vd && g.vd === st.vd) || r.gy[0]; r.rai = laRai(r.t) || !!(chon && chon.coso === 'Theo diện tích');
       if (chon) { r.g = chon; r.dv = chon.dv; r.goc = chon.coso === 'Theo bình' ? chon.dl * st.V / (chon.V0 || 16) : chon.dl; if (!giuDL) r.dl = Math.round(r.goc * 1000) / 1000; if (!st.vd && loai === 'Phun thuốc') st.vd = chon.vd; }
       else { const l = lieuNhan(r.t); r.g = null; r.dv = l ? l.dv : dvMacDinh(r.t); r.goc = l ? l.dl * st.V / 16 : 0; if (!giuDL) r.dl = l ? Math.round(r.goc * 1000) / 1000 : ''; } };

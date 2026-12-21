@@ -256,14 +256,14 @@
   function chonLoaiPB() {
     const m = G.khung('Ghi phun, bón', 'Chọn 1 trong 3 thẻ', '#/phunbon');
     const the = (k, ic, t, p) => `<a class="the" href="#/phunbon/${k}" style="display:flex;gap:14px;align-items:center;color:inherit">${G.ic(ic, 56)}<div class="gian"><b style="font-size:18px">${t}</b><div class="mo">${p}</div></div>›</a>`;
-    m.innerHTML = the('thuoc', 'phun_bui', 'Phun thuốc', 'Vị trí → loại cây → dịch hại → app đề xuất công thức an toàn, liều bình 16L → số bình. Tự đánh dấu DV04/05/06.')
-      + the('la', 'phun_bon', 'Phun phân bón lá', 'Vị trí, nhóm cây, phân + liều bình 16L, số bình. Không gắn định kỳ.')
+    m.innerHTML = the('thuoc', 'phun_bui', 'Phun thuốc', 'Vị trí → loại cây → dịch hại → app đề xuất công thức an toàn, liều theo bình 20 L → số bình. Tự đánh dấu DV04/05/06.')
+      + the('la', 'phun_bon', 'Phun phân bón lá', 'Vị trí, nhóm cây, phân + liều theo bình 20 L, số bình. Không gắn định kỳ.')
       + the('goc', 'bon_phan_bui', 'Bón phân gốc', 'Khu vực, dùng cho, loại phân, khối lượng kg/bao. Tự đánh dấu DV02/03/38.');
   }
   async function manPhun(loai, maDH) {
     if (!S.dm._duAn) await G.taiDuAn();
     const ten = { thuoc: 'Phun thuốc', la: 'Phun phân bón lá', goc: 'Bón phân gốc' }[loai];
-    const m = G.khung(ten, maDH ? 'Cho hồ sơ dịch hại ' + maDH : 'Bình điện 16 lít', '#/phunbon/moi');
+    const m = G.khung(ten, maDH ? 'Cho hồ sơ dịch hại ' + maDH : 'Bình điện 20 lít (sửa được)', '#/phunbon/moi');
     const dh = maDH ? (await G.doc('DichHai', { 'Mã DH': maDH }))[0] : null;
     const key = loai + (maDH || '');
     const st = manPhun.st && manPhun.st.key === key ? manPhun.st : (manPhun.st = { key, vt: { cum: '', mat: 'Cả 3', chon: new Set() }, cay: dh ? (/cỏ/i.test(dh['Nhóm cây']) ? 'Cỏ' : /bóng mát/i.test(dh['Nhóm cây']) ? 'Cây bóng mát' : 'Cây bụi') : '', dt: dh ? dh['Loại dịch hại'] : '', md: dh ? 'Điều trị' : 'Phòng', sp: [], binh: 1, dvKL: 'kg' });
@@ -277,7 +277,7 @@
         <div class="the">${buoc(loai === 'goc' ? 'Dùng cho' : 'Loại cây')}<div class="chon boc" id="cCay">${dsCayLoai.map((x) => `<button data-v="${x}" class="${st.cay === x ? 'dang' : ''}">${x}</button>`).join('')}</div></div>
         ${loai === 'thuoc' ? `<div class="the">${buoc('Dịch hại')}<div class="hai-nut" style="margin-bottom:8px"><button data-md="Phòng" class="${st.md === 'Phòng' ? 'dang xanh' : ''}">Phòng</button><button data-md="Điều trị" class="${st.md === 'Điều trị' ? 'dang vang' : ''}">Điều trị</button></div>
           <div class="chon boc" id="cDT">${(S.dm.dhThuoc || []).map((x) => `<button data-v="${esc(x.dh)}" class="${st.dt === x.dh ? 'dang' : ''}">${esc(x.dh)}</button>`).join('')}</div></div>` : ''}
-        <div class="the">${buoc(loai === 'thuoc' ? 'Công thức an toàn app đề xuất' : loai === 'la' ? 'Phân bón lá và liều / bình 16L' : 'Loại phân và khối lượng')}
+        <div class="the">${buoc(loai === 'thuoc' ? 'Công thức an toàn app đề xuất' : loai === 'la' ? 'Phân bón lá và liều / bình' : 'Loại phân và khối lượng')}
           ${g ? `<p class="mo" style="margin-top:0">${esc(g.nhan || '')}${g.spLuan ? ` · Luân phiên lần sau: <b>${esc(g.spLuan.t.tenNgan || g.spLuan.t.ten)} ${esc(g.spLuan.lieu)} ${esc(g.spLuan.dvt)}</b>` : ''}${g.ghi ? ' · ' + esc(g.ghi) : ''}</p>` : loai === 'thuoc' ? '<p class="mo">Chọn dịch hại để app đề xuất thuốc và liều.</p>' : ''}
           ${st.sp.map((x, j) => `<div class="dong-sp"><div><b style="font-size:13px">${esc(x.t.tenNgan || x.t.ten)}</b><div class="mo">${x.t.lieu16 ? 'Nhãn: ' + esc(x.t.lieu16) + ' · ' : ''}${G.clChu(x.t)}</div></div>
             <input type="number" step="any" inputmode="decimal" value="${esc(x.lieu)}" data-l="${j}" placeholder="${loai === 'goc' ? 'khối lượng' : 'liều'}"><button class="xx" data-x="${j}">✕</button></div>
@@ -285,7 +285,7 @@
           ${loai === 'goc' ? `<div class="chon boc">${['kg', 'bao'].map((u) => `<button data-kl="${u}" class="${st.dvKL === u ? 'dang' : ''}">tính theo ${u}${u === 'bao' ? ' (25 kg)' : ''}</button>`).join('')}</div>` : ''}
           <button type="button" class="nut rong" id="themSP">${loai === 'thuoc' ? '↻ Đổi / thêm thuốc (tổ trưởng)' : '＋ Thêm phân'}</button>
           ${st.ky.length ? `<div class="canh-bao do" style="margin-top:8px">⚠️ Pha kỵ: ${st.ky.map(esc).join('; ')}. Vẫn lưu được nhưng Trưởng bộ phận được báo và tự đưa vào mục nhắc trong họp.</div>` : ''}</div>
-        ${loai === 'goc' ? '' : `<div class="the">${buoc('Số bình 16L')}<div class="hang"><div class="gian mo">${st.sp.map((x) => `${esc(x.t.tenNgan || x.t.ten)}: ${G.so((+x.lieu || 0) * st.binh, 2)} ${esc(x.dvt)}`).join(' · ') || 'Chưa chọn'}</div>
+        ${loai === 'goc' ? '' : `<div class="the">${buoc('Số bình')}<div class="hang"><div class="gian mo">${st.sp.map((x) => `${esc(x.t.tenNgan || x.t.ten)}: ${G.so((+x.lieu || 0) * st.binh, 2)} ${esc(x.dvt)}`).join(' · ') || 'Chưa chọn'}</div>
           <button class="tron" id="tru">−</button><b class="so-vua" style="min-width:34px;text-align:center">${st.binh}</b><button class="tron chinh" id="cong">＋</button></div></div>`}
         <div class="the"><div id="f2"></div></div>
         <div class="the" style="background:var(--xanh-nhat)">Cách ly: <b>${cl} ngày</b>${cl ? ` · hết cách ly ${G.ngayVN(G.congNgay(hn(), cl))}` : ''}${loai === 'thuoc' && DV_PHUN[st.cay] ? `<br>Lưu xong tự đánh dấu "${esc(G.dvTen(DV_PHUN[st.cay]))}"` : loai === 'goc' && DV_BON[st.cay] ? `<br>Lưu xong tự đánh dấu "${esc(G.dvTen(DV_BON[st.cay]))}"` : loai === 'la' ? '<br>Phun phân bón lá không gắn việc định kỳ.' : ''}</div>

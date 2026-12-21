@@ -20,7 +20,7 @@
   const phunGoc = G.man.phunbon.fn;
   G.man.phunbon = Object.assign(G.man.phunbon, { ic: 'phun_bon', fn: (a, b) => (a === 'moi' ? moiPhunBon(b) : phunGoc(a, b)) });
   async function moiPhunBon(maDH) {
-    const m = G.khung('Ghi lần phun, bón', maDH ? 'Cho hồ sơ dịch hại ' + maDH : 'App gợi ý thuốc và liều cho bình điện 16 lít', '#/phunbon');
+    const m = G.khung('Ghi lần phun, bón', maDH ? 'Cho hồ sơ dịch hại ' + maDH : 'App gợi ý thuốc và liều theo bình điện 20 lít', '#/phunbon');
     const dh = maDH ? ((await API.goi('docNhieu', { ds: [{ bang: 'DichHai', loc: { 'Mã DH': maDH } }] })).DichHai[0] || null) : null;
     const st = { loai: 'Phun thuốc', md: dh ? 'Điều trị' : 'Phòng', nhom: dh ? (/cỏ/i.test(dh['Nhóm cây']) ? 'Thảm cỏ' : /bóng mát/i.test(dh['Nhóm cây']) ? 'Cây bóng mát' : 'Cây bụi') : 'Cây bụi', dt: dh ? dh['Loại dịch hại'] : '', cay: dh ? dh['Tên cây'] : '', binh: 1, sp: [], vt: { cum: '', mat: 'Cả 3', chon: new Set(dh && dh['Mã vị trí'] ? [dh['Mã vị trí']] : []) } };
     const ve = () => {
@@ -43,13 +43,13 @@
           ${g.spChinh ? `<div class="dong-goiy"><span class="gian"><b>${esc(g.spChinh.t.tenNgan || g.spChinh.t.ten)}</b><small>thuốc chính · ${G.clChu(g.spChinh.t)}</small></span><b class="lieu">${esc(g.spChinh.lieu)} ${esc(g.spChinh.dvt)}</b><small>/bình 16L</small></div>` : `<div class="canh-bao do" style="margin:8px 0 0">${esc(g.chinh)} · ${esc(g.ghi)}</div>`}
           ${g.spLuan ? `<div class="dong-goiy"><span class="gian"><b>${esc(g.spLuan.t.tenNgan || g.spLuan.t.ten)}</b><small>luân phiên lần sau</small></span><b class="lieu">${esc(g.spLuan.lieu)} ${esc(g.spLuan.dvt)}</b><small>/bình</small></div>` : ''}
           ${g.ghi && g.spChinh ? `<p class="mo" style="margin:6px 0 0">${esc(g.ghi)}</p>` : ''}${g.spChinh ? '<button type="button" class="nut nho" id="dungGY" style="margin-top:8px">Dùng gợi ý</button>' : ''}</div>` : ''}
-        <div class="the"><div class="buoc"><span>3</span>${bon ? 'Phân và khối lượng' : 'Thuốc, phân pha trong bình 16L'}</div>
+        <div class="the"><div class="buoc"><span>3</span>${bon ? 'Phân và khối lượng' : 'Thuốc, phân pha trong bình'}</div>
           ${st.sp.map((x, i) => `<div class="dong-sp"><div><b style="font-size:13px">${esc(x.t.tenNgan || x.t.ten)}</b><div class="mo">${x.t.lieu16 ? 'Nhãn: ' + esc(x.t.lieu16) + ' · ' : ''}${G.clChu(x.t)}</div></div>
             <input type="number" step="any" inputmode="decimal" placeholder="${bon ? 'kg' : 'Liều'}" value="${esc(x.lieu)}" data-l="${i}"><button class="xx" data-x="${i}">✕</button></div>
             ${bon ? '' : `<div class="chon boc" style="margin:-2px 0 8px">${['ml', 'g', 'gói'].map((u) => `<button type="button" data-u="${i}" data-v="${u}" class="${x.dvt === u ? 'dang' : ''}">${u}/bình</button>`).join('')}</div>`}`).join('')}
           <button type="button" class="nut rong" id="themSP">＋ Thêm thuốc / phân</button>
           ${st.ky.length ? `<div class="canh-bao do" style="margin-top:8px">⚠️ Cảnh báo tương kỵ: ${st.ky.map(esc).join('; ')}. Lưu vẫn được nhưng Trưởng bộ phận sẽ được báo.</div>` : ''}</div>
-        ${bon ? '' : `<div class="the"><div class="hang"><div class="gian"><b>Số bình 16L</b><div class="mo">${st.sp.map((x) => `${esc(x.t.tenNgan || x.t.ten)}: ${G.so((+x.lieu || 0) * st.binh, 2)} ${esc(x.dvt)}`).join(' · ') || 'Chưa chọn thuốc'}</div></div>
+        ${bon ? '' : `<div class="the"><div class="hang"><div class="gian"><b>Số bình</b><div class="mo">${st.sp.map((x) => `${esc(x.t.tenNgan || x.t.ten)}: ${G.so((+x.lieu || 0) * st.binh, 2)} ${esc(x.dvt)}`).join(' · ') || 'Chưa chọn thuốc'}</div></div>
           <button type="button" class="tron" id="tru">−</button><b class="so-vua" style="min-width:34px;text-align:center">${st.binh}</b><button type="button" class="tron chinh" id="cong">＋</button></div></div>`}
         <div class="the"><div class="buoc"><span>4</span>Vị trí <small class="mo">· villa chọn riêng từng mặt</small></div><div id="lv"></div></div>
         <div class="the"><div id="f2"></div></div>
