@@ -120,18 +120,21 @@
       d.ViecPhatSinh.filter((r) => G.doiCuaDong('ViecPhatSinh', r) === doi).forEach((r) => them({ viec: 'Việc phát sinh', noi: esc(r['Mô tả'] || r['Loại việc'] || ''), kq: `${n5(r['Ngày'])}${r['Số người'] ? ' · ' + r['Số người'] + ' người' : ''}${r['Số giờ'] ? ' · ' + so(r['Số giờ']) + ' giờ' : ''}`, gc: '' }));
       /* 6. so với kế hoạch tuần: định kỳ so đúng vị trí đã đăng ký; việc khác theo ghi nhận */
       const kh = ((opt.kh || {})[doi] || []); const dongDoi = (opt.dong || {})[doi] || []; const ct = (opt.ct || {})[doi] || {};
-      const tkTuan = d.TickDinhKy.filter((r) => (r['Trạng thái'] || 'Xong') === 'Xong' && ngs.includes(String(r['Ngày xong'] || r['Ngày'] || '').slice(0, 10)));
+      const ngTk = (r) => String(r['Ngày xong'] || r['Ngày'] || '').slice(0, 10);
+      const tkXong = d.TickDinhKy.filter((r) => (r['Trạng thái'] || 'Xong') === 'Xong' && ngTk(r) <= cn(tu, 6));
       const theoMa = {}; kh.filter((x) => x['Mã việc']).forEach((x) => { (theoMa[x['Mã việc']] = theoMa[x['Mã việc']] || []).push(x); });
       Object.keys(theoMa).forEach((ma) => {
         const vt = new Set(); const cum = []; theoMa[ma].forEach((x) => { const ds = String(x['Mã vị trí'] || '').split('|').filter(Boolean); if (ds.length) ds.forEach((v) => vt.add(v)); else (G.dsVT(ma) || []).filter((v) => v.cum === x['Cụm']).forEach((v) => vt.add(v.ma)); cum.push(x['Cụm'] + (ds.length ? ` (${ds.length} vị trí)` : '')); });
-        const xong = new Set(tkTuan.filter((r) => r['Mã việc'] === ma && vt.has(r['Mã vị trí'])).map((r) => r['Mã vị trí']));
-        const con = [...vt].filter((v) => !xong.has(v)); const r = rows.find((y) => y.ma === ma);
-        const so_ = `Kế hoạch ${vt.size} vị trí (${cum.join(', ')}) · xong ${xong.size} · còn ${con.length}${con.length && con.length <= 8 ? ': ' + con.map((v) => G.tenVT(v)).join(', ') : ''}`;
+        const tkMa = tkXong.filter((r) => r['Mã việc'] === ma && vt.has(r['Mã vị trí']));
+        const xongTuan = new Set(tkMa.filter((r) => ngTk(r) >= tu).map((r) => r['Mã vị trí'])); const xongTruoc = new Set(tkMa.filter((r) => ngTk(r) < tu && !xongTuan.has(r['Mã vị trí'])).map((r) => r['Mã vị trí']));
+        const con = [...vt].filter((v) => !xongTuan.has(v) && !xongTruoc.has(v)); const r = rows.find((y) => y.ma === ma);
+        const so_ = `Kế hoạch ${vt.size} vị trí (${cum.join(', ')}) · xong ${xongTuan.size} trong tuần${xongTruoc.size ? ` (+${xongTruoc.size} đã xong trước trong đợt)` : ''} · còn ${con.length}${con.length && con.length <= 8 ? ': ' + con.map((v) => G.tenVT(v)).join(', ') : ''}`;
         if (r) { r.gc = (r.gc ? r.gc + '<br>' : '') + esc(so_); if (con.length) r.canh = true; }
         else them({ ma, viec: tenViec(ma), noi: esc(cum.join(', ')), kq: '<span class="no">Chưa làm</span>', gc: esc(so_), canh: true });
       });
       kh.filter((x) => !x['Mã việc']).forEach((x) => { const dg = dongDoi.find((y) => y.maKHT === x['Mã KHT']); const ph = (ct.kh || {})['KHT|' + x['Mã KHT']];
-        const tt = dg && dg.tt === 'co' ? (dg.kq === 'Đã xong' ? '<span class="ok">Đã xong</span>' : `<span class="wa">${esc(dg.kq || 'Đang làm')}</span>`) : dg && dg.tt === 'hoan' ? '<span class="wa">Hoãn</span>' : `<span class="no">${ph && ph.tt ? esc(ph.tt) : 'Chưa có ghi nhận'}</span>`;
+        const tt = dg && dg.tt === 'co' ? (dg.kq === 'Đã xong' ? '<span class="ok">Đã xong</span>' : `<span class="wa">${esc(dg.kq || 'Đang làm')}</span>`) : dg && dg.tt === 'hoan' ? '<span class="wa">Hoãn</span>'
+          : ph && /Đã làm/.test(ph.tt || '') ? '<span class="wa">Đội báo đã làm, chưa có nhật ký</span>' : `<span class="no">${ph && ph.tt ? esc(ph.tt) : 'Chưa có ghi nhận'}</span>`;
         if (rows.some((y) => y.viec === x['Nội dung'])) return;
         them({ viec: x['Nội dung'], noi: esc(G.tenVT(String(x['Mã vị trí'] || '').split('|')[0]) || x['Cụm'] || '—'), kq: tt + (x['Khối lượng'] ? ` · KH: ${esc(x['Khối lượng'])}` : ''), gc: [x['Nguồn'] && /Tiếp tục|Phiếu/.test(x['Nguồn']) ? esc(x['Nguồn']) : '', ph && ph.ly ? 'Lý do: ' + esc(ph.ly) : ''].filter(Boolean).join(' · '), canh: !(dg && dg.tt === 'co') }); });
       return rows;
@@ -159,7 +162,7 @@
           if (/Tiếp tục/.test(x['Nguồn'] || '')) nguon.push(x['Cụm']); });
         rows.push({ viec: G.dvTen(ma), noi: esc(noi.join(' · ')), kl: `${tong} vị trí${kl.length ? '<br>' + esc(kl.join('; ')) : ''}`, gc: nguon.length ? esc(nguon.join(', ')) + ': chuyển từ tuần trước' : '' }); });
       ds.filter((x) => !x['Mã việc']).forEach((x) => rows.push({ viec: x['Nội dung'], noi: esc(String(x['Mã vị trí'] || '').split('|').filter(Boolean).map((m) => G.tenVT(m)).join(', ') || x['Cụm'] || '—'),
-        kl: x['Khối lượng'] ? esc(x['Khối lượng']) : '<span class="wa">Chưa ghi khối lượng</span>', gc: esc(/Tiếp tục/.test(x['Nguồn'] || '') ? 'Chuyển từ tuần trước' : /Phiếu/.test(x['Nguồn'] || '') ? 'Theo ' + x['Nguồn'].toLowerCase() : x['Nguồn'] || '') }));
+        kl: x['Khối lượng'] ? esc(x['Khối lượng']) : '<span class="wa">Chưa ghi khối lượng</span>', gc: esc(/Tiếp tục/.test(x['Nguồn'] || '') ? 'Chuyển từ tuần trước' : /Phiếu/.test(x['Nguồn'] || '') ? 'Theo ' + x['Nguồn'].replace(/^Phiếu/, 'phiếu') : x['Nguồn'] || '') }));
       ra[doi] = rows;
     });
     return ra;
