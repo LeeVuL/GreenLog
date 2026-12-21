@@ -619,6 +619,7 @@ function can_(u, ph, cap) { if ((u.quyen[ph] || 0) < cap) throw new Error('Anh/c
 function quyenBang_(u, bang, cap, hd) {
   const b = BANG[bang]; if (!b) throw new Error('Không có bảng ' + bang);
   if (bang === 'DuAnTienDo' && cap === 2 && (u.quyen.duan || 0) >= 2) return;
+  if (bang === 'GopY' && cap === 2 && !hd && !u.khach) return; // 21/12: ai đăng nhập (trừ khách) cũng gửi được góp ý app; đổi trạng thái góp ý vẫn theo quyền Phiếu
   if (bang === 'SuKien' && hd === 'sua' && cap === 2 && (u.quyen.sukien || 0) >= 2) return;
   if (typeof laNhaThauGhi_ === 'function' && laNhaThauGhi_(u, bang, cap)) return;
   if (cap >= 2) cap = Math.max(cap, b[1]);
@@ -764,7 +765,7 @@ function sua_(u, r) {
   });
 }
 function xoa_(u, r) {
-  quyenBang_(u, r.bang, 2);
+  quyenBang_(u, r.bang, 2, 'xoa');
   return voiKhoa_(function () {
     const hn = ngay_(); const anh = (u.quyen.homnay || 0) >= 3;
     const n = xoaDong_(vh_().getSheetByName(r.bang), function (x) {
