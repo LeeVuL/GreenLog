@@ -181,7 +181,7 @@
     const soChon = chonDS.length + (n.them || []).length;
     h += `<div class="the" style="margin-bottom:30px"><b>Tóm tắt:</b> ${soChon ? soChon + ' việc trong kế hoạch tuần tới' : 'Chưa chọn việc nào (gửi được: "Không có việc bổ sung")'} · ${canKT ? `<b style="color:#B4621E">còn ${canKT} mục cần kiểm tra</b>` : 'không có ngoại lệ'}${gtThieu.length ? ` · còn ${gtThieu.length} nội dung cần trả lời` : ''}
       ${choSua ? `<button class="nut chinh rong" id="gui" style="margin-top:8px">${bcDoi && bcDoi['Trạng thái'] === 'Đã gửi' ? 'Gửi lại báo cáo & kế hoạch' : 'Gửi báo cáo & kế hoạch'}</button>` : ''}</div>`;
-    h += KHUNG_ND('Nội dung họp toàn bộ (cả hai đội)', 'biên bản dự thảo, chạm để xem · chỉ xem');
+    h += KHUNG_ND('Nội dung họp toàn bộ (cả hai đội)', 'biên bản dự thảo, chạm để xem · chỉ xem') + '<a class="nut rong" href="#/hop/xem" style="margin:8px 0 30px">🗂 Xem lại họp tuần các tuần trước ›</a>';
     m.innerHTML = h;
     ganNoiDung(m, ph, () => Promise.all([tongHop(ph, DOI2[0]), tongHop(ph, DOI2[1]), tongHop(ph, '')]));
     /* sự kiện */
@@ -272,7 +272,7 @@
       <div>Giải trình: ${(() => { const g = k.luuY.filter((x) => x.loai === 'giaiTrinh'); const ctk = json((k.bcDoi || {})['Chi tiết'], {}); return `${g.filter((x) => (ctk.phanHoi || {})[x.ma] || (x.traLoi && x.traLoi.nd)).length}/${g.length} đã trả lời`; })()}</div>
       <div style="margin-top:4px"><b>Kế hoạch tuần tới (${k.khMoi.length})</b>${khChon(k).map((x) => `<div class="mo">• ${esc(x)}</div>`).join('') || '<div class="mo">Chưa đăng ký</div>'}</div></div>`;
     if (st.mo.ndHop === undefined) st.mo.ndHop = true;
-    m.innerHTML = `${KHUNG_ND('Nội dung họp', 'biên bản dự thảo: nhân lực, báo cáo tuần, kế hoạch, chỉ đạo, kết luận · chỉ xem')}<div class="hang" style="gap:10px;flex-wrap:wrap;align-items:stretch">${cotDoi(a)}${cotDoi(b)}</div>
+    m.innerHTML = `<a class="nut rong" href="#/hop/xem" style="margin-bottom:8px">🗂 Xem lại họp tuần các tuần trước ›</a>${KHUNG_ND('Nội dung họp', 'biên bản dự thảo: nhân lực, báo cáo tuần, kế hoạch, chỉ đạo, kết luận · chỉ xem')}<div class="hang" style="gap:10px;flex-wrap:wrap;align-items:stretch">${cotDoi(a)}${cotDoi(b)}</div>
       <div class="the"><h2>Cảnh báo phối hợp</h2>${trung.map((x) => `<div class="mo">⚠ Cả hai đội cùng chọn ${esc(G.dvTen(x['Mã việc']))} · ${esc(x['Cụm'])} (có thể là phối hợp)</div>`).join('') || '<div class="mo">Không có việc trùng.</div>'}
         ${dangDo.map((r) => `<div class="mo">■ Đang dở chưa đội nào chọn tiếp: ${esc(r.viec)} · ${esc(r.kv)} (${esc(r.dangLam)})</div>`).join('')}
         ${tat.khKhongDoi.map((x) => `<div class="mo">? Chưa có đội phụ trách: ${esc(x['Nội dung'])}</div>`).join('')}</div>
@@ -316,6 +316,7 @@
       <div class="the"><h2>Trước khi duyệt (${ton.length})</h2>${ton.map((x) => `<div class="mo">• ${esc(x)}</div>`).join('') || '<div class="mo">Không còn mục tồn.</div>'}
       <div class="nhom-nut" style="margin-top:10px">${/Đã duyệt/.test(tt) ? '<button class="nut chinh" id="pdf">⬇ Biên bản (PDF)</button><button class="nut" id="xlsx">⬇ Excel</button><button class="nut" id="dinhChinh">Lập bản đính chính</button>'
         : `${tt === 'Đang họp' ? '<button class="nut nho" id="moKhoa">🔓 Mở lại để chỉnh</button>' : '<button class="nut nho" id="batDau">▶ Bắt đầu họp · khóa sửa tự do</button>'}<button class="nut" id="pdf">Xem trước biên bản</button><button class="nut" id="xlsx">⬇ Excel</button><button class="nut chinh" id="duyet">${tt === 'Đang chốt' ? 'Tiếp tục duyệt (lần trước gián đoạn)' : 'Duyệt kết thúc họp'}</button>`}</div></div>
+      <a class="nut rong" href="#/hop/xem" style="margin:8px 0">🗂 Xem lại họp tuần (mọi tuần, mẫu mới) ›</a>
       <div class="the"><h2>Biên bản các tuần</h2>${ds.map((x) => `<div class="hang" style="padding:4px 0"><span class="gian">${esc(x['Tiêu đề'] || x['Mã họp'])}${json(x['Bản chốt'], null) ? '' : ' <span class="mo">(mẫu cũ)</span>'}</span><button class="nut nho" data-bb="${esc(x['Mã họp'])}">PDF</button></div>`).join('') || '<div class="mo">Chưa có.</div>'}
       <div style="margin-top:8px"><a class="nut nho" href="#/hop/dotxuat">Họp đột xuất ›</a> <a class="nut nho" href="#/hop/cu">Màn họp mẫu cũ ›</a></div></div>`;
     const taoHop = async () => { if (h0) return; await API.goi('ghi', { imLang: true, bang: 'Hop', dong: { 'Mã họp': ph.ma, 'Loại': 'Họp nhà thầu tuần', 'Tiêu đề': `Họp nhà thầu tuần ${G.ngayVN(ph.hop)}`, 'Bắt đầu': ph.hop + ' 09:00', 'Địa điểm': 'Văn phòng cảnh quan', 'Người dự': 'Trưởng bộ phận, Mai Hòa Pháp, Phan Văn Thìn, Phạm Nhật Trường', 'Trạng thái': 'Chuẩn bị', 'Người lập': '' } }); };
@@ -344,11 +345,12 @@
 
   /* ---------- 7b. MẪU TUẦN (0.24): báo cáo tuần, kế hoạch tuần, nhắc nhở & chỉ đạo ---------- */
   /* 21/12: nội dung họp (cùng biên bản) — Trưởng bộ phận, Pháp, hai tổ trưởng cùng xem; chỉ Trưởng bộ phận thêm chỉ đạo, ghi kết luận */
-  async function veNoiDung(ifr, ph, a, b, tat) {
+  async function veNoiDung(ifr, ph, a, b, tat, dungLai) {
     if (!ifr) return;
     if (tat.mau === undefined) tat.mau = await mauTuan(ph, a, b).catch((e) => { console.warn(e); return null; });
     if (!tat.chiDao) tat.chiDao = await docChiDao(ph); const h0 = tat.hopRow; if (tat.ketLuan == null) tat.ketLuan = h0 ? h0['Quyết định'] || '' : '';
-    const rs = tat.bc.find((x) => x['Đội'] === RS); const snap0 = json(h0 && h0['Bản chốt'], null) || banChot(ph, a, b, tat, rs, h0);
+    const rs = tat.bc.find((x) => x['Đội'] === RS); const snap0 = (!dungLai && json(h0 && h0['Bản chốt'], null)) || Object.assign(banChot(ph, a, b, tat, rs, h0), dungLai ? { dungLai: true } : {});
+    if (dungLai) tat.snap = snap0;
     ifr.srcdoc = '<!doctype html><html lang="vi"><head><meta charset="utf-8"><style>body{margin:10px}@media(max-width:700px){body{font-size:12px}}</style></head><body>' + G.doiTenHien(bienBan(snap0)) + '</body></html>';
     const caoLai = () => { try { ifr.style.height = (ifr.contentDocument.documentElement.scrollHeight + 6) + 'px'; } catch (e) { /* bỏ qua */ } };
     ifr.onload = () => { caoLai(); setTimeout(caoLai, 400); setTimeout(caoLai, 1500); };
@@ -361,6 +363,33 @@
       const c = st.ndNho; const du = c && c.k === ph.ma && Date.now() - c.t < 120000 ? c.v : (st.ndNho = { k: ph.ma, t: Date.now(), v: lay() }).v; /* vẽ lại màn (chọn việc…) không tải lại 3 lần */
       const [a, b, tat] = await du; await veNoiDung(d.querySelector("#ndHop"), ph, a, b, tat); } catch (e) { console.warn(e); xong = false; st.ndNho = null; } const c = d.querySelector('#ndCho'); if (c) c.remove(); };
     d.addEventListener('toggle', () => { st.mo.ndHop = d.open; if (d.open) nap(); }); if (d.open) nap(); }
+
+  /* ---------- 7c. XEM LẠI HỌP TUẦN (21/12): mọi tuần, dựng lại theo mẫu mới từ dữ liệu thực tế; Trưởng bộ phận, Pháp, tổ trưởng cùng xem ---------- */
+  async function manXem() {
+    const m = G.khung('Xem lại họp tuần', 'Chọn tuần để xem nhân lực, báo cáo, kế hoạch, chỉ đạo · dựng lại từ dữ liệu thực tế theo mẫu mới', '#/hop');
+    const hop = (await G.doc('Hop', null, 400).catch(() => [])).filter((x) => x['Loại'] === 'Họp nhà thầu tuần' || /^HT\d{6}$/.test(x['Mã họp'] || ''));
+    const nay = G.phienHop(); const ma = new Set(hop.map((x) => x['Mã họp'])); ma.add(nay.ma);
+    for (let i = 1; i <= 8; i++) ma.add(G.phienHop(cn(nay.hop, -7 * i)).ma); // 8 tuần gần nhất, kể cả tuần không họp
+    const ds = [...ma].filter((x) => /^HT\d{6}$/.test(x)).sort().reverse();
+    m.innerHTML = `<div class="the"><label class="hang" style="gap:8px"><span class="gian"><b>Chọn tuần bất kỳ</b><div class="mo">chọn một ngày trong tuần họp</div></span><input type="date" id="chonNgay" value="${nay.hop}"></label></div>
+      <div class="the"><h2>Các tuần</h2>${ds.map((x) => { const ph = phienTuMa(x); const h = hop.find((y) => y['Mã họp'] === x); const tt = h ? h['Trạng thái'] : '';
+        return `<a class="hang" href="#/hop/xem/${x}" style="padding:8px 0;border-bottom:1px solid var(--vien2,#E7ECE6);text-decoration:none;color:inherit"><span class="gian"><b>Họp ${G.ngayVN(ph.hop)}</b><div class="mo">Báo cáo ${tenTuan(ph.baoCao)} · kế hoạch ${tenTuan(ph.keHoach)}</div></span>${tt ? `<span class="chip ${/Đã duyệt/.test(tt) ? 'xanh' : 'cam'}">${esc(tt.replace(' kết thúc', ''))}</span>` : '<span class="chip">Không có biên bản</span>'} ›</a>`; }).join('')}</div>`;
+    m.querySelector('#chonNgay').onchange = (e) => { if (e.target.value) location.hash = '#/hop/xem/' + G.phienHop(e.target.value).ma; };
+  }
+  async function manXemTuan(ma) {
+    const ph = phienTuMa(ma);
+    const m = G.khung('Họp tuần ' + G.ngayVN(ph.hop), `Báo cáo ${tenTuan(ph.baoCao)} · kế hoạch ${tenTuan(ph.keHoach)} · chỉ xem`, '#/hop/xem');
+    const [a, b, tat] = await Promise.all([tongHop(ph, DOI2[0]), tongHop(ph, DOI2[1]), tongHop(ph, '')]);
+    const h0 = tat.hopRow; const coKy = h0 && json(h0['Bản chốt'], null);
+    m.innerHTML = `<div class="the"><div class="nhom-nut"><a class="nut nho" href="#/hop/xem/${G.phienHop(cn(ph.hop, -7)).ma}">‹ Tuần trước</a>${ph.hop < G.phienHop().hop ? `<a class="nut nho" href="#/hop/xem/${G.phienHop(cn(ph.hop, 7)).ma}">Tuần sau ›</a>` : ''}
+        <button class="nut nho" id="pdf">PDF</button><button class="nut nho" id="xlsx">⬇ Excel</button>${coKy && laTBP() ? '<button class="nut nho" id="daKy">Bản đã duyệt (PDF)</button>' : ''}</div>
+        ${h0 ? `<div class="mo">Biên bản: ${esc(h0['Trạng thái'] || '')}</div>` : '<div class="mo">Tuần này không có biên bản họp · xem báo cáo, kế hoạch từ dữ liệu</div>'}</div>
+      <iframe id="ndHop" title="Nội dung họp" style="width:100%;border:1px solid #E1E8DE;border-radius:10px;min-height:420px;background:#fff"></iframe>`;
+    await veNoiDung(m.querySelector('#ndHop'), ph, a, b, tat, true);
+    m.querySelector('#pdf').onclick = () => chay(async () => { G.inA4('Họp tuần ' + ph.ma, bienBan(tat.snap)); });
+    m.querySelector('#xlsx').onclick = () => chay(async () => { G.xlsx('HopTuan_' + ph.ma + '_dungLai', G.excelHopTuan(tat.snap)); });
+    const dk = m.querySelector('#daKy'); if (dk) dk.onclick = () => chay(async () => { G.inA4('Biên bản họp ' + ph.ma, bienBan(coKy)); });
+  }
   async function mauTuan(ph, a, b) {
     if (!G.tuanBC) return null;
     const by = (f) => ({ [a.doi]: f(a), [b.doi]: f(b) });
@@ -373,7 +402,7 @@
   const LA_CD = /^Chỉ đạo họp/;
   async function docChiDao(ph) {
     const ds = await G.doc('NhacNho', null, 3000).catch(() => []);
-    return ds.filter((x) => LA_CD.test(x['Nguồn'] || '')).filter((x) => G.nnMo(x) || x['Nguồn'] === 'Chỉ đạo họp ' + ph.ma || String(x['Giờ đóng'] || '').slice(0, 10) >= ph.baoCao.tu)
+    return ds.filter((x) => LA_CD.test(x['Nguồn'] || '') && String(x['Ngày'] || '') <= ph.keHoach.den).filter((x) => G.nnMo(x) || x['Nguồn'] === 'Chỉ đạo họp ' + ph.ma || String(x['Giờ đóng'] || '').slice(0, 10) >= ph.baoCao.tu)
       .map((x) => ({ ma: x['Mã'], nd: x['Nội dung'], doi: x['Giao đội'] || '', nguoi: x['Người phụ trách'] || '', han: x['Hạn'] || '', ngay: x['Ngày'] || '', tuHop: String(x['Nguồn']).replace('Chỉ đạo họp ', ''),
         mo: G.nnMo(x), phanHoi: x['Phản hồi'] || '', ketQua: x['Xử lý'] || '', dong: x['Giờ đóng'] || '', tuan: Math.max(0, Math.floor((new Date(ph.hop) - new Date(x['Ngày'] || ph.hop)) / (7 * 864e5))) }));
   }
@@ -496,6 +525,7 @@
     let h = `<div style="display:flex;justify-content:space-between;border-bottom:3px solid #123524;padding-bottom:6px"><div><b>GreenLog · Bộ phận Cảnh Quan</b><h1>BIÊN BẢN HỌP NHÀ THẦU TUẦN · ${G.ngayVN(ph.hop)}</h1>
       <div class="mo">${esc((s.hop && s.hop.bd) ? G.gioVN(s.hop.bd) : G.ngayVN(ph.hop))} · ${esc((s.hop && s.hop.dd) || 'Văn phòng cảnh quan')}<br>Thành phần: Trưởng bộ phận Cảnh quan (chủ trì) · Nhà thầu PQC: Mai Hòa Pháp · Tổ trưởng: Phan Văn Thìn, Phạm Nhật Trường<br>
       Tuần báo cáo ${tenTuan(ph.baoCao)} · tuần kế hoạch ${tenTuan(ph.keHoach)}</div></div><div style="text-align:right">${du ? '<b>Đã duyệt</b>' : '<span class="du">DỰ THẢO</span>'}<div class="mo">${esc(s.ma)} · bản chốt ${esc(String(s.luc).slice(0, 16))}${s.dinhChinh ? '<br>Đính chính lần ' + s.dinhChinh.lan + ': ' + esc(s.dinhChinh.ly) : ''}</div></div></div>`;
+    if (s.dungLai) h += `<div style="background:#FFF4D6;border:1px solid #E3B341;padding:4px 8px;margin-top:6px">Dựng lại từ dữ liệu hiện tại theo mẫu mới, lúc ${esc(String(s.luc).slice(0, 16))}${s.trangThai && /Đã duyệt/.test(s.trangThai) ? ' · buổi họp này đã duyệt; số có thể khác bản đã ký nếu dữ liệu được sửa sau đó' : ''}.</div>`;
     if ((s.thieu || []).length) h += `<div style="background:#FCEBDD;padding:4px 8px;margin-top:6px">⚠ Nguồn tải lỗi / chạm giới hạn: ${esc(s.thieu.join(', '))} · số liệu liên quan chưa đủ, không phải bằng 0.</div>`;
     h += `<h2>I. NHÂN LỰC ${tenTuan(ph.baoCao)}</h2>${H.nl(M.bc.nl)}`;
     h += `<h2>II. BÁO CÁO CÔNG VIỆC TUẦN ${tenTuan(ph.baoCao)}</h2>`;
@@ -535,6 +565,7 @@
     if (ma === 'dotxuat' || ma === 'dxmoi' || /^dx-/.test(ma || '')) return truoc(ma, ma2);
     if (ma === 'doi') { const t = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent); return manDoi(t[2] || '', t[3]); }
     if (ma === 'phap') return manPhap(ma2);
+    if (ma === 'xem') return ma2 ? manXemTuan(ma2) : manXem();
     if (ma === 'baocao' || ma === 'kehoach') { const d = (laTBP() && DOI2.includes(ma2)) ? ma2 : doiToi(); if (d) return manDoi(d); }
     if (laTBP()) return manTBP(ma);
     if (laPhap()) return manPhap(ma);
