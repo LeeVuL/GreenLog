@@ -181,7 +181,9 @@
     const soChon = chonDS.length + (n.them || []).length;
     h += `<div class="the" style="margin-bottom:30px"><b>Tóm tắt:</b> ${soChon ? soChon + ' việc trong kế hoạch tuần tới' : 'Chưa chọn việc nào (gửi được: "Không có việc bổ sung")'} · ${canKT ? `<b style="color:#B4621E">còn ${canKT} mục cần kiểm tra</b>` : 'không có ngoại lệ'}${gtThieu.length ? ` · còn ${gtThieu.length} nội dung cần trả lời` : ''}
       ${choSua ? `<button class="nut chinh rong" id="gui" style="margin-top:8px">${bcDoi && bcDoi['Trạng thái'] === 'Đã gửi' ? 'Gửi lại báo cáo & kế hoạch' : 'Gửi báo cáo & kế hoạch'}</button>` : ''}</div>`;
+    h += KHUNG_ND('Nội dung họp toàn bộ (cả hai đội)', 'biên bản dự thảo, chạm để xem · chỉ xem');
     m.innerHTML = h;
+    ganNoiDung(m, ph, () => Promise.all([tongHop(ph, DOI2[0]), tongHop(ph, DOI2[1]), tongHop(ph, '')]));
     /* sự kiện */
     /* 0.23.7: chọn/bỏ chọn không nhảy lên đầu — vẽ lại qua G.taiLai (giữ vị trí cuộn, giữ mục đang mở) và dùng lại số liệu vừa tải */
     const ve = () => { luuNhap(doi, ph, n); st.dungLai = { k: ph.ma + '|' + doi, kq, mau: mauBC }; G.taiLai(); };
@@ -269,7 +271,8 @@
       <div>Chưa có ghi nhận: <b>${k.dong.filter((x) => x.tt === 'chuaGhi').length}</b> · ngoài kế hoạch: ${k.dong.filter((x) => x.tt === 'ngoaiKH').length} · phát sinh: ${k.phatSinh.length}</div>
       <div>Giải trình: ${(() => { const g = k.luuY.filter((x) => x.loai === 'giaiTrinh'); const ctk = json((k.bcDoi || {})['Chi tiết'], {}); return `${g.filter((x) => (ctk.phanHoi || {})[x.ma] || (x.traLoi && x.traLoi.nd)).length}/${g.length} đã trả lời`; })()}</div>
       <div style="margin-top:4px"><b>Kế hoạch tuần tới (${k.khMoi.length})</b>${khChon(k).map((x) => `<div class="mo">• ${esc(x)}</div>`).join('') || '<div class="mo">Chưa đăng ký</div>'}</div></div>`;
-    m.innerHTML = `<div class="hang" style="gap:10px;flex-wrap:wrap;align-items:stretch">${cotDoi(a)}${cotDoi(b)}</div>
+    if (st.mo.ndHop === undefined) st.mo.ndHop = true;
+    m.innerHTML = `${KHUNG_ND('Nội dung họp', 'biên bản dự thảo: nhân lực, báo cáo tuần, kế hoạch, chỉ đạo, kết luận · chỉ xem')}<div class="hang" style="gap:10px;flex-wrap:wrap;align-items:stretch">${cotDoi(a)}${cotDoi(b)}</div>
       <div class="the"><h2>Cảnh báo phối hợp</h2>${trung.map((x) => `<div class="mo">⚠ Cả hai đội cùng chọn ${esc(G.dvTen(x['Mã việc']))} · ${esc(x['Cụm'])} (có thể là phối hợp)</div>`).join('') || '<div class="mo">Không có việc trùng.</div>'}
         ${dangDo.map((r) => `<div class="mo">■ Đang dở chưa đội nào chọn tiếp: ${esc(r.viec)} · ${esc(r.kv)} (${esc(r.dangLam)})</div>`).join('')}
         ${tat.khKhongDoi.map((x) => `<div class="mo">? Chưa có đội phụ trách: ${esc(x['Nội dung'])}</div>`).join('')}</div>
@@ -279,6 +282,7 @@
         ${ton.length ? `<div class="canh-bao">Còn ${ton.length} mục tồn: ${ton.map(esc).join(' · ')}. Xác nhận sẽ trình kèm danh sách này, không ghi "đầy đủ".</div>` : ''}
         ${rs ? `<div class="mo">Đã xác nhận ${esc(String(rs['Giờ gửi']).slice(11, 16))} ${n5(String(rs['Giờ gửi']).slice(0, 10))} · ${esc(rs['Trạng thái'])}</div>` : ''}
         ${laPhap() || laTBP() ? `<button class="nut chinh rong" id="xn" style="margin-top:8px">${rs ? 'Xác nhận lại' : 'Xác nhận chung trình Trưởng bộ phận'}</button>` : ''}</div>`;
+    ganNoiDung(m, ph, async () => [a, b, tat]);
     const lay = G.form(m.querySelector('#f'), [{ k: 'gt', nhan: 'Giải trình của PQC', loai: 'mota', gt: ct.gt || '' }, { k: 'pb', nhan: 'Phân bổ nguồn lực', loai: 'mota', gt: ct.pb || '' }, { k: 'ph', nhan: 'Phương án phối hợp hai đội', loai: 'mota', gt: ct.ph || '' }, { k: 'dx', nhan: 'Đề xuất với Mövenpick', loai: 'mota', gt: ct.dx || '' }]);
     const xn = m.querySelector('#xn'); if (xn) xn.onclick = (e) => chay(async () => { const v = lay(); const xacNhan = {}; [a, b].forEach((k) => { xacNhan[k.doi] = k.bcDoi ? String(k.bcDoi['Giờ gửi']) : ''; });
       await API.goi('ghiNhieu', { bang: 'BaoCaoTuan', thay: ['Tuần', 'Đội'], dong: [{ 'Tuần': ph.baoCao.tu, 'Đội': RS, 'Mã họp': ph.ma, 'Trạng thái': ton.length ? 'Xác nhận kèm tồn' : 'Đã xác nhận', 'Người gửi': S.u.ten, 'Giờ gửi': API.bayGio(), 'Thay mặt': laPhap() ? '' : 'Rà soát PQC', 'Còn thiếu': String(ton.length), 'Chi tiết': JSON.stringify(Object.assign({}, v, { xacNhan, ton })) }] });
@@ -320,10 +324,7 @@
     const bd = m.querySelector('#batDau'); if (bd) bd.onclick = () => chay(async () => { await taoHop(); await API.goi('sua', { bang: 'Hop', khoa: { 'Mã họp': ph.ma }, doi: { 'Trạng thái': 'Đang họp', 'Giờ khóa': API.bayGio() } }); G.taiLai(); });
     const mk = m.querySelector('#moKhoa'); if (mk) mk.onclick = () => chay(async () => { await API.goi('sua', { bang: 'Hop', khoa: { 'Mã họp': ph.ma }, doi: { 'Trạng thái': 'Chuẩn bị', 'Giờ mở lại': API.bayGio() } }); G.taiLai(); });
     /* 21/12: hiện ngay nội dung họp trên màn (cùng nội dung biên bản), không phải bấm xem trước mới thấy */
-    try { const ifr = m.querySelector('#ndHop'); const snap0 = json(h0 && h0['Bản chốt'], null) || banChot(ph, a, b, tat, rs, h0);
-      ifr.srcdoc = '<!doctype html><html lang="vi"><head><meta charset="utf-8"><style>body{margin:10px}@media(max-width:700px){body{font-size:12px}}</style></head><body>' + G.doiTenHien(bienBan(snap0)) + '</body></html>';
-      const caoLai = () => { try { ifr.style.height = (ifr.contentDocument.documentElement.scrollHeight + 6) + 'px'; } catch (e) { /* bỏ qua */ } };
-      ifr.onload = () => { caoLai(); setTimeout(caoLai, 400); setTimeout(caoLai, 1500); }; } catch (e) { console.warn(e); }
+    veNoiDung(m.querySelector('#ndHop'), ph, a, b, tat).catch((e) => console.warn(e));
     const pdf = m.querySelector('#pdf'); if (pdf) pdf.onclick = () => chay(async () => { const snap = json(h0 && h0['Bản chốt'], null) || banChot(ph, a, b, tat, rs, h0); G.inA4('Biên bản họp ' + ph.ma, bienBan(snap)); });
     const xl = m.querySelector('#xlsx'); if (xl) xl.onclick = () => chay(async () => { const snap = json(h0 && h0['Bản chốt'], null) || banChot(ph, a, b, tat, rs, h0); G.xlsx('HopTuan_' + ph.ma, G.excelHopTuan(snap)); });
     const dy = m.querySelector('#duyet'); if (dy) dy.onclick = (e) => chay(async () => {
@@ -342,6 +343,24 @@
   }
 
   /* ---------- 7b. MẪU TUẦN (0.24): báo cáo tuần, kế hoạch tuần, nhắc nhở & chỉ đạo ---------- */
+  /* 21/12: nội dung họp (cùng biên bản) — Trưởng bộ phận, Pháp, hai tổ trưởng cùng xem; chỉ Trưởng bộ phận thêm chỉ đạo, ghi kết luận */
+  async function veNoiDung(ifr, ph, a, b, tat) {
+    if (!ifr) return;
+    if (tat.mau === undefined) tat.mau = await mauTuan(ph, a, b).catch((e) => { console.warn(e); return null; });
+    if (!tat.chiDao) tat.chiDao = await docChiDao(ph); const h0 = tat.hopRow; if (tat.ketLuan == null) tat.ketLuan = h0 ? h0['Quyết định'] || '' : '';
+    const rs = tat.bc.find((x) => x['Đội'] === RS); const snap0 = json(h0 && h0['Bản chốt'], null) || banChot(ph, a, b, tat, rs, h0);
+    ifr.srcdoc = '<!doctype html><html lang="vi"><head><meta charset="utf-8"><style>body{margin:10px}@media(max-width:700px){body{font-size:12px}}</style></head><body>' + G.doiTenHien(bienBan(snap0)) + '</body></html>';
+    const caoLai = () => { try { ifr.style.height = (ifr.contentDocument.documentElement.scrollHeight + 6) + 'px'; } catch (e) { /* bỏ qua */ } };
+    ifr.onload = () => { caoLai(); setTimeout(caoLai, 400); setTimeout(caoLai, 1500); };
+  }
+  const KHUNG_ND = (tieuDe, moTa) => `<details class="the" data-mo="ndHop" ${st.mo.ndHop ? 'open' : ''}><summary><b>📋 ${tieuDe}</b> <span class="mo">· ${moTa}</span></summary>
+    <iframe id="ndHop" title="Nội dung họp" style="width:100%;border:1px solid #E1E8DE;border-radius:10px;min-height:420px;background:#fff;margin-top:8px"></iframe><div class="mo" id="ndCho">Đang tải nội dung họp…</div></details>`;
+  /* mở khung thì mới tải (đỡ chậm màn đội) */
+  function ganNoiDung(m, ph, lay) { const d = m.querySelector('details[data-mo="ndHop"]'); if (!d) return; let xong = false;
+    const nap = async () => { if (xong) return; xong = true; try {
+      const c = st.ndNho; const du = c && c.k === ph.ma && Date.now() - c.t < 120000 ? c.v : (st.ndNho = { k: ph.ma, t: Date.now(), v: lay() }).v; /* vẽ lại màn (chọn việc…) không tải lại 3 lần */
+      const [a, b, tat] = await du; await veNoiDung(d.querySelector("#ndHop"), ph, a, b, tat); } catch (e) { console.warn(e); xong = false; st.ndNho = null; } const c = d.querySelector('#ndCho'); if (c) c.remove(); };
+    d.addEventListener('toggle', () => { st.mo.ndHop = d.open; if (d.open) nap(); }); if (d.open) nap(); }
   async function mauTuan(ph, a, b) {
     if (!G.tuanBC) return null;
     const by = (f) => ({ [a.doi]: f(a), [b.doi]: f(b) });
