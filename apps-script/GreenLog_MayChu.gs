@@ -545,7 +545,7 @@ const API = {
   'diemDanh.gui': function (u, r) { if (u.nhom === 'Quản lý nhà thầu') throw new Error('Anh Pháp chỉ tự điểm danh cho mình'); return ghiDD_(u, r); },
   'diemDanh.tuDiem': ddTuDiem_, 'diemDanh.huyTuDiem': ddHuyTuDiem_, 'diemDanh.duyet': ddDuyet_,
   'dinhKy.luu': dkLuu_, 'phieu.tao': phieuTao_, 'phieu.chuyen': phieuChuyen_,
-  'congNhan.duyet': cnDuyet_, 'congNhan.sua': cnSua_, 'danhMuc.lamMoi': dmLamMoi_, 'vanChuyen.gui': vcGui_, 'hoanTac': hoanTac_, 'thoiTiet': function () { return thoiTiet_(); },
+  'congNhan.duyet': cnDuyet_, 'congNhan.sua': cnSua_, 'danhMuc.lamMoi': dmLamMoi_, 'anh.boTrung': anhBoTrung_, 'vanChuyen.gui': vcGui_, 'hoanTac': hoanTac_, 'thoiTiet': function () { return thoiTiet_(); },
   'lienKet.tt': lkTrangThai_, 'lienKet.ma': lkMa_, 'lienKet.cho': lkCho_, 'ai.cay': aiCay_, 'ai.trieuChung': aiTrieuChung_, 'ai.troLy': aiTroLy_, 'ai.suKien': aiSuKien_, 'thuNghiem.tt': function (u) { return thuNghiemTT_(); }, 'sb.phien': sbPhien_, 'anh.luu': anhLuu_, 'push.dangKy': dangKyDay_, 'push.huy': huyDay_, 'push.caiDat': caiDatDay_, 'push.lichSu': lichSuDay_, 'push.thu': thuDay_, 'thuNghiem.chot': chotThuNghiem_, 'thuNghiem.dauKy': dauKyKho_,
 };
 
@@ -2283,6 +2283,17 @@ function caiLichSupabase() {
 }
 
 /* ---- ảnh: điện thoại gửi riêng từng ảnh (song song), máy chủ lưu Google Drive, trả mã ảnh ---- */
+/* 22/12: dọn ảnh bị tải trùng (một lần ghi phun/bón nhiều vị trí, mỗi vị trí tải lại cùng bộ ảnh).
+   Chỉ Trưởng bộ phận; chỉ file nằm trong thư mục ảnh GreenLog (thư mục tháng); chỉ chuyển vào Thùng rác (khôi phục được 30 ngày). */
+function anhBoTrung_(u, r) {
+  can_(u, 'homnay', 3); const goc = prop_('FOLDER_ANH'); const ds = [].concat(r.ids || []).slice(0, 200); const kq = { bo: 0, khongThay: 0, ngoai: 0, loi: [] };
+  ds.forEach(function (id) {
+    try { const f = DriveApp.getFileById(String(id)); if (f.isTrashed()) { kq.bo++; return; }
+      const ps = f.getParents(); let trong = false; while (ps.hasNext()) { const p = ps.next(); if (p.getId() === goc) trong = true; const pp = p.getParents(); while (pp.hasNext()) if (pp.next().getId() === goc) trong = true; }
+      if (!trong) { kq.ngoai++; return; } f.setTrashed(true); kq.bo++; }
+    catch (e) { kq.khongThay++; if (kq.loi.length < 5) kq.loi.push(String(id) + ': ' + e.message); } });
+  return kq;
+}
 function anhLuu_(u, r) {
   if (u.khach) throw new Error('Tài khoản khách chỉ được xem');
   return [].concat(r.anh || []).slice(0, 12).map(function (x) { return /^data:image/.test(x) ? luuAnh_(x, String(r.loai || 'anh').replace(/[^\w-]/g, '').slice(0, 30) || 'anh') : x; });

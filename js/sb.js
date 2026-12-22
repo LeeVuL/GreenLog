@@ -53,13 +53,18 @@
     } catch (e) { if (!e.sb) throw e; return traVe({ ok: false, loi: e.message }); }
   }
   /* ảnh mới: gửi riêng từng ảnh (4 ảnh cùng lúc) lên Drive, thay bằng mã ảnh */
+  /* 22/12: một lần ghi phun/bón nhiều vị trí gọi "ghi" từng dòng → trước đây mỗi dòng tải lại cùng bộ ảnh (130 vị trí × 5 ảnh = 650 file).
+     Nhớ ảnh đã tải trong 30 phút: cùng một ảnh (cùng nội dung) chỉ tải lên Drive một lần, các dòng sau dùng lại mã ảnh. */
+  const ANH_DA_TAI = new Map(); const ANH_LUC = new Map();
+  const donAnhCu = () => { const t = Date.now(); for (const [k, v] of ANH_LUC) if (t - v > 30 * 60000) { ANH_LUC.delete(k); ANH_DA_TAI.delete(k); } };
   async function taiAnh(api, token, obj, loai, chung) { /* 15/12: chung = Map dùng chung cho cả lần ghi nhiều dòng → một ảnh gắn cho nhiều người chỉ tải lên một lần */
+    donAnhCu(); chung = chung || ANH_DA_TAI;
     const ds = []; const gom = (v) => { if (typeof v === 'string' && /^data:image/.test(v)) ds.push(v); };
     Object.keys(obj || {}).forEach((k) => { const v = obj[k]; if (Array.isArray(v)) v.forEach(gom); else if (typeof v === 'string' && v.indexOf('data:image') >= 0) v.split(' | ').forEach(gom); });
     if (!ds.length) return obj;
     const ma = chung || new Map(); let i = 0;
     const tho = async () => { while (i < ds.length) { const x = ds[i++]; if (ma.has(x)) { while (ma.has(x) && ma.get(x) === null) await new Promise((r) => setTimeout(r, 150)); if (ma.has(x)) continue; } ma.set(x, null);
-      const j = await goiMay(api, { action: 'anh.luu', token, anh: [x], loai }); if (!j.ok) { ma.delete(x); throw Object.assign(new Error(j.loi || 'Không lưu được ảnh'), { sb: true }); } ma.set(x, j.data[0]); } };
+      const j = await goiMay(api, { action: 'anh.luu', token, anh: [x], loai }); if (!j.ok) { ma.delete(x); throw Object.assign(new Error(j.loi || 'Không lưu được ảnh'), { sb: true }); } ma.set(x, j.data[0]); if (ma === ANH_DA_TAI) ANH_LUC.set(x, Date.now()); } };
     await Promise.all([tho(), tho(), tho(), tho()]);
     const doi = (v) => (typeof v === 'string' && ma.has(v) ? ma.get(v) : v);
     const out = {}; Object.keys(obj).forEach((k) => { const v = obj[k];
