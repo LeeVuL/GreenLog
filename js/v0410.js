@@ -61,6 +61,7 @@
   const NGAN = { 'Trước': 'T', 'Hông': 'H', 'Sau': 'S' };
   G.luoiVT = function (goc, opt) {
     const st = opt.st;
+    if (opt.gopMat && st && (st.mat === 'Trước' || st.mat === 'Hông')) st.mat = 'Trước + hông';
     const daXong = (ma) => opt.trangThai(ma).cls === 'xong';
     const ve = () => {
       const ds = opt.ds; const cums = [...new Set(ds.map((v) => v.cum))];
@@ -79,7 +80,7 @@
       html += `<div class="chon boc">${cums.map((c) => `<button type="button" data-cum="${esc(c)}" class="${st.cum === c ? 'dang' : ''}">${esc(c)}${dem ? ` <small class="${conCum[c] ? '' : 'het'}">${conCum[c] ? 'còn ' + conCum[c] : '✓'}</small>` : ''}</button>`).join('')}</div>`;
       const hienLoc = (vs) => !dem || !st.loc || vs.some((v) => loai(v.ma) === st.loc);
       const nhieuMat = villa && trong.length > new Set(trong.map((v) => v.kv)).size;
-      if (opt.coMat !== false && nhieuMat) html += `<div class="buoc-nho">Chọn mặt · bấm villa nào thì chọn mặt đó của villa ấy · muốn chọn hết bấm "Chọn cả cụm"</div><div class="chon">${(trong.some((v) => G.mat(v.ten) === 'Hông') ? ['Cả 3', 'Trước', 'Hông', 'Sau'] : ['Cả 3', 'Trước', 'Sau']).map((x) => { const coH = trong.some((v) => G.mat(v.ten) === 'Hông'); const nhan = x; void coH; return `<button type="button" data-mat="${x}" class="${(st.mat || 'Cả 3') === x ? 'dang' : ''}">${nhan}</button>`; }).join('')}</div>`;
+      if (opt.coMat !== false && nhieuMat) html += `<div class="buoc-nho">Chọn mặt · bấm villa nào thì chọn mặt đó của villa ấy · muốn chọn hết bấm "Chọn cả cụm"</div><div class="chon">${(opt.gopMat && trong.some((v) => G.mat(v.ten) === 'Hông') ? ['Cả 3', 'Trước + hông', 'Sau'] : trong.some((v) => G.mat(v.ten) === 'Hông') ? ['Cả 3', 'Trước', 'Hông', 'Sau'] : ['Cả 3', 'Trước', 'Sau']).map((x) => { const nhan = opt.gopMat && x === 'Cả 3' ? 'Cả villa' : x; return `<button type="button" data-mat="${x}" class="${(st.mat || 'Cả 3') === x ? 'dang' : ''}">${nhan}</button>`; }).join('')}</div>`;
       html += `<div class="nhom-nut" style="margin:4px 0 8px"><button type="button" class="nut nho" id="caCum">Chọn cả cụm</button>${villa ? `<button type="button" class="nut nho ${st._day ? 'chinh' : ''}" id="chonDay">${st._day ? (st._dayTu ? `Chạm villa cuối dãy (từ V${G.soVilla(st._dayTu)})` : 'Chạm villa đầu dãy') : '↔ Chọn dãy villa'}</button>` : ''}<button type="button" class="nut nho" id="boCum">Bỏ chọn cụm</button></div>`;
       /* 0.18 (yêu cầu 4): chọn nhanh dãy villa đã hoàn tất: bấm "↔ Chọn dãy" → chạm villa đầu → chạm villa cuối */
       if (villa) {
@@ -105,7 +106,9 @@
       goc.querySelectorAll('[data-loc]').forEach((b) => { b.onclick = () => { st.loc = b.dataset.loc; ve(); }; });
       /* 03/12: chọn mặt chỉ đổi cách chọn (bấm villa nào thì chọn mặt đó của villa ấy), KHÔNG tự chọn cả cụm; muốn chọn hết thì bấm "Chọn cả cụm" */
       goc.querySelectorAll('[data-mat]').forEach((b) => { b.onclick = () => { const mat = b.dataset.mat; st.mat = mat; st._mat = mat === 'Cả 3' ? '' : mat; st._matTu = ''; ve(); }; });
-      const hopLe = (v) => !st._mat || !villa || G.mat(v.ten) === st._mat;
+      /* 0.25.5: việc định kỳ gộp mặt trước + hông (Trưởng bộ phận 25/12) */
+      const matCua = (v) => { const m = G.mat(v.ten); return opt.gopMat && (m === 'Trước' || m === 'Hông') ? 'Trước + hông' : m; };
+      const hopLe = (v) => !st._mat || !villa || matCua(v) === st._mat;
       goc.querySelector('#caCum').onclick = () => { const vs = trong.filter(hopLe).filter((v) => !st.chon.has(v.ma)); themChon(vs); ve(); };
       goc.querySelector('#boCum').onclick = () => { trong.forEach((v) => st.chon.delete(v.ma)); doi(); ve(); };
       const cd = goc.querySelector('#chonDay'); if (cd) cd.onclick = () => { st._day = !st._day; st._dayTu = ''; ve(); };

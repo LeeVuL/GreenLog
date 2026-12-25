@@ -1,4 +1,4 @@
-/* GreenLog 0.25.4 · 25/12/2026 · Villa khách đến + Villa riêng tư (Trưởng bộ phận đã duyệt thiết kế 25/12)
+/* GreenLog 0.25.5 · 25/12/2026 · Villa khách đến + Villa riêng tư (Trưởng bộ phận đã duyệt thiết kế 25/12)
    - Trưởng bộ phận tải danh sách "Arrivals: Detailed" (file PDF hoặc ảnh) → app gộp theo phòng, chỉ lấy villa 01–80 và Residences 2001–2031 số lẻ.
      Chỉ lưu: phòng, ngày đến, ngày đi, giờ đến, VIP. Không lưu tên khách, số đặt phòng, số khách.
    - Đội khu vực kiểm tra từng villa trước 12:00 (tải sau 10:00 cùng ngày thì hạn = 2 giờ sau khi xác nhận).
@@ -408,6 +408,25 @@
     const rtP = new Set(rt.map((x) => x['Phòng'])); const n = kd.ds.filter((x) => !rtP.has(x.p) && !kt[x.p]).length; el.textContent = n; el.classList.toggle('an', !n); } catch (e) { /* bỏ qua */ } }
   /* thử nghiệm đã chốt từ 20/12: bỏ mục "Chốt thử nghiệm" khỏi app (máy chủ, dữ liệu, bản sao lưu giữ nguyên) */
   delete G.man.thunghiem;
+
+  /* ---------- việc định kỳ: mặt trước và hông villa luôn đi cùng nhau (Trưởng bộ phận 25/12) ----------
+     Lưu tick định kỳ có mặt trước (hoặc hông) của villa mà thiếu mặt kia thì tự thêm mặt kia, trừ khi mặt kia đã xong trong kỳ. */
+  const banHong = (ma) => { const v = G.vt(ma); if (!v || !G.laVilla(v)) return null; const m = G.mat(v.ten); if (m !== 'Trước' && m !== 'Hông') return null;
+    const muon = m === 'Trước' ? 'Hông' : 'Trước'; const x = ((S.dm && S.dm.vitri) || []).find((y) => y.kv === v.kv && y.cum === v.cum && G.mat(y.ten) === muon); return x ? x.ma : null; };
+  G.dkBanHong = banHong;
+  const goiDK = API.goi;
+  API.goi = async (action, b) => {
+    if (action === 'dinhKy.luu' && b && b.viec && Array.isArray(b.ds) && b.ds.length) { try {
+      const co = new Set(b.ds.map((x) => x.vt)); const them = [];
+      const apDung = new Set(((G.dsVT && G.dsVT(b.viec)) || []).map((v) => v.ma));
+      b.ds.forEach((x) => { const p = banHong(x.vt); if (p && !co.has(p) && (!apDung.size || apDung.has(p))) { co.add(p); them.push({ x, p }); } });
+      if (them.length) { const ky = (S.dm && S.dm.ky && S.dm.ky.ten) || '';
+        const t = (await G.doc('TickDinhKy', { 'Mã việc': b.viec, 'Kỳ': ky }).catch(() => [])) || [];
+        const xong = new Set(t.filter((r) => /Xong/.test(r['Trạng thái'] || 'Xong')).map((r) => r['Mã vị trí']));
+        them.forEach(({ x, p }) => { if (b.trangThai !== 'Đang làm' && xong.has(p) && !x.lyDo) return; b.ds.push(Object.assign({}, x, { vt: p })); }); }
+    } catch (e) { /* lỗi thì lưu như người dùng chọn */ } }
+    return goiDK(action, b); };
+  Object.keys(goiDK).forEach((k) => { if (!(k in API.goi)) API.goi[k] = goiDK[k]; });
 
   const css = document.createElement('style');
   css.textContent = `.kd-vip{background:#fff8e1 !important;border-left:4px solid #f9a825 !important;color:#1f2a1f}.kd-rt{background:#ffebee !important;border-left:4px solid #e53935 !important;color:#1f2a1f}
