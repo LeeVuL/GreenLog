@@ -1,4 +1,4 @@
-/* GreenLog 0.25.0 · 25/12/2026 · Villa khách đến + Villa riêng tư (Trưởng bộ phận đã duyệt thiết kế 25/12)
+/* GreenLog 0.25.1 · 25/12/2026 · Villa khách đến + Villa riêng tư (Trưởng bộ phận đã duyệt thiết kế 25/12)
    - Trưởng bộ phận tải danh sách "Arrivals: Detailed" (file PDF hoặc ảnh) → app gộp theo phòng, chỉ lấy villa 01–80 và Residences 2001–2031 số lẻ.
      Chỉ lưu: phòng, ngày đến, ngày đi, giờ đến, VIP. Không lưu tên khách, số đặt phòng, số khách.
    - Đội khu vực kiểm tra từng villa trước 12:00 (tải sau 10:00 cùng ngày thì hạn = 2 giờ sau khi xác nhận).
@@ -29,7 +29,7 @@
 
   const MUC = [['sach', 'Lối đi, sân vườn sạch', 'không rác, không lá rụng'], ['co', 'Cỏ và bồn cây gọn', 'không cỏ dại, viền cắt gọn'],
     ['cay', 'Cây đẹp', 'không cành khô, lá vàng, hoa héo'], ['gon', 'Gọn gàng', 'không còn dụng cụ, vòi tưới, không đọng nước'],
-    ['ho', 'Hồ thủy sinh', 'nước trong, không rác, không lá nổi, cây thủy sinh gọn']];
+    ['ho', 'Hồ thủy sinh', 'không rác, không lá nổi, cây thủy sinh gọn']];
   const mucCua = (p) => MUC.filter((m) => m[0] !== 'ho' || coHo(p));
 
   /* ---------- đọc dữ liệu (nhớ ngắn) ---------- */
@@ -173,8 +173,8 @@
     const rtM = {}; rt.forEach((r) => { rtM[r['Phòng']] = r; });
     const tab = `<div class="chon" style="margin-bottom:10px">${[[hn(), 'Hôm nay'], [congNgay(hn(), 1), 'Ngày mai']].map(([d, t]) => `<a href="#/khachden/${d}" class="${d === ngay ? 'dang' : ''}" style="text-decoration:none;padding:6px 12px;border-radius:16px;border:1px solid var(--vien,#ddd);color:inherit;white-space:nowrap">${t}</a>`).join(' ')}
       <a href="#/riengtu" style="text-decoration:none;padding:6px 12px;border-radius:16px;border:1px solid #e53935;color:#c62828;white-space:nowrap">🔒 Villa riêng tư (${rt.length})</a></div>`;
-    const nutNhap = laTBP() ? `<div class="the"><b>Tải danh sách Arrivals</b><p class="mo" style="margin:4px 0 8px">File PDF xuất từ hệ thống đọc chính xác. Ảnh chụp do AI đọc, cần soát lại. Tải lại cùng ngày thì danh sách mới thay danh sách cũ.</p>
-      <div class="nhom-nut"><button class="nut chinh" id="kdPDF">📄 Tải file PDF</button><button class="nut" id="kdAnhB">📷 Ảnh chụp</button></div></div>` : '';
+    const nutNhap = laTBP() ? `<div class="the"><b>Tải danh sách Arrivals</b><p class="mo" style="margin:4px 0 8px">Chụp màn hình danh sách (Win+Shift+S) rồi bấm Ctrl+V ngay tại màn này. Ảnh do AI đọc, cần soát lại. File PDF đọc chính xác. Tải lại cùng ngày thì danh sách mới thay danh sách cũ.</p>
+      <div class="nhom-nut"><button class="nut chinh" id="kdPDF">📄 Tải file PDF</button><button class="nut" id="kdAnhB">📋 Dán ảnh chụp màn hình</button></div></div>` : '';
     if (!kd) { m.innerHTML = tab + nutNhap + G.trong(`Chưa có danh sách khách đến ngày ${vn(ngay)}`); ganNhap(m); return; }
     const luc = bayGio().slice(0, 16); const quaHan = ngay < hn() || (ngay === hn() && luc.slice(11) >= kd.han);
     const ds = kd.ds.slice().sort(thuTuHien);
@@ -194,7 +194,37 @@
     m.querySelectorAll('[data-rt]').forEach((b) => { b.onclick = () => { const x = ds.find((y) => y.p === b.dataset.rt); moThemRT({ p: x.p, den: x.di || '' }); }; });
     ganNhap(m);
   } };
-  function ganNhap(m) { const a = m.querySelector('#kdPDF'); if (a) a.onclick = () => moNhap('pdf'); const b = m.querySelector('#kdAnhB'); if (b) b.onclick = () => moNhap('anh'); }
+  function ganNhap(m) { const a = m.querySelector('#kdPDF'); if (a) a.onclick = () => moNhap('pdf'); const b = m.querySelector('#kdAnhB'); if (b) b.onclick = () => moDan(); }
+  /* dán ảnh chụp màn hình: Ctrl+V ngay trên màn Villa khách đến (Trưởng bộ phận) hoặc nút Dán; nhiều trang thì dán lần lượt rồi đọc 1 lần */
+  let DAN = null;
+  const layAnhDan = (e) => [...((e.clipboardData || {}).files || [])].filter((f) => /^image\//.test(f.type));
+  document.addEventListener('paste', (e) => { if (!/^#\/khachden/.test(location.hash) || !laTBP()) return; const fs = layAnhDan(e); if (!fs.length) return;
+    e.preventDefault(); e.stopPropagation(); chay(async () => { if (!DAN) moDan(); for (const f of fs) await DAN.them(f); }); }, true);
+  function moDan() {
+    if (DAN) return; const ds = [];
+    G.hop('📋 Dán ảnh danh sách khách đến', `<p class="mo" style="margin-top:0">Chụp màn hình danh sách (Win+Shift+S), rồi bấm <b>Ctrl+V</b>. Danh sách nhiều trang thì chụp và dán lần lượt từng trang, xong bấm <b>Đọc danh sách</b>.</p>
+      <div id="danO" style="border:2px dashed var(--vien,#bbb);border-radius:12px;padding:14px;text-align:center;min-height:90px"><div class="mo" id="danGoi">Chưa có ảnh · bấm Ctrl+V để dán</div><div class="luoi-anh" id="danLuoi"></div></div>
+      <div class="nhom-nut" style="margin-top:10px"><button type="button" class="nut" id="danNut">📋 Dán</button><button type="button" class="nut" id="danChon">🖼️ Chọn ảnh</button></div>
+      <button class="nut chinh rong" id="danDoc" style="margin-top:12px" disabled>🔎 Đọc danh sách</button><input type="file" accept="image/*" multiple class="an" id="danTep">`, (o, dong) => {
+      const ve = () => { o.querySelector('#danLuoi').innerHTML = ds.map((d, i) => `<div class="anh-nho"><img src="${d}" alt="Trang ${i + 1}"><button type="button" data-x="${i}">✕</button></div>`).join('');
+        o.querySelector('#danGoi').textContent = ds.length ? ds.length + ' ảnh · dán tiếp trang sau hoặc bấm Đọc danh sách' : 'Chưa có ảnh · bấm Ctrl+V để dán';
+        o.querySelector('#danDoc').disabled = !ds.length; o.querySelector('#danDoc').textContent = ds.length ? `🔎 Đọc danh sách (${ds.length} ảnh)` : '🔎 Đọc danh sách';
+        o.querySelectorAll('[data-x]').forEach((x) => { x.onclick = () => { ds.splice(+x.dataset.x, 1); ve(); }; }); };
+      DAN = { them: async (f) => { if (ds.length >= 8) return bao('Tối đa 8 ảnh mỗi lần', true); ds.push(await nenAnhLon(f)); ve(); } };
+      o.querySelector('#danNut').onclick = () => chay(async () => {
+        if (!navigator.clipboard || !navigator.clipboard.read) throw new Error('Trình duyệt này không cho dán bằng nút. Bấm Ctrl+V.');
+        let n = 0; for (const it of await navigator.clipboard.read()) { const t = it.types.find((x) => x.startsWith('image/')); if (t) { await DAN.them(new File([await it.getType(t)], 'dan.png', { type: t })); n++; } }
+        if (!n) throw new Error('Bộ nhớ tạm chưa có ảnh. Chụp màn hình (Win+Shift+S) rồi bấm lại.'); });
+      const tep = o.querySelector('#danTep'); o.querySelector('#danChon').onclick = () => tep.click();
+      tep.onchange = () => chay(async () => { for (const f of [...tep.files]) await DAN.them(f); tep.value = ''; });
+      o.querySelector('#danDoc').onclick = () => chay(async () => { bao('AI đang đọc ' + ds.length + ' ảnh, chờ khoảng 10–30 giây…');
+        const rows = await docAnhAI(ds.slice()); const g = G.kdGop(rows);
+        if (!g.ds.length) throw new Error(rows.length ? 'Ảnh không có villa 01–80 hay phòng 2001–2031 số lẻ nào' : 'AI không đọc được dòng nào. Chụp rõ hơn rồi dán lại.');
+        DAN = null; dong(); moXemLai({ ngay: g.ngay >= hn() ? g.ngay : hn(), ds: g.ds, nguon: 'Ảnh chụp màn hình (AI đọc)', ai: true }); }, o.querySelector('#danDoc'));
+      ve();
+    }, true);
+    const kt = setInterval(() => { if (!document.querySelector('.lop-phu #danO')) { clearInterval(kt); DAN = null; } }, 400);
+  }
 
   /* ---------- Villa riêng tư ---------- */
   function moThemRT(goi) {
@@ -286,7 +316,7 @@
   css.textContent = `.kd-vip{background:#fff8e1 !important;border-left:4px solid #f9a825 !important}.kd-rt{background:#ffebee !important;border-left:4px solid #e53935 !important}
     .kd-nghi{outline:2px dashed #fb8c00}.kd-dong{background:var(--nen2,#f6f7f6)}.kd-vipchip{background:#fff3c4;color:#8a6d00}
     .kd-muc{display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:10px;margin-bottom:6px;border-radius:10px;border:1px solid #c8e6c9;background:#f1f8e9;font:inherit;color:inherit}
-    .kd-muc.loi{border-color:#ef9a9a;background:#ffebee}.nut.cam{background:#ef6c00;color:#fff}
+    .kd-muc.loi{border-color:#ef9a9a;background:#ffebee}.kd-muc>.gian{flex:1;min-width:0}.kd-muc>small:last-child{white-space:nowrap;min-width:56px;text-align:right}.nut.cam{background:#ef6c00;color:#fff}
     @media (prefers-color-scheme: dark){.kd-vip{background:#3a3110 !important}.kd-rt{background:#3b1717 !important}.kd-muc{background:#1d2a1d;border-color:#2e4a2e}.kd-muc.loi{background:#3b1717;border-color:#7a2a2a}.kd-dong{background:#222}}`;
   document.head.appendChild(css);
 })();
