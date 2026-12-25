@@ -1,4 +1,4 @@
-/* GreenLog 0.25.2 · 25/12/2026 · Villa khách đến + Villa riêng tư (Trưởng bộ phận đã duyệt thiết kế 25/12)
+/* GreenLog 0.25.3 · 25/12/2026 · Villa khách đến + Villa riêng tư (Trưởng bộ phận đã duyệt thiết kế 25/12)
    - Trưởng bộ phận tải danh sách "Arrivals: Detailed" (file PDF hoặc ảnh) → app gộp theo phòng, chỉ lấy villa 01–80 và Residences 2001–2031 số lẻ.
      Chỉ lưu: phòng, ngày đến, ngày đi, giờ đến, VIP. Không lưu tên khách, số đặt phòng, số khách.
    - Đội khu vực kiểm tra từng villa trước 12:00 (tải sau 10:00 cùng ngày thì hạn = 2 giờ sau khi xác nhận).
@@ -349,12 +349,30 @@
     Object.values(kt).filter((x) => x['Kết quả'] === 'Có lỗi').forEach((x) => out.unshift({ ten: `🛎️ ${ngan(x['Phòng'])} khách đến: ${String(x['Lỗi'] || '').split(' | ').join(', ')}`, phu: `${String(x['Người ghi'] || '').split(' ').pop()} · ${String(x['Giờ ghi'] || '').slice(11, 16)}`, link: 'khachden' }));
   } catch (e) { /* bỏ qua */ } return out; };
 
+  /* ---------- thanh menu dưới: thêm "Khách đến" (sau Tổng quan) và "Lịch" (trước Thêm), nút ＋ vẫn ở giữa (Trưởng bộ phận duyệt 25/12) ---------- */
+  const thayMenu = () => S.u && (laTBP() || ['Tổ trưởng', 'Quản lý nhà thầu'].includes(S.u.nhom));
+  const kh0 = G.khung;
+  G.khung = function (...a) { const r = kh0.apply(this, a);
+    try { const nav = document.querySelector('nav.duoi'); if (!nav || nav.querySelector('.nv-kd') || !thayMenu()) return r;
+      const tuyen = location.hash.replace(/^#\/?/, '').split('/')[0]; const ds = nav.children; if (ds.length < 5) return r;
+      const muc = (k, ten, ic, cls) => { const x = document.createElement('a'); x.href = '#/' + k; x.className = cls + (tuyen === k ? ' dang' : ''); x.style.position = 'relative';
+        x.innerHTML = `<span class="bt">${G.ic(ic, 26)}</span>${esc(ten)}`; return x; };
+      const kd = muc('khachden', 'Khách đến', 'khach_den', 'nv-kd'); kd.insertAdjacentHTML('beforeend', '<span class="so-do an" id="soKD" style="position:absolute;top:2px;right:calc(50% - 22px)"></span>');
+      nav.insertBefore(kd, ds[1]); nav.insertBefore(muc('lich', 'Lịch', 'lich', 'nv-lich'), nav.lastElementChild);
+      nav.classList.add('nv7'); demKD(); } catch (e) { /* bỏ qua */ }
+    return r; };
+  async function demKD() { try { const [kd, kt, rt] = await Promise.all([docKD(hn()), docKT(hn()), G.kdRiengTu()]); const el = document.getElementById('soKD'); if (!el || !kd) return;
+    const rtP = new Set(rt.map((x) => x['Phòng'])); const n = kd.ds.filter((x) => !rtP.has(x.p) && !kt[x.p]).length; el.textContent = n; el.classList.toggle('an', !n); } catch (e) { /* bỏ qua */ } }
+  /* thử nghiệm đã chốt từ 20/12: bỏ mục "Chốt thử nghiệm" khỏi app (máy chủ, dữ liệu, bản sao lưu giữ nguyên) */
+  delete G.man.thunghiem;
+
   const css = document.createElement('style');
   css.textContent = `.kd-vip{background:#fff8e1 !important;border-left:4px solid #f9a825 !important;color:#1f2a1f}.kd-rt{background:#ffebee !important;border-left:4px solid #e53935 !important;color:#1f2a1f}
     .kd-nghi{outline:2px dashed #fb8c00}.kd-dong{background:rgba(0,0,0,.04)}.kd-vipchip{background:#fff3c4;color:#8a6d00}
     .kd-muc{padding:10px;margin-bottom:8px;border-radius:10px;border:1px solid var(--vien,#d9ded9);background:#fff;color:#1f2a1f}.kd-muc .mo{color:#5f6b5f}
     .kd-muc.ok{border-color:#81c784;background:#f1f8e9}.kd-muc.loi{border-color:#e57373;background:#ffebee}
     .kd-chon{display:flex;gap:8px;margin-top:8px}.kd-chon button{flex:1;padding:10px 6px;border-radius:10px;border:1px solid #c9d1c9;background:#fff;color:#1f2a1f;font:inherit;font-weight:600}
+    nav.duoi.nv7 a:not(.cong){font-size:10.5px;line-height:1.15;padding:6px 0 6px;min-width:0;min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px}nav.duoi.nv7 a.cong{width:58px;height:58px;margin-left:2px;margin-right:2px}#soKD{background:#e53935;color:#fff;border-radius:999px;font-size:10px;line-height:16px;min-width:16px;padding:0 4px;font-weight:700}#soKD.an{display:none}
     .kd-chon .kd-ok.dang{background:#2e7d32;border-color:#2e7d32;color:#fff}.kd-chon .kd-ko.dang{background:#c62828;border-color:#c62828;color:#fff}`;
   document.head.appendChild(css);
 })();
