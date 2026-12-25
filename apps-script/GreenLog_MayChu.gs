@@ -352,6 +352,9 @@ const TRANG_04 = {
   MayHong: ['Mã', 'Ngày báo', 'Máy', 'Lỗi', 'Ảnh', 'Người báo', 'Trạng thái', 'Thợ ngoài', 'Chi phí', 'Ngày xong', 'Số ngày nằm'],
   NghiNoiBo: ['Ngày', 'Người', 'Người ghi', 'Giờ ghi'],
   GopY: ['Mã', 'Giờ', 'Người', 'Vai', 'Màn', 'Tên màn', 'Nội dung', 'Ảnh', 'Thiết bị', 'Trạng thái', 'Ghi chú xử lý'],
+  KhachDen: ['Mã', 'Ngày đến', 'Danh sách', 'Số phòng', 'Nguồn', 'Hạn kiểm tra', 'Người nhập', 'Giờ nhập'], // 0.25.0
+  KhachDenKT: ['Mã', 'Ngày', 'Phòng', 'Kết quả', 'Lỗi', 'Ghi chú', 'Ảnh', 'Người ghi', 'Giờ ghi'],
+  VillaRiengTu: ['Mã', 'Phòng', 'Từ ngày', 'Đến ngày', 'Đến giờ', 'Ghi chú', 'Trạng thái', 'Người ghi', 'Giờ ghi', 'Người mở', 'Giờ mở'],
   DungCuLichSu: ['Mã', 'Ngày', 'Giờ', 'Mã DC', 'Tên', 'Loại', 'Người', 'Ảnh', 'Giá trị', 'Ghi chú'],
   TienDoViec: ['Mã', 'Ngày', 'Đội', 'Mã GV', 'Chuỗi', 'Nội dung', 'Vị trí', 'Bắt đầu', 'Tiến độ', 'Kết quả', 'Ảnh', 'Ghi chú', 'Người ghi'],
   CongKyLichSu: ['Năm', 'Kỳ', 'Phần', 'Từ', 'Đến', 'Công thực tế', 'Công hợp đồng', 'Công giám sát', 'Chênh lệch', 'Nguồn', 'Ghi chú', 'Người ghi', 'Giờ ghi'],
@@ -545,7 +548,7 @@ const API = {
   'diemDanh.gui': function (u, r) { if (u.nhom === 'Quản lý nhà thầu') throw new Error('Anh Pháp chỉ tự điểm danh cho mình'); return ghiDD_(u, r); },
   'diemDanh.tuDiem': ddTuDiem_, 'diemDanh.huyTuDiem': ddHuyTuDiem_, 'diemDanh.duyet': ddDuyet_,
   'dinhKy.luu': dkLuu_, 'phieu.tao': phieuTao_, 'phieu.chuyen': phieuChuyen_,
-  'congNhan.duyet': cnDuyet_, 'congNhan.sua': cnSua_, 'danhMuc.lamMoi': dmLamMoi_, 'anh.boTrung': anhBoTrung_, 'vanChuyen.gui': vcGui_, 'hoanTac': hoanTac_, 'thoiTiet': function () { return thoiTiet_(); },
+  'congNhan.duyet': cnDuyet_, 'congNhan.sua': cnSua_, 'danhMuc.lamMoi': dmLamMoi_, 'anh.boTrung': anhBoTrung_, 'ai.khachDen': aiKhachDen_, 'vanChuyen.gui': vcGui_, 'hoanTac': hoanTac_, 'thoiTiet': function () { return thoiTiet_(); },
   'lienKet.tt': lkTrangThai_, 'lienKet.ma': lkMa_, 'lienKet.cho': lkCho_, 'ai.cay': aiCay_, 'ai.trieuChung': aiTrieuChung_, 'ai.troLy': aiTroLy_, 'ai.suKien': aiSuKien_, 'thuNghiem.tt': function (u) { return thuNghiemTT_(); }, 'sb.phien': sbPhien_, 'anh.luu': anhLuu_, 'push.dangKy': dangKyDay_, 'push.huy': huyDay_, 'push.caiDat': caiDatDay_, 'push.lichSu': lichSuDay_, 'push.thu': thuDay_, 'thuNghiem.chot': chotThuNghiem_, 'thuNghiem.dauKy': dauKyKho_,
 };
 
@@ -1011,12 +1014,14 @@ function sauGhi_(u, bang, d) {
     if (bang === 'NhatKyPhunBon' && d['Cảnh báo pha']) guiNhom_('Trưởng bộ phận', '⚠️ Pha thuốc có cảnh báo tương kỵ (' + u.ten + '): ' + d['Cảnh báo pha'] + '\n📍 ' + d['Vị trí chi tiết'] + '\n' + link_('phunbon'));
     if (bang === 'BatThuong' && d['Mã điểm']) guiNhom_('Trưởng bộ phận', '🥀 Cây nội thất bất thường: ' + d['Tên cây'] + ' · ' + d['Tình trạng'] + ' (' + d['Mã điểm'] + ', ' + u.ten + ')\nTrả lời cách xử lý: ' + link_('nb/noithat'));
     if (bang === 'CanhBao') { const gc = d['Gửi cho'] || 'Trưởng bộ phận'; const tx = d['Nội dung'] + (d['Link'] ? '\n' + link_(d['Link']) : ''); if (gc === 'Trưởng bộ phận') guiNhom_(gc, '⚠️ ' + tx, false, 'canhbao'); else guiGiao_(gc, tx, false, 'canhbao'); } // 0.14.0: bất thường cần kiểm tra · 0.14.7: gửi đội/người (trả lại điểm danh)
+    kdSauGhi_(u, bang, d); // 0.25.0 villa khách đến, villa riêng tư
     if (bang === 'VuonRau' && d['Ngoài ngưỡng'] === 'Có') guiNhom_('Trưởng bộ phận', '⚠️ Vườn rau ' + d['Mã vườn'] + ': ' + d['Trường'] + ' = ' + d['Giá trị'] + ' (ngoài ngưỡng)');
   } catch (e) { console.error(e); }
 }
 function sauSua_(u, bang, khoa, doi) {
   try {
     if (bang === 'BatThuong' && doi['Trả lời của Trưởng bộ phận']) { const r = bang_(vh_(), 'BatThuong').filter(function (x) { return khop_(x, khoa); })[0]; if (r) guiTen_(r['Người báo'], '🥀 Trưởng bộ phận trả lời về ' + r['Tên cây'] + ' (' + r['Mã điểm'] + '): ' + doi['Trả lời của Trưởng bộ phận']); }
+    if (bang === 'VillaRiengTu' && doi['Trạng thái'] === 'Đã mở') { const r = bang_(vh_(), 'VillaRiengTu').filter(function (x) { return khop_(x, khoa); })[0]; if (r) kdGuiTatCa_('🔓 ' + kdTen_(r['Phòng']) + ' đã MỞ LẠI (khách không còn yêu cầu riêng tư). Làm việc bình thường.\n' + link_('riengtu')); }
     if (bang === 'DichHai' && /Báo xong/.test(doi['Trạng thái (Phát hiện/Đang xử lý/Báo xong/Đã duyệt)'] || '')) guiNhom_('Trưởng bộ phận', '🐛 Hồ sơ dịch hại ' + khoa['Mã DH'] + ' báo xong, chờ duyệt\n' + link_('dichhai'));
   } catch (e) { console.error(e); }
 }
@@ -1248,6 +1253,7 @@ Object.assign(BANG, {
   NghiNoiBo: ['homnay', 2], KubotaLuot: ['homnay', 2], KubotaChuyen: ['homnay', 2], DotMua: ['homnay', 2], DotMuaGhi: ['homnay', 2], // 0.4.3
   KhoVatTu: ['noibo', 2], KhoGiaoDich: ['noibo', 2], DungCu: ['noibo', 2], DungCuMuon: ['noibo', 2], KiemTraDC: ['noibo', 2], BaoTriPH: ['noibo', 2], MayHong: ['noibo', 2], // 0.4.6 Kho & tài sản
   SuaChuaMay: ['noibo', 2], LinhKienMay: ['noibo', 2], // 07/12 nâng cấp 05: hồ sơ sửa chữa, linh kiện máy
+  KhachDen: ['homnay', 3], KhachDenKT: ['homnay', 2], VillaRiengTu: ['homnay', 3], // 0.25.0
   GopY: ['phieu', 2], DungCuLichSu: ['noibo', 2], TienDoViec: ['homnay', 2], CongKyLichSu: ['homnay', 3], ChotNam: ['homnay', 3], // 0.4.7
   CayDacBiet: ['dinhky', 3], CayDacBietCS: ['dinhky', 2], // 0.4.9
   TangCa: ['diemdanh', 2], DieuNguoiTam: ['congnhan', 3], LichSuKhu: ['congnhan', 3], ChuKy: ['homnay', 1], // 0.4.10
@@ -1483,6 +1489,7 @@ function moiPhut() {
     if (luc(8, 30) && ngay === 18 && motLan_('dongKy')) guiNhom_('Trưởng bộ phận', '📅 Mai (19) chốt kỳ. Xem báo cáo, bảng công, bảng điểm nhà thầu.\n' + link_('baocao'));
     if (luc(7, 30) && motLan_('suKien')) nhacSuKien_();
     if (luc(9, 0) && motLan_('dichHai')) nhacDichHai_();
+    if (H >= 6 && H < 21 && M % 5 === 0) try { khachDenPhut_(phut, luc); } catch (e) { console.error(e); } // 0.25.0
     moiPhut04_(luc, thu);
   } catch (e) { console.error(e); }
 }
@@ -1572,6 +1579,7 @@ function baoCaoNgay_(hq, opt) {
     const vu = F.viec.filter(function (v) { return /^HN:DV17/.test(v.maNguon); })[0]; if (vu || F.vuonUom.ghi) L.push('• Vườn ươm cây bụi: ' + (vu ? vu.kl.chu : 'đã ghi'));
     [['DH01', 'nước sau xử lý'], ['DH02', 'tổng tưới']].forEach(function (m) { const x = F.nuoc[m[0]]; L.push('• ' + m[0] + ' (' + m[1] + '): ' + (x.dung == null ? 'chưa có số' : so(x.dung) + ' m³') + ' (hôm trước ' + (x.truoc == null ? '—' : so(x.truoc) + ' m³') + ')'); });
     khac('Đội khu vực').forEach(function (v) { L.push(dongV(v)); });
+    lay(function () { kdBaoCao_(hq).forEach(function (x) { L.push(x); }); }); // 0.25.0
     L.push('Đội cơ động'); const cd = khac('Đội cơ động'); if (!cd.length) L.push('• Không có kế hoạch ngày'); cd.forEach(function (v) { L.push(dongV(v)); });
     if (F.dinhKy.length) { L.push('Khối lượng định kỳ trong ngày'); F.dinhKy.forEach(function (x) { L.push('• ' + x.ten + ': ' + x.xN + ' vị trí' + (x.dN ? ' (+' + x.dN + ' đang làm)' : '') + (x.tong ? ' · lũy kế kỳ ' + x.lk + '/' + x.tong + ' (' + x.pt + '%)' : '')); }); }
     if (F.vanChuyen.tong) L.push('Vận chuyển: ' + F.vanChuyen.tong + ' chuyến (' + Object.keys(F.vanChuyen.theoLoai).map(function (k) { return F.vanChuyen.theoLoai[k] + ' ' + k.toLowerCase(); }).join(', ') + ')');
@@ -2368,6 +2376,96 @@ function quayVeSheet() {
   p.setProperty('VANHANH_ID_TRUOC_QUAY_VE', cu.getId()); p.setProperty('VANHANH_ID', moi.getId()); p.setProperty('SB_CHINH_THUC', '0');
   try { sbM_('gl_may_dat_chinh_thuc', { p_bat: false }); } catch (e) { /* bỏ qua */ }
   Logger.log('Đã quay về Google Sheet: ' + ds.length + ' trang, ' + n + ' dòng → ' + moi.getUrl()); return { url: moi.getUrl(), trang: ds.length, dong: n };
+}
+
+/* ====== 0.25.0 · 25/12/2026 · VILLA KHÁCH ĐẾN + VILLA RIÊNG TƯ (giống js/v25-khachden.js) ======
+   KhachDen: mỗi lần Trưởng bộ phận xác nhận danh sách = 1 dòng (Danh sách = JSON [{p, di, gio, vip}]); dòng mới nhất của ngày là hiện hành.
+   KhachDenKT: mỗi lần kiểm 1 phòng = 1 dòng; dòng mới nhất của (Ngày, Phòng) là hiện trạng.
+   VillaRiengTu: Đang riêng tư → Đã mở (Trưởng bộ phận mở) / Hết hạn (máy chủ, tới Đến ngày + Đến giờ). Không lưu tên khách. */
+function kdTen_(p) { p = String(p || ''); return p.charAt(0) === 'V' ? 'Villa ' + (+p.slice(1)) : 'Phòng ' + p; }
+function kdNgan_(p) { p = String(p || ''); return p.charAt(0) === 'V' ? 'V' + (+p.slice(1)) : p; }
+function kdVN_(d) { return d ? String(d).slice(8, 10) + '/' + String(d).slice(5, 7) : ''; }
+function kdGuiTatCa_(text, khan) { danhBa_().filter(function (x) { return x.nhom && x.nhom !== 'Khách'; }).forEach(function (x) { guiTin_(x, text, khan, 'riengtu'); }); }
+function kdDanhSach_(ngay) { const rows = bang_(vh_(), 'KhachDen').filter(function (x) { return x['Ngày đến'] === ngay; })
+    .sort(function (a, b) { return String(a['Giờ nhập'] || '').localeCompare(String(b['Giờ nhập'] || '')); });
+  const r = rows[rows.length - 1]; if (!r) return null; let ds = []; try { ds = JSON.parse(r['Danh sách'] || '[]'); } catch (e) { ds = []; }
+  return { r: r, ds: ds, han: r['Hạn kiểm tra'] || '12:00' }; }
+function kdKiem_(ngay) { const m = {}; bang_(vh_(), 'KhachDenKT').filter(function (x) { return x['Ngày'] === ngay; })
+  .sort(function (a, b) { return String(a['Giờ ghi'] || '').localeCompare(String(b['Giờ ghi'] || '')); }).forEach(function (x) { m[x['Phòng']] = x; }); return m; }
+function kdRiengTuDang_(luc) { luc = luc || Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm');
+  return bang_(vh_(), 'VillaRiengTu').filter(function (r) { return r['Trạng thái'] === 'Đang riêng tư' && String(r['Từ ngày'] || '') <= luc.slice(0, 10) && ((r['Đến ngày'] || '') + ' ' + (r['Đến giờ'] || '12:00')) > luc; }); }
+function kdThuTu_(a, b) { const s = function (p) { return String(p).charAt(0) === 'V' ? +String(p).slice(1) : +p; };
+  return ((b.vip ? 1 : 0) - (a.vip ? 1 : 0)) || ((a.gio || '99') < (b.gio || '99') ? -1 : (a.gio || '99') > (b.gio || '99') ? 1 : 0) || (s(a.p) - s(b.p)); }
+function kdDong_(x) { return (x.vip ? '⭐' : '') + kdNgan_(x.p) + (x.gio ? ' (' + x.gio + ')' : ''); }
+function kdSauGhi_(u, bang, d) {
+  if (bang === 'KhachDen') { let ds = []; try { ds = JSON.parse(d['Danh sách'] || '[]'); } catch (e) { ds = []; }
+    const rt = {}; kdRiengTuDang_().forEach(function (r) { rt[r['Phòng']] = 1; });
+    const lam = ds.filter(function (x) { return !rt[x.p]; }).sort(kdThuTu_); const kin = ds.filter(function (x) { return rt[x.p]; });
+    const homNay = d['Ngày đến'] === ngay_();
+    guiGiao_('Đội khu vực', '🛎️ KHÁCH ĐẾN ' + (homNay ? 'HÔM NAY ' : 'NGÀY ') + kdVN_(d['Ngày đến']) + ': ' + lam.length + ' phòng · kiểm tra vệ sinh, mỹ quan xong trước ' + (d['Hạn kiểm tra'] || '12:00')
+      + '\n' + lam.map(kdDong_).join(', ') + (kin.length ? '\n🔒 Riêng tư, không vào: ' + kin.map(function (x) { return kdNgan_(x.p); }).join(', ') : '') + '\n' + link_('khachden/' + d['Ngày đến']), false, 'khachden'); }
+  if (bang === 'VillaRiengTu' && d['Trạng thái'] === 'Đang riêng tư')
+    kdGuiTatCa_('🔒 ' + kdTen_(d['Phòng']) + ': KHÁCH YÊU CẦU RIÊNG TƯ TUYỆT ĐỐI.\nKhông làm việc, không đi ngang khu vực này đến ' + kdVN_(d['Đến ngày']) + ' ' + (d['Đến giờ'] || '12:00') + '.' + (d['Ghi chú'] ? '\n' + d['Ghi chú'] : '') + '\n' + link_('riengtu'));
+  if (bang === 'KhachDenKT' && d['Kết quả'] === 'Có lỗi')
+    guiNhom_('Trưởng bộ phận', '🛎️ ' + kdNgan_(d['Phòng']) + ' (khách đến ' + kdVN_(d['Ngày']) + ') chưa đạt: ' + String(d['Lỗi'] || '').split(' | ').join(', ') + (d['Ghi chú'] ? '\n' + d['Ghi chú'] : '') + ' · ' + u.ten + '\n' + link_('khachden/' + d['Ngày']), false, 'khachden');
+}
+/* 5 phút/lần từ 6h–21h: hết hạn riêng tư · 6h30 nhắc danh sách hôm nay · trước hạn 1 giờ nhắc villa chưa kiểm · tới hạn báo Trưởng bộ phận */
+function khachDenPhut_(phut, luc) {
+  const now = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'); const hn = now.slice(0, 10);
+  const tat = bang_(vh_(), 'VillaRiengTu');
+  tat.filter(function (r) { return r['Trạng thái'] === 'Đang riêng tư' && ((r['Đến ngày'] || '') + ' ' + (r['Đến giờ'] || '12:00')) <= now; }).forEach(function (r) {
+    const n = KHO_ === 'sb' ? sbCapNhat_('VillaRiengTu', function (x) { return x['Mã'] === r['Mã'] && x['Trạng thái'] === 'Đang riêng tư'; }, { 'Trạng thái': 'Hết hạn', 'Người mở': 'Máy chủ (hết hạn)', 'Giờ mở': bayGio_() })
+      : capNhat_(vh_().getSheetByName('VillaRiengTu'), function (x) { return x['Mã'] === r['Mã'] && x['Trạng thái'] === 'Đang riêng tư'; }, { 'Trạng thái': 'Hết hạn', 'Người mở': 'Máy chủ (hết hạn)', 'Giờ mở': bayGio_() });
+    if (n) kdGuiTatCa_('🔓 ' + kdTen_(r['Phòng']) + ' đã HẾT thời gian riêng tư (' + kdVN_(r['Đến ngày']) + ' ' + (r['Đến giờ'] || '12:00') + '). Làm việc bình thường, chú ý giữ yên tĩnh nếu khách còn ở.\n' + link_('riengtu'));
+  });
+  const dang = kdRiengTuDang_(now); const rt = {}; dang.forEach(function (r) { rt[r['Phòng']] = 1; });
+  if (luc(6, 30) && motLan_('kdSang')) {
+    if (dang.length) kdGuiTatCa_('🔒 Hôm nay KHÔNG làm việc, không đi ngang: ' + dang.map(function (r) { return kdNgan_(r['Phòng']) + ' (đến ' + kdVN_(r['Đến ngày']) + ' ' + (r['Đến giờ'] || '12:00') + ')'; }).join(', ') + '\n' + link_('riengtu'));
+    const kd0 = kdDanhSach_(hn); if (kd0) { const lam0 = kd0.ds.filter(function (x) { return !rt[x.p]; }).sort(kdThuTu_);
+      if (lam0.length) guiGiao_('Đội khu vực', '🛎️ Khách đến hôm nay: ' + lam0.length + ' phòng · kiểm tra xong trước ' + kd0.han + '\n' + lam0.map(kdDong_).join(', ') + '\n' + link_('khachden'), false, 'khachden'); } }
+  const kd = kdDanhSach_(hn); if (!kd) return;
+  const hp = (+kd.han.slice(0, 2)) * 60 + (+kd.han.slice(3, 5)); const kt = kdKiem_(hn);
+  const lam = kd.ds.filter(function (x) { return !rt[x.p]; }); const chua = lam.filter(function (x) { return !kt[x.p]; }).sort(kdThuTu_);
+  const nhap = String(kd.r['Giờ nhập'] || ''); const nhapPhut = nhap.slice(0, 10) === hn ? (+nhap.slice(11, 13)) * 60 + (+nhap.slice(14, 16)) : 0;
+  if (phut >= hp - 60 && phut < hp && nhapPhut < hp - 60 && chua.length && motLan_('kdNhac_' + kd.han))
+    guiGiao_('Đội khu vực', '⏰ Còn ' + (hp - phut) + ' phút tới hạn ' + kd.han + ': ' + chua.length + ' phòng khách đến chưa kiểm tra\n' + chua.map(kdDong_).join(', ') + '\n' + link_('khachden'), false, 'khachden');
+  if (phut >= hp && motLan_('kdHan_' + kd.han)) {
+    const loi = lam.filter(function (x) { return kt[x.p] && kt[x.p]['Kết quả'] === 'Có lỗi'; }); const dat = lam.filter(function (x) { return kt[x.p] && kt[x.p]['Kết quả'] === 'Đạt'; });
+    guiNhom_('Trưởng bộ phận', '🛎️ Tới hạn ' + kd.han + ' · villa khách đến hôm nay: đạt ' + dat.length + '/' + lam.length
+      + (loi.length ? '\n⚠️ Có lỗi: ' + loi.map(function (x) { return kdNgan_(x.p) + ' (' + String(kt[x.p]['Lỗi'] || '').split(' | ').join(', ') + ')'; }).join('; ') : '')
+      + (chua.length ? '\n❌ Chưa kiểm: ' + chua.map(kdDong_).join(', ') : '') + '\n' + link_('khachden'), false, 'khachden');
+    if (chua.length) guiGiao_('Đội khu vực', '❌ Đã quá hạn ' + kd.han + ': còn ' + chua.length + ' phòng khách đến chưa kiểm tra\n' + chua.map(kdDong_).join(', ') + '\n' + link_('khachden'), false, 'khachden');
+  }
+}
+/* báo cáo 8h: kết quả kiểm villa khách đến của ngày hq + villa đang riêng tư */
+function kdBaoCao_(hq) {
+  const out = []; const kd = kdDanhSach_(hq); const luc = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm');
+  const rtNgay = {}; bang_(vh_(), 'VillaRiengTu').filter(function (r) { return String(r['Từ ngày'] || '') <= hq && String(r['Đến ngày'] || '') >= hq && r['Trạng thái'] !== 'Đã mở'; }).forEach(function (r) { rtNgay[r['Phòng']] = 1; });
+  if (kd) { const kt = kdKiem_(hq); const lam = kd.ds.filter(function (x) { return !rtNgay[x.p]; });
+    const dat = lam.filter(function (x) { return kt[x.p] && kt[x.p]['Kết quả'] === 'Đạt'; }).length; const loi = lam.filter(function (x) { return kt[x.p] && kt[x.p]['Kết quả'] === 'Có lỗi'; });
+    const tre = lam.filter(function (x) { return kt[x.p] && String(kt[x.p]['Giờ ghi'] || '').slice(0, 16) > hq + ' ' + kd.han; }).length; const chua = lam.filter(function (x) { return !kt[x.p]; });
+    out.push('• Villa khách đến: ' + lam.length + ' phòng · đạt ' + dat + (loi.length ? ' · có lỗi ' + loi.length + ' (' + loi.map(function (x) { return kdNgan_(x.p) + ': ' + String(kt[x.p]['Lỗi'] || '').split(' | ').join(', '); }).join('; ') + ')' : '')
+      + (chua.length ? ' · chưa kiểm ' + chua.length + ' (' + chua.map(function (x) { return kdNgan_(x.p); }).join(', ') + ')' : '') + (tre ? ' · kiểm sau hạn ' + kd.han + ': ' + tre : '')); }
+  const dang = kdRiengTuDang_(luc); if (dang.length) out.push('• Villa riêng tư: ' + dang.map(function (r) { return kdNgan_(r['Phòng']) + ' (đến ' + kdVN_(r['Đến ngày']) + ')'; }).join(', '));
+  return out;
+}
+/* ảnh chụp danh sách Arrivals: Gemini chỉ trả số phòng, ngày đến, ngày đi, giờ đến, VIP — không lấy tên khách */
+function aiKhachDen_(u, r) {
+  can_(u, 'homnay', 3);
+  const key = prop_('GEMINI_KEY', true); if (!key) throw new Error('Chưa có mã Gemini để đọc ảnh. Dùng file PDF.');
+  const parts = [{ text: 'Ảnh là báo cáo "Arrivals: Detailed" của khách sạn (Opera). Mỗi dòng khách có cột Room No. (4 chữ số, ở đầu dòng), Arr. Date, Dep.Date (dd/mm/yy), dòng thứ hai có Arr. Time (HH:MM, có thể trống) và cột VIP (thường trống). '
+    + 'Một phòng có thể có nhiều dòng. Trả về JSON mảng, mỗi phần tử một dòng khách: {"phong":"0006","den":"25/12/26","di":"29/12/26","gio":"","vip":"","chac":true}. '
+    + 'Chỉ lấy số ở cột Room No., KHÔNG lấy số ở cột Last Room #, KHÔNG lấy tên khách, số đặt phòng hay số khách. chac=false nếu chữ mờ hoặc không chắc. Không bịa dòng không có trong ảnh.' }];
+  (r.anh || []).slice(0, 10).forEach(function (a) { const m = String(a).match(/^data:(image\/\w+);base64,(.+)$/); if (m) parts.push({ inline_data: { mime_type: m[1], data: m[2] } }); });
+  if (parts.length < 2) throw new Error('Chưa có ảnh');
+  const body = JSON.stringify({ contents: [{ parts: parts }], generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 8000 } });
+  const mau = [prop_('GEMINI_MODEL', true) || 'gemini-3.5-flash', 'gemini-3.5-flash', 'gemini-flash-latest'].filter(function (x, i, a) { return a.indexOf(x) === i; });
+  let res = null;
+  for (let i = 0; i < mau.length; i++) { res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + mau[i] + ':generateContent?key=' + key, { method: 'post', contentType: 'application/json', payload: body, muteHttpExceptions: true }); if (res.getResponseCode() < 400) break; }
+  if (res.getResponseCode() >= 400) throw new Error(res.getResponseCode() === 503 || res.getResponseCode() === 429 ? 'Gemini đang quá tải, thử lại sau ít phút hoặc dùng file PDF.' : 'Gemini lỗi ' + res.getResponseCode());
+  const t = ((((JSON.parse(res.getContentText()).candidates || [])[0] || {}).content || {}).parts || []).map(function (x) { return x.text || ''; }).join('');
+  let ds = []; try { ds = JSON.parse(t.replace(/^```json|```$/g, '').trim()); } catch (e) { throw new Error('AI trả kết quả không đọc được. Chụp lại rõ hơn hoặc dùng file PDF.'); }
+  return { dong: (Array.isArray(ds) ? ds : []).map(function (x) { return { phong: String(x.phong || ''), den: String(x.den || ''), di: String(x.di || ''), gio: String(x.gio || ''), vip: String(x.vip || ''), chac: x.chac !== false }; }) };
 }
 
 /* ====== TỔNG HỢP NGÀY DÙNG CHUNG — chép nguyên văn từ js/tonghop-ngay.js (giữ hai bản giống hệt) ====== */

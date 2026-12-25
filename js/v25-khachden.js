@@ -1,0 +1,292 @@
+/* GreenLog 0.25.0 · 25/12/2026 · Villa khách đến + Villa riêng tư (Trưởng bộ phận đã duyệt thiết kế 25/12)
+   - Trưởng bộ phận tải danh sách "Arrivals: Detailed" (file PDF hoặc ảnh) → app gộp theo phòng, chỉ lấy villa 01–80 và Residences 2001–2031 số lẻ.
+     Chỉ lưu: phòng, ngày đến, ngày đi, giờ đến, VIP. Không lưu tên khách, số đặt phòng, số khách.
+   - Đội khu vực kiểm tra từng villa trước 12:00 (tải sau 10:00 cùng ngày thì hạn = 2 giờ sau khi xác nhận).
+     Checklist vệ sinh – mỹ quan 4 mục, villa 01–24 thêm hồ thủy sinh. Mặc định đạt, bấm 1 nút; mục lỗi thì bấm vào mục đó. Ảnh không bắt buộc.
+   - Villa riêng tư: không làm việc, không đi ngang đến hạn (mặc định 12:00 ngày khách đi). Ai cũng xem được; app chặn ghi việc ở villa đó;
+     máy chủ báo khi bật, khi mở lại, khi hết hạn. */
+(function () {
+  const API = window.GL_API; const G = window.GL; if (!API || !G) return; const S = G.S; const { esc, chay, bao } = G;
+  Object.assign(API.BANG, { KhachDen: ['homnay', 3], KhachDenKT: ['homnay', 2], VillaRiengTu: ['homnay', 3] });
+  if (window.GL_SB_COT) Object.assign(window.GL_SB_COT, {
+    KhachDen: ['Mã', 'Ngày đến', 'Danh sách', 'Số phòng', 'Nguồn', 'Hạn kiểm tra', 'Người nhập', 'Giờ nhập'],
+    KhachDenKT: ['Mã', 'Ngày', 'Phòng', 'Kết quả', 'Lỗi', 'Ghi chú', 'Ảnh', 'Người ghi', 'Giờ ghi'],
+    VillaRiengTu: ['Mã', 'Phòng', 'Từ ngày', 'Đến ngày', 'Đến giờ', 'Ghi chú', 'Trạng thái', 'Người ghi', 'Giờ ghi', 'Người mở', 'Giờ mở'] });
+  const hn = () => API.ngay(); const bayGio = () => API.bayGio();
+  const laTBP = () => !!(G.laAnhVu && G.laAnhVu());
+  const duocKT = () => laTBP() || !!(S.u && S.u.doi === 'Đội khu vực' && S.u.nhom === 'Tổ trưởng');
+  const vn = (d) => (d ? String(d).slice(8, 10) + '/' + String(d).slice(5, 7) : '');
+  const congNgay = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return API.ngay(x); };
+
+  /* ---------- phòng ---------- */
+  const maPhong = (s) => { const n = +String(s == null ? '' : s).replace(/\D/g, ''); if (n >= 1 && n <= 80) return 'V' + String(n).padStart(2, '0'); if (n >= 2001 && n <= 2031 && n % 2) return String(n); return null; };
+  const laVilla = (p) => p && p[0] === 'V'; const soV = (p) => +String(p).slice(1);
+  const ngan = (p) => (laVilla(p) ? 'V' + soV(p) : p);
+  const tenP = (p) => (laVilla(p) ? 'Villa ' + soV(p) : 'Phòng ' + p);
+  const coHo = (p) => laVilla(p) && soV(p) <= 24;
+  const maVTCua = (p) => (laVilla(p) ? ((S.dm && S.dm.vitri) || []).filter((v) => v.kv === 'Villa ' + soV(p)).map((v) => v.ma) : []);
+  Object.assign(G, { kdMaPhong: maPhong, kdTenPhong: tenP });
+
+  const MUC = [['sach', 'Lối đi, sân vườn sạch', 'không rác, không lá rụng'], ['co', 'Cỏ và bồn cây gọn', 'không cỏ dại, viền cắt gọn'],
+    ['cay', 'Cây đẹp', 'không cành khô, lá vàng, hoa héo'], ['gon', 'Gọn gàng', 'không còn dụng cụ, vòi tưới, không đọng nước'],
+    ['ho', 'Hồ thủy sinh', 'nước trong, không rác, không lá nổi, cây thủy sinh gọn']];
+  const mucCua = (p) => MUC.filter((m) => m[0] !== 'ho' || coHo(p));
+
+  /* ---------- đọc dữ liệu (nhớ ngắn) ---------- */
+  const NHO = {};
+  const nho = async (k, f, ms, moi) => { const c = NHO[k]; if (!moi && c && Date.now() - c.t < (ms || 20000)) return c.v; const v = await f(); NHO[k] = { t: Date.now(), v }; return v; };
+  const quen = () => { Object.keys(NHO).forEach((k) => delete NHO[k]); };
+  const docKD = (ngay, moi) => nho('kd' + ngay, async () => { const rows = await G.doc('KhachDen', { 'Ngày đến': ngay }).catch(() => []);
+    const r = rows.sort((a, b) => String(a['Giờ nhập'] || '').localeCompare(String(b['Giờ nhập'] || ''))).pop(); if (!r) return null;
+    let ds = []; try { ds = JSON.parse(r['Danh sách'] || '[]'); } catch (e) { ds = []; }
+    return { r, ds, han: r['Hạn kiểm tra'] || '12:00' }; }, 20000, moi);
+  const docKT = (ngay, moi) => nho('kt' + ngay, async () => { const rows = await G.doc('KhachDenKT', { 'Ngày': ngay }).catch(() => []); const m = {};
+    rows.sort((a, b) => String(a['Giờ ghi'] || '').localeCompare(String(b['Giờ ghi'] || ''))).forEach((x) => { m[x['Phòng']] = x; }); return m; }, 15000, moi);
+  const docRT = (moi) => nho('rt', async () => G.doc('VillaRiengTu').catch(() => []), 30000, moi);
+  const hetLuc = (r) => (r['Đến ngày'] || '') + ' ' + (r['Đến giờ'] || '12:00');
+  const dangRT = (r, luc) => { luc = luc || bayGio().slice(0, 16); return r['Trạng thái'] === 'Đang riêng tư' && String(r['Từ ngày'] || '') <= luc.slice(0, 10) && hetLuc(r) > luc; };
+  G.kdRiengTu = async (moi) => (await docRT(moi)).filter((r) => dangRT(r));
+
+  /* ---------- đọc file PDF "Arrivals: Detailed" theo tọa độ chữ ---------- */
+  const reNgay = /^\d\d\/\d\d\/\d\d$/; const reGio = /^\d\d:\d\d$/;
+  const doiNgay = (s) => (reNgay.test(s || '') ? '20' + s.slice(6, 8) + '-' + s.slice(3, 5) + '-' + s.slice(0, 2) : '');
+  G.kdTachPDF = (pages) => { const out = [];
+    (pages || []).forEach((items) => {
+      const tieuDe = (k) => items.find((t) => t.s.trim() === k); const x = (k) => { const t = tieuDe(k); return t ? t.x : null; };
+      const td = tieuDe('Dep.Date'); if (!td) return; const xDen = x('Arr. Date'); const xDi = td.x; const xGio = x('Arr. Time'); const xVip = x('VIP');
+      const neo = items.filter((t) => /^\d{4}$/.test(t.s.trim()) && t.x < 25 && t.y < td.y - 20).sort((a, b) => b.y - a.y);
+      neo.forEach((r, i) => { const duoi = Math.max(i + 1 < neo.length ? neo[i + 1].y + 3 : -1e9, r.y - 26);
+        const trong = items.filter((t) => t !== r && t.y <= r.y + 3 && t.y > duoi);
+        const gan = (x0, re) => { if (x0 == null) return ''; const c = trong.filter((t) => re.test(t.s.trim()) && Math.abs(t.x - x0) < 20).sort((a, b) => Math.abs(a.x - x0) - Math.abs(b.x - x0)); return c[0] ? c[0].s.trim() : ''; };
+        out.push({ so: r.s.trim(), den: doiNgay(gan(xDen, reNgay)), di: doiNgay(gan(xDi, reNgay)), gio: gan(xGio, reGio), vip: gan(xVip, /\S/) }); });
+    });
+    return out; };
+  /* gộp nhiều dòng (mỗi người ở chung 1 dòng) thành 1 phòng; bỏ phòng ngoài phạm vi */
+  G.kdGop = (rows) => { const m = {}; const demNgay = {};
+    (rows || []).forEach((x) => { const p = maPhong(x.so); if (!p) return; if (x.den) demNgay[x.den] = (demNgay[x.den] || 0) + 1;
+      const o = m[p] || (m[p] = { p, di: '', gio: '', vip: '', nghi: false });
+      if (x.di && x.di > o.di) o.di = x.di; if (x.gio && (!o.gio || x.gio < o.gio)) o.gio = x.gio;
+      if (x.vip && String(o.vip).split(', ').indexOf(x.vip) < 0) o.vip = o.vip ? o.vip + ', ' + x.vip : x.vip; if (x.nghi) o.nghi = true; });
+    const ngay = Object.keys(demNgay).sort((a, b) => demNgay[b] - demNgay[a])[0] || '';
+    return { ngay, ds: Object.values(m).sort((a, b) => thuTuP(a.p) - thuTuP(b.p)) }; };
+  const thuTuP = (p) => (laVilla(p) ? soV(p) : +p);
+
+  let PDFJS = null;
+  const napPDF = async () => { if (PDFJS) return PDFJS; const goc = new URL('js/lib/', location.href).href;
+    PDFJS = await import(goc + 'pdf.min.mjs'); PDFJS.GlobalWorkerOptions.workerSrc = goc + 'pdf.worker.min.mjs'; return PDFJS; };
+  async function docPDF(file) {
+    const pdfjs = await napPDF(); const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise; const pages = []; const anh = [];
+    for (let i = 1; i <= doc.numPages; i++) { const pg = await doc.getPage(i); const tc = await pg.getTextContent();
+      pages.push(tc.items.filter((t) => t.str && t.str.trim()).map((t) => ({ s: t.str, x: t.transform[4], y: t.transform[5] }))); }
+    const rows = G.kdTachPDF(pages);
+    if (rows.length) return { rows, nguon: 'File PDF' };
+    /* PDF dạng ảnh (scan): vẽ từng trang thành ảnh rồi cho AI đọc */
+    for (let i = 1; i <= Math.min(doc.numPages, 10); i++) { const pg = await doc.getPage(i); const vp = pg.getViewport({ scale: 2 });
+      const cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height; await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise; anh.push(cv.toDataURL('image/jpeg', 0.85)); }
+    return { rows: await docAnhAI(anh), nguon: 'PDF dạng ảnh (AI đọc)', ai: true };
+  }
+  const nenAnhLon = (file) => new Promise((ok, loi) => { const r = new FileReader(); r.onerror = () => loi(new Error('Không đọc được ảnh'));
+    r.onload = () => { const img = new Image(); img.onerror = () => loi(new Error('Không mở được ảnh')); img.onload = () => { const k = Math.min(1, 2200 / Math.max(img.width, img.height));
+      const cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); ok(cv.toDataURL('image/jpeg', 0.85)); }; img.src = r.result; };
+    r.readAsDataURL(file); });
+  async function docAnhAI(anh) {
+    if (API.thu()) throw new Error('Bản chạy thử không có AI đọc ảnh. Dùng file PDF.');
+    const kq = await API.goi('ai.khachDen', { anh });
+    return ((kq && kq.dong) || []).map((x) => ({ so: x.phong, den: doiNgay(x.den) || x.den || '', di: doiNgay(x.di) || x.di || '', gio: reGio.test(x.gio || '') ? x.gio : '', vip: x.vip || '', nghi: x.chac === false }));
+  }
+
+  /* ---------- màn nhập: xem lại rồi xác nhận ---------- */
+  function hanKT(ngay) { if (ngay > hn()) return '12:00'; const d = new Date(Date.now() + 2 * 3600e3); const g = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    return d.getHours() >= 10 && g > '12:00' ? g : '12:00'; }
+  function moXemLai(goc) {
+    const st = { ngay: goc.ngay || hn(), ds: goc.ds.map((x) => Object.assign({}, x)), nguon: goc.nguon, ai: goc.ai };
+    G.hop('🛎️ Danh sách khách đến', '<div id="kdXL"></div>', (o, dong) => {
+      const ve = () => { const v = st.ds.filter((x) => laVilla(x.p)); const r = st.ds.filter((x) => !laVilla(x.p));
+        const dong1 = (x) => `<div class="hang kd-dong${x.vip ? ' kd-vip' : ''}${x.nghi ? ' kd-nghi' : ''}" style="gap:8px;padding:7px 8px;border-radius:8px;margin-bottom:4px">
+          <b style="min-width:58px">${x.vip ? '⭐ ' : ''}${esc(ngan(x.p))}</b><span class="gian mo" style="font-size:13px">${x.gio ? 'đến ' + esc(x.gio) + ' · ' : ''}${x.di ? 'đi ' + esc(vn(x.di)) : 'chưa rõ ngày đi'}${x.vip ? ' · VIP ' + esc(x.vip) : ''}${x.nghi ? ' · <b>AI chưa chắc, soát lại</b>' : ''}</span>
+          <button type="button" class="nut nho" data-x="${esc(x.p)}" aria-label="Bỏ ${esc(ngan(x.p))}">✕</button></div>`;
+        o.querySelector('#kdXL').innerHTML = `<p class="mo" style="margin-top:0">Nguồn: ${esc(st.nguon)}${st.ai ? ' · <b>AI đọc ảnh có thể sai, anh soát lại với danh sách gốc</b>' : ''}. Không lưu tên khách.</p>
+          <label class="buoc-nho">Ngày khách đến</label><input type="date" id="kdNgay" value="${esc(st.ngay)}" min="${hn()}">
+          <div class="buoc-nho" style="margin-top:10px">Villa (${v.length})</div>${v.map(dong1).join('') || '<p class="mo">Không có villa</p>'}
+          <div class="buoc-nho">Residences 2001–2031 số lẻ (${r.length})</div>${r.map(dong1).join('') || '<p class="mo">Không có phòng</p>'}
+          <div class="hang" style="gap:6px;margin-top:8px"><input id="kdThem" inputmode="numeric" placeholder="Thêm: số villa hoặc phòng" class="gian"><input id="kdThemDi" type="date" title="Ngày đi" style="max-width:150px"><button type="button" class="nut nho" id="kdThemB">＋</button></div>
+          <label class="hang" style="gap:6px;margin-top:6px"><input type="checkbox" id="kdThemVip"> VIP</label>
+          <p class="mo">Hạn kiểm tra: <b id="kdHan">${esc(hanKT(st.ngay))}</b>. Đội khu vực nhận tin ngay khi xác nhận.</p>
+          <button class="nut chinh rong" id="kdLuu">✅ Xác nhận ${st.ds.length} phòng · gửi Đội khu vực</button>`;
+        o.querySelectorAll('[data-x]').forEach((b) => { b.onclick = () => { st.ds = st.ds.filter((x) => x.p !== b.dataset.x); ve(); }; });
+        o.querySelector('#kdNgay').onchange = (e) => { st.ngay = e.target.value; o.querySelector('#kdHan').textContent = hanKT(st.ngay); };
+        o.querySelector('#kdThemB').onclick = () => { const p = maPhong(o.querySelector('#kdThem').value); if (!p) return bao('Chỉ nhận villa 1–80 hoặc phòng 2001–2031 số lẻ', true);
+          st.ds = st.ds.filter((x) => x.p !== p).concat([{ p, di: o.querySelector('#kdThemDi').value || '', gio: '', vip: o.querySelector('#kdThemVip').checked ? 'VIP' : '' }]).sort((a, b) => thuTuP(a.p) - thuTuP(b.p)); ve(); };
+        o.querySelector('#kdLuu').onclick = () => chay(async () => {
+          if (!st.ngay || st.ngay < hn()) throw new Error('Chọn ngày khách đến từ hôm nay trở đi'); if (!st.ds.length) throw new Error('Danh sách trống');
+          const ds = st.ds.map((x) => ({ p: x.p, di: x.di || '', gio: x.gio || '', vip: x.vip || '' }));
+          await API.goi('ghi', { bang: 'KhachDen', dong: { 'Mã': 'KD' + bayGio().replace(/\D/g, '').slice(2, 14), 'Ngày đến': st.ngay, 'Danh sách': JSON.stringify(ds), 'Số phòng': String(ds.length),
+            'Nguồn': st.nguon, 'Hạn kiểm tra': hanKT(st.ngay), 'Người nhập': S.u.ten, 'Giờ nhập': bayGio() } });
+          quen(); dong(); bao('Đã gửi danh sách ' + ds.length + ' phòng ngày ' + vn(st.ngay) + ' cho Đội khu vực'); location.hash = '#/khachden/' + st.ngay; G.taiLai(); }, o.querySelector('#kdLuu'));
+      };
+      ve();
+    }, true);
+  }
+  function moNhap(kieu) {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = kieu === 'pdf' ? 'application/pdf,.pdf' : 'image/*'; if (kieu !== 'pdf') inp.multiple = true;
+    inp.onchange = () => chay(async () => { const fs = [...inp.files]; if (!fs.length) return;
+      bao(kieu === 'pdf' ? 'Đang đọc file…' : 'AI đang đọc ảnh, chờ khoảng 10–30 giây…');
+      let kq;
+      if (kieu === 'pdf') kq = await docPDF(fs[0]);
+      else { const anh = []; for (const f of fs.slice(0, 8)) anh.push(await nenAnhLon(f)); kq = { rows: await docAnhAI(anh), nguon: 'Ảnh (AI đọc)', ai: true }; }
+      const g = G.kdGop(kq.rows);
+      if (!g.ds.length) throw new Error(kq.rows.length ? 'Danh sách không có villa 01–80 hay phòng 2001–2031 số lẻ nào' : 'Không đọc được dòng nào. Kiểm tra lại file hoặc ảnh.');
+      moXemLai({ ngay: g.ngay >= hn() ? g.ngay : hn(), ds: g.ds, nguon: kq.nguon, ai: kq.ai });
+    });
+    inp.click();
+  }
+
+  /* ---------- kiểm tra 1 villa ---------- */
+  function moKiemTra(ngay, x, cu) {
+    const loi = new Set(cu && cu['Kết quả'] === 'Có lỗi' ? String(cu['Lỗi'] || '').split(' | ').filter(Boolean) : []);
+    G.hop(`${x.vip ? '⭐ ' : ''}Kiểm tra ${tenP(x.p)}`, `<p class="mo" style="margin-top:0">${x.gio ? 'Khách đến ' + esc(x.gio) + ' · ' : ''}${x.di ? 'đi ' + esc(vn(x.di)) : ''}${x.vip ? ' · <b>VIP ' + esc(x.vip) + '</b>' : ''}</p>
+      <p class="mo">Tất cả đang <b>đạt</b>. Mục nào chưa đạt thì bấm vào mục đó.</p><div id="kdMuc"></div>
+      <div class="buoc-nho">Ghi chú (không bắt buộc)</div><textarea id="kdGC" rows="2" placeholder="Ví dụ: đã báo người xử lý cỏ phía sau">${esc((cu && cu['Ghi chú']) || '')}</textarea>
+      <div class="buoc-nho">Ảnh (không bắt buộc)</div><div id="kdAnh"></div>
+      <button class="nut chinh rong" id="kdLuuKT" style="margin-top:12px"></button>`, (o, dong) => {
+      const anh = G.oAnh(o.querySelector('#kdAnh'), { toiDa: 3 });
+      const ve = () => { o.querySelector('#kdMuc').innerHTML = mucCua(x.p).map((m) => { const l = loi.has(m[1]);
+        return `<button type="button" class="kd-muc${l ? ' loi' : ''}" data-m="${esc(m[1])}"><span>${l ? '❌' : '✅'}</span><span class="gian"><b>${esc(m[1])}</b><br><small class="mo">${esc(m[2])}</small></span><small>${l ? 'chưa đạt' : 'đạt'}</small></button>`; }).join('');
+        o.querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => { const k = b.dataset.m; if (loi.has(k)) loi.delete(k); else loi.add(k); ve(); }; });
+        const n = o.querySelector('#kdLuuKT'); n.textContent = loi.size ? `⚠️ Lưu: ${loi.size} mục chưa đạt` : '✅ Đạt'; n.classList.toggle('cam', !!loi.size); };
+      ve();
+      o.querySelector('#kdLuuKT').onclick = () => chay(async () => { const gc = o.querySelector('#kdGC').value.trim();
+        if (loi.size && !gc && !anh.ds().length) throw new Error('Có mục chưa đạt: ghi chú ngắn hoặc chụp ảnh để biết lỗi ở đâu');
+        await API.goi('ghi', { bang: 'KhachDenKT', dong: { 'Mã': 'KT' + bayGio().replace(/\D/g, '').slice(2, 14) + x.p, 'Ngày': ngay, 'Phòng': x.p, 'Kết quả': loi.size ? 'Có lỗi' : 'Đạt',
+          'Lỗi': [...loi].join(' | '), 'Ghi chú': gc, 'Ảnh': anh.ds(), 'Người ghi': S.u.ten, 'Giờ ghi': bayGio() } });
+        delete NHO['kt' + ngay]; dong(); bao(loi.size ? ngan(x.p) + ': đã ghi lỗi, Trưởng bộ phận nhận tin' : ngan(x.p) + ': đạt'); G.taiLai(); }, o.querySelector('#kdLuuKT'));
+    }, true);
+  }
+
+  /* ---------- màn Villa khách đến ---------- */
+  const thuTuHien = (a, b) => (!!b.vip - !!a.vip) || ((a.gio || '99') < (b.gio || '99') ? -1 : (a.gio || '99') > (b.gio || '99') ? 1 : 0) || (thuTuP(a.p) - thuTuP(b.p));
+  G.man.khachden = { ten: 'Villa khách đến', bt: '🛎️', an: true, fn: async (thamSo) => {
+    const ngay = /^\d{4}-\d\d-\d\d$/.test(thamSo || '') ? thamSo : hn();
+    const m = G.khung('Villa khách đến', `${G.ngayVN ? G.ngayVN(ngay) : vn(ngay)} · kiểm tra vệ sinh, mỹ quan`, '#/');
+    m.innerHTML = '<p class="mo">Đang tải…</p>';
+    const [kd, kt, rt, kdMai] = await Promise.all([docKD(ngay, true), docKT(ngay, true), G.kdRiengTu(true), ngay === hn() ? docKD(congNgay(ngay, 1)) : Promise.resolve(null)]);
+    const rtM = {}; rt.forEach((r) => { rtM[r['Phòng']] = r; });
+    const tab = `<div class="chon" style="margin-bottom:10px">${[[hn(), 'Hôm nay'], [congNgay(hn(), 1), 'Ngày mai']].map(([d, t]) => `<a href="#/khachden/${d}" class="${d === ngay ? 'dang' : ''}" style="text-decoration:none;padding:6px 12px;border-radius:16px;border:1px solid var(--vien,#ddd);color:inherit;white-space:nowrap">${t}</a>`).join(' ')}
+      <a href="#/riengtu" style="text-decoration:none;padding:6px 12px;border-radius:16px;border:1px solid #e53935;color:#c62828;white-space:nowrap">🔒 Villa riêng tư (${rt.length})</a></div>`;
+    const nutNhap = laTBP() ? `<div class="the"><b>Tải danh sách Arrivals</b><p class="mo" style="margin:4px 0 8px">File PDF xuất từ hệ thống đọc chính xác. Ảnh chụp do AI đọc, cần soát lại. Tải lại cùng ngày thì danh sách mới thay danh sách cũ.</p>
+      <div class="nhom-nut"><button class="nut chinh" id="kdPDF">📄 Tải file PDF</button><button class="nut" id="kdAnhB">📷 Ảnh chụp</button></div></div>` : '';
+    if (!kd) { m.innerHTML = tab + nutNhap + G.trong(`Chưa có danh sách khách đến ngày ${vn(ngay)}`); ganNhap(m); return; }
+    const luc = bayGio().slice(0, 16); const quaHan = ngay < hn() || (ngay === hn() && luc.slice(11) >= kd.han);
+    const ds = kd.ds.slice().sort(thuTuHien);
+    const lam = ds.filter((x) => !rtM[x.p]); const dat = lam.filter((x) => kt[x.p] && kt[x.p]['Kết quả'] === 'Đạt').length; const loi = lam.filter((x) => kt[x.p] && kt[x.p]['Kết quả'] === 'Có lỗi').length; const chua = lam.length - dat - loi;
+    const tongHop = `<div class="the"><div class="hang" style="flex-wrap:wrap;gap:6px"><b class="gian">${kd.ds.length} phòng khách đến ${vn(ngay)}</b><span class="chip ${quaHan && chua ? 'do' : 'cam'}">hạn ${esc(kd.han)}</span></div>
+      <div class="hang" style="gap:6px;flex-wrap:wrap;margin-top:6px"><span class="chip xanh">Đạt ${dat}</span><span class="chip ${loi ? 'do' : ''}">Có lỗi ${loi}</span><span class="chip ${chua ? 'cam' : ''}">Chưa kiểm ${chua}</span>${rt.length ? `<span class="chip">🔒 riêng tư ${ds.length - lam.length}</span>` : ''}</div>
+      <p class="mo" style="margin:6px 0 0">Nhập lúc ${esc(String(kd.r['Giờ nhập'] || '').slice(11, 16))} ${esc(vn(kd.r['Giờ nhập']))} · ${esc(kd.r['Nguồn'] || '')}${kdMai ? ` · <a href="#/khachden/${congNgay(ngay, 1)}">ngày mai ${kdMai.ds.length} phòng</a>` : ''}</p></div>`;
+    const the = (x) => { const r = rtM[x.p]; const k = kt[x.p];
+      const tt = r ? `<span class="chip do">🔒 riêng tư</span>` : k ? (k['Kết quả'] === 'Đạt' ? '<span class="chip xanh">✓ Đạt</span>' : '<span class="chip do">⚠️ Có lỗi</span>') : `<span class="chip ${quaHan ? 'do' : 'cam'}">${quaHan ? 'Quá hạn' : 'Chưa kiểm'}</span>`;
+      const phu = [x.gio ? 'đến ' + x.gio : '', x.di ? 'đi ' + vn(x.di) : '', x.vip ? 'VIP ' + x.vip : ''].filter(Boolean).join(' · ');
+      const ct = r ? `<div class="mo" style="color:#c62828">Không làm việc, không đi ngang đến ${esc(vn(r['Đến ngày']))} ${esc(r['Đến giờ'] || '12:00')}</div>`
+        : k ? `<div class="mo" style="font-size:12.5px">${esc(String(k['Người ghi'] || '').split(' ').pop())} · ${esc(String(k['Giờ ghi'] || '').slice(11, 16))}${k['Lỗi'] ? ' · ' + esc(String(k['Lỗi']).split(' | ').join(', ')) : ''}${k['Ghi chú'] ? ' · ' + esc(k['Ghi chú']) : ''}</div>` : '';
+      return `<div class="the kd-the${x.vip ? ' kd-vip' : ''}${r ? ' kd-rt' : ''}" style="margin-bottom:8px"><div class="hang" style="gap:8px"><b style="font-size:17px">${x.vip ? '⭐ ' : ''}${esc(ngan(x.p))}</b><span class="gian mo" style="font-size:13px">${esc(phu)}</span>${tt}</div>${ct}
+        <div class="nhom-nut" style="margin-top:6px">${!r && duocKT() && ngay <= congNgay(hn(), 1) ? `<button class="nut nho${k ? '' : ' chinh'}" data-kt="${esc(x.p)}">${k ? 'Kiểm lại' : 'Kiểm tra'}</button>` : ''}${laTBP() && !r ? `<button class="nut nho" data-rt="${esc(x.p)}">🔒 Riêng tư</button>` : ''}</div></div>`; };
+    m.innerHTML = tab + tongHop + ds.map(the).join('') + nutNhap;
+    m.querySelectorAll('[data-kt]').forEach((b) => { b.onclick = () => { const x = ds.find((y) => y.p === b.dataset.kt); moKiemTra(ngay, x, kt[x.p]); }; });
+    m.querySelectorAll('[data-rt]').forEach((b) => { b.onclick = () => { const x = ds.find((y) => y.p === b.dataset.rt); moThemRT({ p: x.p, den: x.di || '' }); }; });
+    ganNhap(m);
+  } };
+  function ganNhap(m) { const a = m.querySelector('#kdPDF'); if (a) a.onclick = () => moNhap('pdf'); const b = m.querySelector('#kdAnhB'); if (b) b.onclick = () => moNhap('anh'); }
+
+  /* ---------- Villa riêng tư ---------- */
+  function moThemRT(goi) {
+    goi = goi || {};
+    G.hop('🔒 Villa riêng tư', `<p class="mo" style="margin-top:0">Mọi người không làm việc, không đi ngang khu vực này đến hết hạn. App gửi tin cho tất cả và chặn ghi việc ở villa này.</p>
+      <div class="buoc-nho">Villa / phòng</div><input id="rtP" inputmode="numeric" placeholder="Ví dụ: 25 hoặc 2001" value="${esc(goi.p ? ngan(goi.p).replace(/^V/, '') : '')}">
+      <div class="hang" style="gap:8px;margin-top:8px"><div class="gian"><div class="buoc-nho">Đến ngày (ngày khách đi)</div><input type="date" id="rtDen" value="${esc(goi.den || '')}" min="${hn()}"></div>
+        <div style="max-width:120px"><div class="buoc-nho">Đến giờ</div><input type="time" id="rtGio" value="12:00"></div></div>
+      <div class="buoc-nho">Ghi chú (không bắt buộc)</div><input id="rtGC" placeholder="Ví dụ: khách yêu cầu riêng tư tuyệt đối">
+      <button class="nut chinh rong" id="rtLuu" style="margin-top:12px">🔒 Bật riêng tư · báo mọi người</button>`, (o, dong) => {
+      o.querySelector('#rtLuu').onclick = () => chay(async () => {
+        const p = maPhong(o.querySelector('#rtP').value); if (!p) throw new Error('Chỉ nhận villa 1–80 hoặc phòng 2001–2031 số lẻ');
+        const den = o.querySelector('#rtDen').value; const gio = o.querySelector('#rtGio').value || '12:00'; if (!den) throw new Error('Chọn ngày hết riêng tư (ngày khách đi)');
+        if (den + ' ' + gio <= bayGio().slice(0, 16)) throw new Error('Hạn phải sau thời điểm hiện tại');
+        if ((await G.kdRiengTu(true)).some((r) => r['Phòng'] === p)) throw new Error(ngan(p) + ' đang riêng tư rồi');
+        await API.goi('ghi', { bang: 'VillaRiengTu', dong: { 'Mã': 'RT' + bayGio().replace(/\D/g, '').slice(2, 14) + p, 'Phòng': p, 'Từ ngày': hn(), 'Đến ngày': den, 'Đến giờ': gio,
+          'Ghi chú': o.querySelector('#rtGC').value.trim(), 'Trạng thái': 'Đang riêng tư', 'Người ghi': S.u.ten, 'Giờ ghi': bayGio() } });
+        quen(); dong(); bao('🔒 ' + ngan(p) + ' riêng tư đến ' + vn(den) + ' ' + gio + ' · đã báo mọi người'); G.taiLai(); }, o.querySelector('#rtLuu'));
+    });
+  }
+  G.man.riengtu = { ten: 'Villa riêng tư', bt: '🔒', an: true, fn: async () => {
+    const m = G.khung('🔒 Villa riêng tư', 'Không làm việc, không đi ngang khu vực này', '#/khachden');
+    m.innerHTML = '<p class="mo">Đang tải…</p>';
+    const tat = await docRT(true); const luc = bayGio().slice(0, 16);
+    const dang = tat.filter((r) => dangRT(r, luc)).sort((a, b) => hetLuc(a).localeCompare(hetLuc(b)));
+    const tu7 = congNgay(hn(), -7); const xong = tat.filter((r) => !dangRT(r, luc) && String(r['Giờ mở'] || hetLuc(r)).slice(0, 10) >= tu7).sort((a, b) => hetLuc(b).localeCompare(hetLuc(a)));
+    const the = (r, d) => `<div class="the${d ? ' kd-rt' : ''}" style="margin-bottom:8px;${d ? '' : 'opacity:.65'}"><div class="hang" style="gap:8px"><b style="font-size:18px">${d ? '🔒' : '🔓'} ${esc(tenP(r['Phòng']))}</b><span class="gian"></span>
+        ${d ? `<span class="chip do">đến ${esc(vn(r['Đến ngày']))} ${esc(r['Đến giờ'] || '12:00')}</span>` : `<span class="chip">${r['Trạng thái'] === 'Đã mở' ? 'mở lại ' + esc(String(r['Giờ mở'] || '').slice(11, 16) + ' ' + vn(r['Giờ mở'])) : 'hết hạn ' + esc(vn(r['Đến ngày']))}</span>`}</div>
+        ${r['Ghi chú'] ? `<div class="mo">${esc(r['Ghi chú'])}</div>` : ''}<div class="mo" style="font-size:12px">Từ ${esc(vn(r['Từ ngày']))}</div>
+        ${d && laTBP() ? `<button class="nut nho" data-mo="${esc(r['Mã'])}" style="margin-top:6px">🔓 Mở lại ngay</button>` : ''}</div>`;
+    m.innerHTML = (laTBP() ? '<button class="nut chinh rong" id="rtThem" style="margin-bottom:10px">＋ Thêm villa riêng tư</button>' : '')
+      + (dang.length ? dang.map((r) => the(r, true)).join('') : G.trong('Hiện không có villa riêng tư'))
+      + (xong.length ? '<div class="buoc-nho" style="margin-top:14px">Đã mở lại trong 7 ngày qua</div>' + xong.map((r) => the(r, false)).join('') : '');
+    const t = m.querySelector('#rtThem'); if (t) t.onclick = () => moThemRT();
+    m.querySelectorAll('[data-mo]').forEach((b) => { b.onclick = () => chay(async () => { const r = dang.find((x) => x['Mã'] === b.dataset.mo);
+      if (!(await G.xacNhan('Mở lại ' + tenP(r['Phòng']) + ' và báo mọi người?'))) return;
+      await API.goi('sua', { bang: 'VillaRiengTu', khoa: { 'Mã': r['Mã'] }, doi: { 'Trạng thái': 'Đã mở', 'Người mở': S.u.ten, 'Giờ mở': bayGio() } });
+      quen(); bao('🔓 Đã mở lại ' + ngan(r['Phòng']) + ' · đã báo mọi người'); G.taiLai(); }, b); });
+  } };
+
+  /* lối vào trong "Tất cả chức năng" */
+  G.man._khachden = { ten: 'Villa khách đến', bt: '🛎️', nhom: 'Việc hằng ngày', ph: 'homnay', fn: () => { location.hash = '#/khachden'; } };
+  G.man._riengtu = { ten: 'Villa riêng tư', bt: '🔒', nhom: 'Việc hằng ngày', ph: 'homnay', fn: () => { location.hash = '#/riengtu'; } };
+
+  /* ---------- màn Hôm nay: thẻ riêng tư (mọi người) + thẻ khách đến (tổ trưởng Đội khu vực, Trưởng bộ phận) ---------- */
+  /* gắn sau khi màn chính (Hôm nay của mọi người, Tổng quan của Trưởng bộ phận) vẽ xong */
+  const sv = G.sauVe;
+  G.sauVe = (...a) => { const r = sv ? sv(...a) : undefined; if (!/^#?\/?$/.test(location.hash)) return r; theHomNay(); return r; };
+  async function theHomNay() { const r = undefined;
+    try { const nd = document.getElementById('noiDung'); if (!S.u || !nd || nd.querySelector('#kdHN')) return r;
+      const [rt, kd, kt] = await Promise.all([G.kdRiengTu(), docKD(hn()), docKT(hn())]); const nd2 = document.getElementById('noiDung'); if (!nd2 || nd2.querySelector('#kdHN')) return r;
+      let html = '';
+      if (rt.length) html += `<a class="the kd-rt" href="#/riengtu" style="display:block;color:inherit;text-decoration:none"><b>🔒 Không làm việc, không đi ngang</b><div style="margin-top:4px">${rt.map((x) => `<b>${esc(ngan(x['Phòng']))}</b> <small class="mo">đến ${esc(vn(x['Đến ngày']))} ${esc(x['Đến giờ'] || '12:00')}</small>`).join(' · ')}</div></a>`;
+      if (kd && (duocKT() || S.u.doi === 'Đội khu vực')) { const rtP = new Set(rt.map((x) => x['Phòng'])); const lam = kd.ds.filter((x) => !rtP.has(x.p)); const xong = lam.filter((x) => kt[x.p]).length; const vip = lam.filter((x) => x.vip).length;
+        const qh = bayGio().slice(11, 16) >= kd.han && xong < lam.length;
+        html += `<a class="the" href="#/khachden" style="display:flex;gap:12px;align-items:center;color:inherit;text-decoration:none"><span style="font-size:30px">🛎️</span><div class="gian"><b>Villa khách đến hôm nay: ${lam.length}</b>${vip ? ` <span class="chip kd-vipchip">⭐ VIP ${vip}</span>` : ''}
+          <div class="mo">Đã kiểm ${xong}/${lam.length} · hạn ${esc(kd.han)}</div></div><span class="chip ${xong >= lam.length ? 'xanh' : qh ? 'do' : 'cam'}">${xong >= lam.length ? 'Xong' : qh ? 'Quá hạn' : 'Còn ' + (lam.length - xong)}</span></a>`; }
+      if (html) nd2.insertAdjacentHTML('afterbegin', `<div id="kdHN">${html}</div>`);
+    } catch (e) { /* bỏ qua */ } return r; }
+
+  /* ---------- chặn ghi việc ở villa riêng tư (trừ Trưởng bộ phận; phiếu báo lỗi, dịch hại, bất thường vẫn ghi được) ---------- */
+  const KHONG_CHAN = ['Phieu', 'PhieuLichSu', 'DichHai', 'DichHaiCapNhat', 'BatThuong', 'KhachDen', 'KhachDenKT', 'VillaRiengTu', 'GopY', 'NhatKyThayDoi', 'CanhBao', 'ThongBaoLog'];
+  const vtBiChan = async () => { const rt = await G.kdRiengTu(); const m = {}; rt.forEach((r) => maVTCua(r['Phòng']).forEach((v) => { m[v] = r; })); return m; };
+  G.kdKiemVT = async (maVT) => { if (laTBP()) return null; const m = await vtBiChan(); const ds = String(maVT || '').split(/\s*[|,]\s*/).filter(Boolean); const r = ds.map((v) => m[v]).find(Boolean); return r || null; };
+  const goi = API.goi;
+  API.goi = async (action, b) => {
+    try { if ((action === 'ghi' || action === 'ghiNhieu') && b && !KHONG_CHAN.includes(b.bang) && S.u && !laTBP()) {
+      const ds = action === 'ghi' ? [b.dong] : (b.dong || []); const coVT = ds.filter((d) => d && d['Mã vị trí']);
+      if (coVT.length) { const m = await vtBiChan(); const trung = coVT.map((d) => String(d['Mã vị trí']).split(/\s*[|,]\s*/).map((v) => m[v]).find(Boolean)).find(Boolean);
+        if (trung) throw Object.assign(new Error(`🔒 ${tenP(trung['Phòng'])} đang riêng tư đến ${vn(trung['Đến ngày'])} ${trung['Đến giờ'] || '12:00'}: không làm việc, không ghi việc ở đây.`), { rt: true }); } }
+    } catch (e) { if (e.rt) throw e; }
+    return goi(action, b); };
+  Object.keys(goi).forEach((k) => { if (!(k in API.goi)) API.goi[k] = goi[k]; });
+  const cv = G.chonViTri;
+  if (cv) G.chonViTri = async (opt) => { const r = await cv(opt); try { if (!r || laTBP()) return r; const ds = r.nhieu || (r.ma ? String(r.ma).split(/\s*\|\s*/) : []); if (!ds.length) return r;
+    const m = await vtBiChan(); const bo = ds.filter((v) => m[v]); if (!bo.length) return r;
+    const con = ds.filter((v) => !m[v]); const ten = [...new Set(bo.map((v) => ngan(m[v]['Phòng'])))].join(', ');
+    bao(`🔒 ${ten} đang riêng tư, đã bỏ khỏi danh sách`, true); if (!con.length) return null;
+    const v0 = G.vt(con[0]) || {}; return Object.assign({}, r, { ma: con.join(' | '), nhieu: con, ten: con.length === 1 ? v0.ten : G.tenVT(con.join('|')), phu: con.length === 1 ? v0.kv : '', cum: v0.cum, kv: v0.kv, caNhom: false });
+  } catch (e) { return r; } };
+
+  /* ---------- chuông Trưởng bộ phận: villa kiểm có lỗi hôm nay ---------- */
+  const ch0 = G.dsChuong;
+  if (ch0) G.dsChuong = async () => { const out = await ch0(); try { if (!laTBP()) return out; const kt = await docKT(hn());
+    Object.values(kt).filter((x) => x['Kết quả'] === 'Có lỗi').forEach((x) => out.unshift({ ten: `🛎️ ${ngan(x['Phòng'])} khách đến: ${String(x['Lỗi'] || '').split(' | ').join(', ')}`, phu: `${String(x['Người ghi'] || '').split(' ').pop()} · ${String(x['Giờ ghi'] || '').slice(11, 16)}`, link: 'khachden' }));
+  } catch (e) { /* bỏ qua */ } return out; };
+
+  const css = document.createElement('style');
+  css.textContent = `.kd-vip{background:#fff8e1 !important;border-left:4px solid #f9a825 !important}.kd-rt{background:#ffebee !important;border-left:4px solid #e53935 !important}
+    .kd-nghi{outline:2px dashed #fb8c00}.kd-dong{background:var(--nen2,#f6f7f6)}.kd-vipchip{background:#fff3c4;color:#8a6d00}
+    .kd-muc{display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:10px;margin-bottom:6px;border-radius:10px;border:1px solid #c8e6c9;background:#f1f8e9;font:inherit;color:inherit}
+    .kd-muc.loi{border-color:#ef9a9a;background:#ffebee}.nut.cam{background:#ef6c00;color:#fff}
+    @media (prefers-color-scheme: dark){.kd-vip{background:#3a3110 !important}.kd-rt{background:#3b1717 !important}.kd-muc{background:#1d2a1d;border-color:#2e4a2e}.kd-muc.loi{background:#3b1717;border-color:#7a2a2a}.kd-dong{background:#222}}`;
+  document.head.appendChild(css);
+})();
