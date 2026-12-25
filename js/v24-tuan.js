@@ -158,7 +158,7 @@
       const theoMa = {}; ds.filter((x) => x['Mã việc']).forEach((x) => { (theoMa[x['Mã việc']] = theoMa[x['Mã việc']] || []).push(x); });
       Object.keys(theoMa).forEach((ma) => { let tong = 0; const noi = []; const kl = []; const nguon = [];
         theoMa[ma].forEach((x) => { const v = String(x['Mã vị trí'] || '').split('|').filter(Boolean); const n = v.length || (G.dsVT(ma) || []).filter((y) => y.cum === x['Cụm']).length; tong += n;
-          noi.push(v.length ? `${x['Cụm']}: ${v.length <= 6 ? v.map((m) => G.tenVT(m)).join(', ') : v.length + ' vị trí'}` : x['Cụm']); if (x['Khối lượng'] && !/^\d+ vị trí$/.test(x['Khối lượng'])) kl.push(x['Cụm'] + ': ' + x['Khối lượng']);
+          noi.push(v.length ? (window.laPublic_ && window.laPublic_(x['Cụm']) ? G.tomVT(v) : `${x['Cụm']}: ${v.length <= 6 ? v.map((m) => G.tenVT(m)).join(', ') : v.length + ' vị trí'}`) : G.doiTenHien(x['Cụm'])); /* 25/12: Khu công cộng ghi tên từng vị trí */ if (x['Khối lượng'] && !/^\d+ vị trí$/.test(x['Khối lượng'])) kl.push(x['Cụm'] + ': ' + x['Khối lượng']);
           if (/Tiếp tục/.test(x['Nguồn'] || '')) nguon.push(x['Cụm']); });
         rows.push({ viec: G.dvTen(ma), noi: esc(noi.join(' · ')), kl: `${tong} vị trí${kl.length ? '<br>' + esc(kl.join('; ')) : ''}`, gc: nguon.length ? esc(nguon.join(', ')) + ': chuyển từ tuần trước' : '' }); });
       ds.filter((x) => !x['Mã việc']).forEach((x) => rows.push({ viec: x['Nội dung'], noi: esc(String(x['Mã vị trí'] || '').split('|').filter(Boolean).map((m) => G.tenVT(m)).join(', ') || x['Cụm'] || '—'),

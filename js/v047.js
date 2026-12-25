@@ -471,7 +471,7 @@
     const chuoi = {}; ds.forEach((g) => { if (/^DK:|^HN:/.test(g['Mã nguồn'] || '')) return; const c = g['Chuỗi'] || g['Mã']; chuoi[c] = g; });
     Object.entries(chuoi).forEach(([c, g]) => { if (g['Trạng thái'] !== 'Làm một phần') return; const ma = 'LT:' + c; if (out.some((x) => x.ma === ma)) return;
       const bd = g['Bắt đầu'] || g['Ngày']; G._ltMap[ma] = { chuoi: c, bd, nguoi: String(g['Người'] || '').split(', ').filter(Boolean) };
-      out.push({ nhom: 2, nguon: '⏳ Làm tiếp', nd: g['Nội dung'], ma, vt: `${g['Vị trí'] ? g['Vị trí'] + ' · ' : ''}từ ${G.ngayVN(bd).slice(0, 5)}${g['Tiến độ'] ? ' · đã ~' + g['Tiến độ'] + '%' : ''}` }); });
+      out.push({ nhom: 2, nguon: '⏳ Làm tiếp', nd: g['Nội dung'], ma, vt: `${G.vtGV(g) ? G.vtGV(g) + ' · ' : ''}từ ${G.ngayVN(bd).slice(0, 5)}${g['Tiến độ'] ? ' · đã ~' + g['Tiến độ'] + '%' : ''}` }); });
   } catch (e) { console.warn(e); } return out; };
   const goi47b = API.goi;
   API.goi = async function (act, r, ...x) {
@@ -508,7 +508,7 @@
     const [gv, dd, du, ph, ps, tk] = await Promise.all([docM('GiaoViecNgay', { 'Ngày': ngay, 'Đội': doi }), docM('DiemDanh', { 'Ngày': ngay }), docM('DuyetCong', { 'Ngày': ngay }), docM('Phieu', {}, 2000).catch(() => []), docM('ViecPhatSinh', { 'Ngày': ngay }).catch(() => []), docM('TickDinhKy', { 'Ngày': ngay }).catch(() => [])]);
     const sang = dd.filter((r) => r['Đội'] === doi && r['Buổi'] === 'Sáng' && /Có mặt/.test(r[TT_DD] || '')).length; const chieu = dd.filter((r) => r['Đội'] === doi && r['Buổi'] === 'Chiều' && /Có mặt/.test(r[TT_DD] || '')).length;
     const phN = ph.filter((p) => p['Giao cho'] === doi && (String(p['Giờ tạo']).slice(0, 10) === ngay || String(p['Giờ xong'] || '').slice(0, 10) === ngay) && !gv.some((g) => g['Mã nguồn'] === 'P:' + p['Mã phiếu']));
-    const viec = gv.map((g) => ({ ten: g['Nội dung'], vt: g['Vị trí'] || '', ng: String(g['Người'] || '').split(', ').filter(Boolean).length, tt: g['Trạng thái'] || 'Chưa làm', ly: g['Lý do'] || '', pt: g['Tiến độ'], bd: g['Bắt đầu'] }))
+    const viec = gv.map((g) => ({ ten: g['Nội dung'], vt: G.vtGV(g) || '', ng: String(g['Người'] || '').split(', ').filter(Boolean).length, tt: g['Trạng thái'] || 'Chưa làm', ly: g['Lý do'] || '', pt: g['Tiến độ'], bd: g['Bắt đầu'] }))
       .concat(phN.map((p) => ({ ten: '📋 ' + (p['Mô tả'] || p['Loại lỗi'] || 'Phiếu'), vt: G.tenVT(p['Mã vị trí'], p['Vị trí khác']), ng: 0, tt: /Báo xong|Đã duyệt/.test(p['Trạng thái']) ? 'Xong' : /Đang/.test(p['Trạng thái']) ? 'Đang làm' : 'Chưa làm', ly: '' })))
       .concat(ps.filter((r) => r['Đội'] === doi || (S.u.doi === doi && r['Người ghi'] === S.u.ten)).map((r) => ({ ten: '➕ ' + (r['Mô tả'] || r['Loại việc']), vt: G.tenVT(r['Mã vị trí'], r['Vị trí khác']), ng: +r['Số người'] || 0, tt: r['Trạng thái'] === 'Xong' ? 'Xong' : 'Đang làm', ly: '' })));
     const anhTT = du.filter((r) => r['Đội'] === doi && r['Buổi'] === 'Sáng').flatMap((r) => API.dsAnh(r['Ảnh tập thể']));

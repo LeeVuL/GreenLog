@@ -26,16 +26,8 @@
   const nhomCua = (x) => (x.nhom != null ? x.nhom : 2);
 
   /* tóm tắt một tập vị trí theo cụm: "Villa 25 - 48 (cả cụm)" · "Villa 26, Villa 27" · "Hotel: 6 khu" */
-  G.tomVT = (ma, ds) => {
-    const goc = ds || S.dm.vitri; const chon = new Set(ma);
-    const cums = [...new Set(goc.filter((v) => chon.has(v.ma)).map((v) => v.cum))];
-    const khac = [...chon].filter((x) => !goc.some((v) => v.ma === x));
-    const t = cums.map((c) => { const tat = goc.filter((v) => v.cum === c); const n = tat.filter((v) => chon.has(v.ma)).length;
-      if (n === tat.length) return c + ' (cả cụm)';
-      const kv = [...new Set(tat.filter((v) => chon.has(v.ma)).map((v) => v.kv))];
-      return kv.length <= 3 ? kv.join(', ') : `${c}: ${kv.length} khu`; });
-    return t.concat(khac.map((x) => G.tenVT(x))).join(' · ');
-  };
+  G.tomVT = (ma, ds) => window.tomTatVT_(ma || [], ds || S.dm.vitri, (x) => G.tenVT(x)); /* 25/12: dùng chung với tổng hợp ngày — Khu công cộng ghi tên từng vị trí */
+  G.vtGV = (g) => { const m = String((g && g['Mã vị trí']) || '').split(/[|,]\s*/).filter(Boolean); return m.length ? G.tomVT(m) : G.doiTenHien(String((g && g['Vị trí']) || '')); };
 
   const goiYGoc = G.goiYNgay;
   G.goiYNgay = async (doi, ngay) => {
@@ -96,7 +88,7 @@
         ${ds2.map((x) => `<div class="dong-cham dn-dong" style="display:block" data-row="${ds.indexOf(x)}">${dongHTML(x, ds.indexOf(x))}</div>`).join('')}</div>`; };
     const nutGui = () => { const n = ds.filter((x) => st.chon[x.ma]).length; return `${n ? `Gửi kế hoạch · ${n} việc` : 'Gửi kế hoạch'}${gioNay() > '07:30' && !gv.length ? ' (đã quá 07:30)' : ''}`; };
     const daGuiHTML = () => (gv.length ? `<div class="the the-xanh"><b>Đã gửi kế hoạch ${esc(String(gv[0]['Giờ giao']).slice(11, 16))} · ${gv.length} việc</b><div class="mo">Chạm việc để xem người và vị trí</div>
-      ${gv.map((g) => `<div class="the-viec" data-xem="${esc(g['Mã'])}" style="margin:6px 0 0;cursor:pointer"><span class="gian"><b>${esc(g['Nội dung'])}</b><span class="mo">${esc([g['Vị trí'], String(g['Người'] || '').split(', ').filter(Boolean).length + ' người'].filter(Boolean).join(' · '))}</span></span>›</div>`).join('')}</div>` : '');
+      ${gv.map((g) => `<div class="the-viec" data-xem="${esc(g['Mã'])}" style="margin:6px 0 0;cursor:pointer"><span class="gian"><b>${esc(g['Nội dung'])}</b><span class="mo">${esc([G.vtGV(g), String(g['Người'] || '').split(', ').filter(Boolean).length + ' người'].filter(Boolean).join(' · '))}</span></span>›</div>`).join('')}</div>` : '');
 
     const ddS = dc.find((x) => x['Đội'] === doi); const daDuyet = ddS && ddS['Khóa'] === 'Có';
     m.innerHTML = `<div class="the ${daDuyet ? 'the-xanh' : daDD ? 'the-mo' : 'the-do'}"><div class="buoc"><span>1</span>Điểm danh sáng + ảnh tập thể</div>${daDD ? `<p style="margin:0"><b>${daDuyet ? '✓ Trưởng bộ phận đã duyệt' : '✓ Đã gửi · chờ Trưởng bộ phận duyệt'}</b></p><p class="mo" style="margin:4px 0 0">${cm.length} người có mặt · gửi lúc ${esc(String(ddS['Giờ gửi'] || '').slice(11, 16))}${daDuyet ? '' : ' · cần sửa thì bấm Điểm danh'}</p>${daDuyet ? '' : '<a class="nut nho" href="#/diemdanh" data-dd-bdn="1" style="margin-top:6px">Xem, sửa điểm danh</a>'}` : '<a class="nut chinh rong" href="#/diemdanh" data-dd-bdn="1">Điểm danh ngay</a>'}</div>
@@ -127,7 +119,7 @@
       if (b.dataset.xem != null) { const g = gv.find((y) => y['Mã'] === b.dataset.xem); if (!g) return;
         const ng = String(g['Người'] || '').split(', ').filter(Boolean);
         G.hop(g['Nội dung'], `<div class="mo">${esc(g['Nguồn'] || '')} · giao ${esc(String(g['Giờ giao']).slice(11, 16))} · ${esc(g['Trạng thái'] || '')}</div>
-          ${g['Vị trí'] ? `<p><b>📍 Vị trí:</b> ${esc(g['Vị trí'])}</p>` : ''}<p><b>👥 Người (${ng.length}):</b></p>
+          ${G.vtGV(g) ? `<p><b>📍 Vị trí:</b> ${esc(G.vtGV(g))}</p>` : ''}<p><b>👥 Người (${ng.length}):</b></p>
           <div class="chon boc">${ng.map((t) => `<span class="chip">${esc(t)}</span>`).join('')}</div>`); }
     });
     m.querySelector('#themViec').onclick = async () => { const t = await G.hoi('Việc thêm hôm nay'); if (t) { const x = { nhom: 2, nguon: 'Tổ trưởng thêm', nd: t, ma: G.ma('GV') }; st.them.push(x); st.chon[x.ma] = new Set(); G.taiLai(); } };

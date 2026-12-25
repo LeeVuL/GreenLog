@@ -89,7 +89,7 @@
       const luu = g['Trạng thái'] === 'Xong' ? 'xong' : g['Trạng thái'] === 'Đang làm' ? 'dang' : 'chua';
       const t = luu === 'xong' ? 'xong' : suy || luu;
       if (!thuCong && suy && suy !== luu) API.goi('sua', { bang: 'GiaoViecNgay', khoa: { 'Mã': g['Mã'] }, doi: { 'Trạng thái': suy === 'xong' ? 'Xong' : 'Đang làm', 'Giờ cập nhật': API.bayGio() } }).catch(() => {});
-      out.push({ tt2: true, ten: g['Nội dung'], ma: g['Mã'], tt: t, link, thuCong, maViec: ma, con: g._con || [], tien, phu: [rutGon(g['Vị trí']), tien, nguoi ? nguoi + ' người' : ''].filter(Boolean).join(' · ') });
+      out.push({ tt2: true, ten: g['Nội dung'], ma: g['Mã'], tt: t, link, thuCong, maViec: ma, con: g._con || [], tien, phu: [rutGon(G.vtGV(g)), tien, nguoi ? nguoi + ' người' : ''].filter(Boolean).join(' · ') });
     }
     return out;
   };
@@ -104,7 +104,7 @@
     m.querySelectorAll('.dong-tt').forEach((el) => { const x = viec.find((y) => y.ma === el.dataset.mo); if (!x) return;
       el.onclick = (e) => { if (e.target.closest('button')) return; if (x.link) { location.hash = '#/' + x.link; return; }
         const g = gv.find((y) => y['Mã'] === x.ma); const ng = String(g['Người'] || '').split(', ').filter(Boolean);
-        G.hop(g['Nội dung'], `${g['Vị trí'] ? `<p><b>📍 Vị trí:</b> ${esc(g['Vị trí'])}</p>` : ''}<p><b>👥 Người (${ng.length}):</b></p><div class="chon boc">${ng.map((t) => `<span class="chip">${esc(t)}</span>`).join('')}</div>`); }; });
+        G.hop(g['Nội dung'], `${G.vtGV(g) ? `<p><b>📍 Vị trí:</b> ${esc(G.vtGV(g))}</p>` : ''}<p><b>👥 Người (${ng.length}):</b></p><div class="chon boc">${ng.map((t) => `<span class="chip">${esc(t)}</span>`).join('')}</div>`); }; });
     m.querySelectorAll('[data-ghi]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); location.hash = '#/' + b.dataset.ghi; }; });
     m.querySelectorAll('[data-tt]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); const x = viec.find((y) => y.ma === b.dataset.tt);
       chay(async () => { await API.goi('sua', { bang: 'GiaoViecNgay', khoa: { 'Mã': x.ma }, doi: { 'Trạng thái': x.tt === 'dang' ? 'Xong' : 'Đang làm', 'Giờ cập nhật': API.bayGio() } }); G.taiLai(); }, b); }; });

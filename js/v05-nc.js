@@ -209,7 +209,7 @@
       if (loai === 'P') { const p = (d.Phieu || []).find((x) => x['Mã phiếu'] === ma); return p ? ds(p['Ảnh sau']).concat(ds(p['Ảnh xong']), rieng) : rieng; }
       return rieng; };
     const gv = cua('GiaoViecNgay').filter(theoDoi);
-    const viec = gv.map((g) => { const tt = g['Trạng thái'] || 'Chưa làm'; return { ten: g['Nội dung'] || '', vt: g['Vị trí'] || '', tt, doi: g['Đội'] || '', anh: tt === 'Chưa làm' ? '' : chon(nguon(g)) }; });
+    const viec = gv.map((g) => { const tt = g['Trạng thái'] || 'Chưa làm'; return { ten: g['Nội dung'] || '', vt: G.vtGV(g) || '', tt, doi: g['Đội'] || '', anh: tt === 'Chưa làm' ? '' : chon(nguon(g)) }; });
     // phiếu không nằm trong kế hoạch ngày, việc phát sinh
     (d.Phieu || []).filter((p) => (!doi || p['Giao cho'] === doi) && [String(p['Giờ xong'] || p['Giờ báo xong'] || '').slice(0, 10)].includes(ngay) && !gv.some((g) => g['Mã nguồn'] === 'P:' + p['Mã phiếu']))
       .forEach((p) => viec.push({ ten: '📋 ' + (p['Mô tả'] || p['Loại lỗi'] || 'Phiếu'), vt: G.tenVT ? G.tenVT(p['Mã vị trí'], p['Vị trí khác']) : '', tt: 'Xong', doi: p['Giao cho'] || '', anh: chon(ds(p['Ảnh sau']).concat(ds(p['Ảnh xong']))) }));

@@ -2526,9 +2526,25 @@ function tongHopNgay_(D, ngay, C) {
   };
   F.viec = gv.map(function (r) { var kl = KL(r); var tt = kl.tuDong || r['Trạng thái'] || 'Chưa làm';
     var nguoi = String(r['Người'] || '').split(/\s*,\s*/).filter(String);
-    return { ma: r['Mã'], doi: r['Đội'], ten: r['Nội dung'] || '', nguon: String(r['Mã nguồn'] || '').split(':')[0], maNguon: r['Mã nguồn'] || '', viTri: r['Vị trí'] || '', nguoi: nguoi,
+    return { ma: r['Mã'], doi: r['Đội'], ten: r['Nội dung'] || '', nguon: String(r['Mã nguồn'] || '').split(':')[0], maNguon: r['Mã nguồn'] || '', viTri: (function () { var m = String(r['Mã vị trí'] || '').split(/[|,]\s*/).filter(Boolean); return m.length ? tomTatVT_(m, C.vitri, tenVT) : tenHien_(r['Vị trí']); })(), nguoi: nguoi,
       trangThai: tt, lyDo: tt === 'Xong' ? '' : (r['Lý do'] === 'Khác' ? 'lý do: khác (chưa ghi rõ)' : (r['Lý do'] || '')), kl: kl }; });
   F.keHoach = { tong: F.viec.length, xong: F.viec.filter(function (v) { return v.trangThai === 'Xong'; }).length };
   return F;
 }
 if (typeof window !== 'undefined') window.tongHopNgay_ = tongHopNgay_;
+
+/* 25/12: tóm tắt nơi làm từ mã vị trí (dùng chung app + máy chủ): Khu công cộng liệt kê tên từng vị trí đã chọn; cụm khác giữ cách cũ (≤3 khu ghi tên, nhiều hơn ghi số khu) */
+function laPublic_(c) { return /^public$/i.test(String(c || '').trim()); }
+function tenCum_(c) { return laPublic_(c) ? 'Khu công cộng' : c; }
+function tenHien_(s) { return String(s == null ? '' : s).replace(/\bPublic\b/g, 'Khu công cộng'); }
+function tomTatVT_(ma, goc, tenKhac) {
+  var chon = {}; (ma || []).forEach(function (m) { chon[m] = 1; }); goc = goc || [];
+  var cums = []; goc.forEach(function (v) { if (chon[v.ma] && cums.indexOf(v.cum) < 0) cums.push(v.cum); });
+  var khac = (ma || []).filter(function (m) { return !goc.some(function (v) { return v.ma === m; }); });
+  var t = cums.map(function (c) { var tat = goc.filter(function (v) { return v.cum === c; }); var co = tat.filter(function (v) { return chon[v.ma]; }); var ten = tenCum_(c);
+    if (co.length === tat.length) return ten + ' (cả cụm)';
+    if (laPublic_(c)) return ten + ': ' + co.map(function (v) { return v.ten; }).join(', ');
+    var kv = []; co.forEach(function (v) { if (kv.indexOf(v.kv) < 0) kv.push(v.kv); });
+    return kv.length <= 3 ? kv.map(tenHien_).join(', ') : ten + ': ' + kv.length + ' khu'; });
+  return t.concat(khac.map(function (m) { return tenKhac ? tenKhac(m) : m; })).join(' · ');
+}
