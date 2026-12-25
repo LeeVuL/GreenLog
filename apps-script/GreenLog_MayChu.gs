@@ -353,7 +353,7 @@ const TRANG_04 = {
   NghiNoiBo: ['Ngày', 'Người', 'Người ghi', 'Giờ ghi'],
   GopY: ['Mã', 'Giờ', 'Người', 'Vai', 'Màn', 'Tên màn', 'Nội dung', 'Ảnh', 'Thiết bị', 'Trạng thái', 'Ghi chú xử lý'],
   KhachDen: ['Mã', 'Ngày đến', 'Danh sách', 'Số phòng', 'Nguồn', 'Hạn kiểm tra', 'Người nhập', 'Giờ nhập'], // 0.25.0
-  KhachDenKT: ['Mã', 'Ngày', 'Phòng', 'Kết quả', 'Lỗi', 'Ghi chú', 'Ảnh', 'Người ghi', 'Giờ ghi'],
+  KhachDenKT: ['Mã', 'Ngày', 'Phòng', 'Kết quả', 'Lỗi', 'Ghi chú', 'Ảnh', 'Phiếu', 'Người ghi', 'Giờ ghi'],
   VillaRiengTu: ['Mã', 'Phòng', 'Từ ngày', 'Đến ngày', 'Đến giờ', 'Ghi chú', 'Trạng thái', 'Người ghi', 'Giờ ghi', 'Người mở', 'Giờ mở'],
   DungCuLichSu: ['Mã', 'Ngày', 'Giờ', 'Mã DC', 'Tên', 'Loại', 'Người', 'Ảnh', 'Giá trị', 'Ghi chú'],
   TienDoViec: ['Mã', 'Ngày', 'Đội', 'Mã GV', 'Chuỗi', 'Nội dung', 'Vị trí', 'Bắt đầu', 'Tiến độ', 'Kết quả', 'Ảnh', 'Ghi chú', 'Người ghi'],
@@ -949,7 +949,7 @@ function phieuTao_(u, r) { // 01/12: nhận mã do máy cấp sẵn khi lưu t�
   can_(u, 'phieu', 2);
   /* 0.23: mã cấp sẵn đã có (việc lặp lại tạo từ nhiều máy) → không tạo trùng */
   if (/^P\d{6}-[A-Z0-9]{3,5}$/.test(String(r.ma || '')) && bang_(vh_(), 'Phieu').some(function (x) { return x['Mã phiếu'] === r.ma; })) return { ma: r.ma, daCo: true };
-  const han = new Date(Date.now() + (HAN_GIO[r.muc] || 72) * 36e5);
+  const han = /^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(String(r.han || '')) ? new Date(String(r.han).replace(' ', 'T') + ':00+07:00') : new Date(Date.now() + (HAN_GIO[r.muc] || 72) * 36e5); // 0.25.2: hạn truyền vào (villa khách đến)
   const p = ghiAPI_(u, { bang: 'Phieu', dong: { 'Mã phiếu': /^P\d{6}-[A-Z0-9]{3,5}$/.test(String(r.ma || '')) ? r.ma : '', 'Loại': r.loaiPhieu || 'Lỗi', 'Nguồn': r.nguon || 'Nhân viên tự phát hiện', 'Nhóm lỗi': r.nhom || '', 'Loại lỗi': r.loai,
     'Mức độ': r.muc, 'Mã vị trí': r.vt || '', 'Vị trí khác': r.vtKhac || '', 'Mô tả': r.moTa || '', 'Giao cho': r.giao || '', 'Người tạo': '', 'Giờ tạo': '',
     'Hạn': Utilities.formatDate(han, TZ, 'yyyy-MM-dd HH:mm'), 'Ảnh trước': r.anh || [], 'Trạng thái': 'Mới', 'Số lần trả lại': 0,

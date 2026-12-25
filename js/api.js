@@ -386,7 +386,7 @@
     /* ---- phiếu ---- */
     async 'phieu.tao'(u, r) {
       can(u, 'phieu', 2);
-      const han = new Date(Date.now() + (HAN_GIO[r.muc] || 72) * 36e5);
+      const han = /^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(r.han || '') ? new Date(r.han.replace(' ', 'T')) : new Date(Date.now() + (HAN_GIO[r.muc] || 72) * 36e5); // 0.25.2: hạn truyền vào (villa khách đến)
       const p = await THU.ghi(u, { bang: 'Phieu', dong: { 'Mã phiếu': '', 'Loại': r.loaiPhieu || 'Lỗi', 'Nguồn': r.nguon || 'Nhân viên tự phát hiện', 'Nhóm lỗi': r.nhom || '', 'Loại lỗi': r.loai,
         'Mức độ': r.muc, 'Mã vị trí': r.vt || '', 'Vị trí khác': r.vtKhac || '', 'Mô tả': r.moTa || '', 'Giao cho': r.giao || '', 'Người tạo': '', 'Giờ tạo': '',
         'Hạn': ngay(han) + ' ' + z(han.getHours()) + ':' + z(han.getMinutes()), 'Ảnh trước': (r.anh || []).join(' | '), 'Chi tiết trồng': r.trong ? JSON.stringify(r.trong) : '', 'Trạng thái': 'Mới', 'Số lần trả lại': '0', 'Mã tuần tra': r.maTT || '', 'Mã sự kiện': r.maSK || '', 'Mã dự án': r.maDA || '', 'Mã lặp lại': r.maLL || '' } }, true);
@@ -506,7 +506,7 @@
     sua(u, b) { if (!b.bang || !b.khoa || !b.doi) return null; quyenBang(u, b.bang, laDuyet(b.doi) ? 3 : 2, 'sua');
       return { gui: b, kq: { n: 1 }, phu: [{ bang: b.bang, khoa: b.khoa, doi: phang(b.doi) }] }; },
     'phieu.tao'(u, r) { can(u, 'phieu', 2);
-      const han = new Date(Date.now() + (HAN_GIO[r.muc] || 72) * 36e5); const ma = r.ma || maNgay('P'); const gio = bayGio();
+      const han = /^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(r.han || '') ? new Date(r.han.replace(' ', 'T')) : new Date(Date.now() + (HAN_GIO[r.muc] || 72) * 36e5); const ma = r.ma || maNgay('P'); const gio = bayGio();
       const p = { 'Mã phiếu': ma, 'Loại': r.loaiPhieu || 'Lỗi', 'Nguồn': r.nguon || 'Nhân viên tự phát hiện', 'Nhóm lỗi': r.nhom || '', 'Loại lỗi': r.loai, 'Mức độ': r.muc, 'Mã vị trí': r.vt || '', 'Vị trí khác': r.vtKhac || '',
         'Mô tả': r.moTa || '', 'Giao cho': r.giao || '', 'Người tạo': u.ten, 'Giờ tạo': gio, 'Hạn': ngay(han) + ' ' + z(han.getHours()) + ':' + z(han.getMinutes()), 'Ảnh trước': r.anh || [], 'Trạng thái': 'Mới', 'Số lần trả lại': '0',
         'Mã tuần tra': r.maTT || '', 'Mã sự kiện': r.maSK || '', 'Mã dự án': r.maDA || '', 'Mã lặp lại': r.maLL || '', 'Chi tiết trồng': r.trong ? JSON.stringify(r.trong) : '' };
