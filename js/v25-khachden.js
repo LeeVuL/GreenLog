@@ -1,4 +1,4 @@
-/* GreenLog 0.25.3 · 25/12/2026 · Villa khách đến + Villa riêng tư (Trưởng bộ phận đã duyệt thiết kế 25/12)
+/* GreenLog 0.25.4 · 25/12/2026 · Villa khách đến + Villa riêng tư (Trưởng bộ phận đã duyệt thiết kế 25/12)
    - Trưởng bộ phận tải danh sách "Arrivals: Detailed" (file PDF hoặc ảnh) → app gộp theo phòng, chỉ lấy villa 01–80 và Residences 2001–2031 số lẻ.
      Chỉ lưu: phòng, ngày đến, ngày đi, giờ đến, VIP. Không lưu tên khách, số đặt phòng, số khách.
    - Đội khu vực kiểm tra từng villa trước 12:00 (tải sau 10:00 cùng ngày thì hạn = 2 giờ sau khi xác nhận).
@@ -192,7 +192,7 @@
       <a href="#/riengtu" style="text-decoration:none;padding:6px 12px;border-radius:16px;border:1px solid #e53935;color:#c62828;white-space:nowrap">🔒 Villa riêng tư (${rt.length})</a></div>`;
     const nutNhap = laTBP() ? `<div class="the"><b>Tải danh sách Arrivals</b><p class="mo" style="margin:4px 0 8px">Chụp màn hình danh sách (Win+Shift+S) rồi bấm Ctrl+V ngay tại màn này. Ảnh do AI đọc, cần soát lại. File PDF đọc chính xác. Tải lại cùng ngày thì danh sách mới thay danh sách cũ.</p>
       <div class="nhom-nut"><button class="nut chinh" id="kdPDF">📄 Tải file PDF</button><button class="nut" id="kdAnhB">📋 Dán ảnh chụp màn hình</button></div></div>` : '';
-    if (!kd) { m.innerHTML = tab + nutNhap + G.trong(`Chưa có danh sách khách đến ngày ${vn(ngay)}`); ganNhap(m); return; }
+    if (!kd) { m.innerHTML = tab + '<div id="kdTim"></div>' + nutNhap + G.trong(`Chưa có danh sách khách đến ngày ${vn(ngay)}`); ganNhap(m); veTim(m.querySelector('#kdTim'), rtM); return; }
     const luc = bayGio().slice(0, 16); const quaHan = ngay < hn() || (ngay === hn() && luc.slice(11) >= kd.han);
     const ds = kd.ds.slice().sort(thuTuHien);
     const lam = ds.filter((x) => !rtM[x.p]); const dat = lam.filter((x) => kt[x.p] && kt[x.p]['Kết quả'] === 'Đạt').length; const loi = lam.filter((x) => kt[x.p] && kt[x.p]['Kết quả'] === 'Có lỗi').length; const chua = lam.length - dat - loi;
@@ -207,7 +207,7 @@
         : k ? `<div class="mo" style="font-size:12.5px">${esc(String(k['Người ghi'] || '').split(' ').pop())} · ${esc(String(k['Giờ ghi'] || '').slice(11, 16))}${k['Lỗi'] ? ' · ' + esc(String(k['Lỗi']).split(' | ').join(', ')) : ''}${k['Ghi chú'] ? ' · ' + esc(k['Ghi chú']) : ''}</div>${pp.map((p) => `<a class="mo" style="display:block;font-size:12.5px" href="#/phieu/${encodeURIComponent(p['Mã phiếu'])}">🎫 ${esc(p['Mã phiếu'])}${p['Loại lỗi'] ? ' · ' + esc(String(p['Loại lỗi']).replace(/^Chưa đạt: /, '')) : ''}${p['Trạng thái'] ? ' · ' + esc(p['Trạng thái']) : ''}</a>`).join('')}` : '';
       return `<div class="the kd-the${x.vip ? ' kd-vip' : ''}${r ? ' kd-rt' : ''}" style="margin-bottom:8px"><div class="hang" style="gap:8px"><b style="font-size:17px">${x.vip ? '⭐ ' : ''}${esc(ngan(x.p))}</b><span class="gian mo" style="font-size:13px">${esc(phu)}</span>${tt}</div>${ct}
         <div class="nhom-nut" style="margin-top:6px">${!r && duocKT() && ngay <= congNgay(hn(), 1) ? `<button class="nut nho${k ? '' : ' chinh'}" data-kt="${esc(x.p)}">${k ? 'Kiểm lại' : 'Kiểm tra'}</button>` : ''}${laTBP() && !r ? `<button class="nut nho" data-rt="${esc(x.p)}">🔒 Riêng tư</button>` : ''}</div></div>`; };
-    m.innerHTML = tab + tongHop + ds.map(the).join('') + nutNhap;
+    m.innerHTML = tab + '<div id="kdTim"></div>' + tongHop + ds.map(the).join('') + nutNhap; veTim(m.querySelector('#kdTim'), rtM);
     m.querySelectorAll('[data-kt]').forEach((b) => { b.onclick = () => { const x = ds.find((y) => y.p === b.dataset.kt); moKiemTra(ngay, x); }; });
     m.querySelectorAll('[data-rt]').forEach((b) => { b.onclick = () => { const x = ds.find((y) => y.p === b.dataset.rt); moThemRT({ p: x.p, den: x.di || '' }); }; });
     ganNhap(m);
@@ -242,6 +242,49 @@
       ve();
     }, true);
     const kt = setInterval(() => { if (!document.querySelector('.lop-phu #danO')) { clearInterval(kt); DAN = null; } }, 400);
+  }
+
+  /* ---------- tra nhanh: villa đang có khách, ngày đi (từ các danh sách đã tải trong 60 ngày) ---------- */
+  const docLuuTru = (moi) => nho('lt', async () => { const rows = await G.doc('KhachDen', { 'Ngày đến': { tu: congNgay(hn(), -60) } }).catch(() => []);
+    const theoNgay = {}; rows.forEach((r) => { const n = r['Ngày đến']; if (!theoNgay[n] || String(r['Giờ nhập'] || '') > String(theoNgay[n]['Giờ nhập'] || '')) theoNgay[n] = r; });
+    const ds = []; Object.keys(theoNgay).forEach((n) => { let a = []; try { a = JSON.parse(theoNgay[n]['Danh sách'] || '[]'); } catch (e) { a = []; }
+      a.forEach((x) => ds.push(Object.assign({}, x, { den: n, r: theoNgay[n] }))); });
+    return ds; }, 20000, moi);
+  /* lượt ở hiện tại của mỗi phòng: lượt đến gần nhất ≤ hôm nay mà chưa qua ngày đi; lượt sắp tới: ngày đến > hôm nay */
+  const tinhLuuTru = (ds) => { const h = hn(); const dang = {}; const sap = {};
+    ds.forEach((x) => { if (x.den <= h && (x.di ? x.di >= h : x.den === h)) { if (!dang[x.p] || x.den > dang[x.p].den) dang[x.p] = x; }
+      else if (x.den > h) { if (!sap[x.p] || x.den < sap[x.p].den) sap[x.p] = x; } });
+    return { dang, sap }; };
+  async function veTim(goc, rtM) {
+    if (!goc) return; const lt = tinhLuuTru(await docLuuTru()); const h = hn();
+    const ds = Object.values(lt.dang).sort((a, b) => String(a.di || '9999').localeCompare(String(b.di || '9999')) || (thuTuP(a.p) - thuTuP(b.p)));
+    const dongLT = (x, sap) => { const out = !sap && x.di === h; const r = rtM && rtM[x.p];
+      return `<div class="hang" style="gap:8px;padding:6px 0;border-top:1px solid var(--vien,#e3e7e3)"><b style="min-width:52px">${x.vip ? '⭐ ' : ''}${esc(ngan(x.p))}</b>
+        <span class="gian" style="font-size:13.5px">${sap ? 'sắp đến ' : 'đến '}${esc(vn(x.den))} · ${x.di ? 'đi <b>' + esc(vn(x.di)) + '</b>' : 'chưa rõ ngày đi'}${out ? ' <span class="chip cam">trả phòng hôm nay</span>' : ''}${r ? ' <span class="chip do">🔒 riêng tư</span>' : ''}</span>
+        ${laTBP() ? `<button class="nut nho" data-sdi="${esc(x.p)}|${esc(x.den)}">Sửa ngày đi</button>` : ''}</div>`; };
+    goc.innerHTML = `<div class="the"><div class="hang" style="gap:8px"><input id="kdTimO" type="search" inputmode="numeric" placeholder="🔍 Tìm villa: gõ số, ví dụ 25" class="gian"><button class="nut nho" id="kdDang">🏠 Đang có khách (${ds.length})</button></div>
+      <div id="kdTimKQ"></div><div id="kdDangDS" hidden>${ds.map((x) => dongLT(x)).join('') || '<p class="mo">Chưa có villa nào đang có khách trong các danh sách đã tải.</p>'}
+      <p class="mo" style="font-size:12px;margin:6px 0 0">Theo các danh sách Arrivals đã tải lên app. Khách gia hạn hoặc trả phòng sớm thì bấm Sửa ngày đi.</p></div></div>`;
+    const kq = goc.querySelector('#kdTimKQ');
+    goc.querySelector('#kdTimO').oninput = (e) => { const p = maPhong(e.target.value); if (!e.target.value.trim()) { kq.innerHTML = ''; return; }
+      if (!p) { kq.innerHTML = '<p class="mo">Chỉ tìm villa 1–80 hoặc phòng 2001–2031 số lẻ.</p>'; return; }
+      const a = lt.dang[p]; const b = lt.sap[p]; const r = rtM && rtM[p];
+      kq.innerHTML = (a ? dongLT(a) : `<div class="hang" style="padding:6px 0;border-top:1px solid var(--vien,#e3e7e3)"><b style="min-width:52px">${esc(ngan(p))}</b><span class="mo">Hiện chưa có thông tin khách</span></div>`)
+        + (b ? dongLT(b, true) : '') + (r ? `<p style="color:#c62828;margin:4px 0">🔒 Riêng tư đến ${esc(vn(r['Đến ngày']))} ${esc(r['Đến giờ'] || '12:00')}</p>` : ''); ganSua(); };
+    goc.querySelector('#kdDang').onclick = () => { const d = goc.querySelector('#kdDangDS'); d.hidden = !d.hidden; };
+    const ganSua = () => goc.querySelectorAll('[data-sdi]').forEach((b) => { b.onclick = () => suaNgayDi(...b.dataset.sdi.split('|')); });
+    ganSua();
+  }
+  async function suaNgayDi(p, den) {
+    const kd = await docKD(den, true); if (!kd) return bao('Không tìm thấy danh sách ngày ' + vn(den), true); const x = kd.ds.find((y) => y.p === p); if (!x) return bao('Không tìm thấy ' + ngan(p), true);
+    G.hop('Sửa ngày đi · ' + tenP(p), `<p class="mo" style="margin-top:0">Khách đến ${esc(vn(den))}. Ngày đi hiện tại: <b>${esc(x.di ? vn(x.di) : 'chưa rõ')}</b></p>
+      <div class="buoc-nho">Ngày đi mới</div><input type="date" id="sdNgay" value="${esc(x.di || '')}" min="${esc(den)}">
+      <button class="nut chinh rong" id="sdLuu" style="margin-top:12px">Lưu ngày đi</button>`, (o, dong) => {
+      o.querySelector('#sdLuu').onclick = () => chay(async () => { const d = o.querySelector('#sdNgay').value; if (!d) throw new Error('Chọn ngày đi');
+        const ds = kd.ds.map((y) => (y.p === p ? Object.assign({}, y, { di: d }) : y));
+        await API.goi('sua', { bang: 'KhachDen', khoa: { 'Mã': kd.r['Mã'] }, doi: { 'Danh sách': JSON.stringify(ds) }, lyDo: `Sửa ngày đi ${ngan(p)}: ${x.di || 'trống'} → ${d}` });
+        quen(); dong(); bao(`${ngan(p)}: ngày đi ${vn(d)}`); G.taiLai(); }, o.querySelector('#sdLuu'));
+    });
   }
 
   /* ---------- Villa riêng tư ---------- */
