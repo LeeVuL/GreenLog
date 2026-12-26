@@ -2478,7 +2478,8 @@ function baoCaoGiongAPI_(u, r) {
   let chu = String((r && r.chu) || ds.join('\n')).replace(/https?:\/\/\S+/g, '').replace(/[\u{1F000}-\u{1FAFF}\u{2190}-\u{21FF}\u{2300}-\u{23FF}\u{25A0}-\u{25FF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '').replace(/[•·|]/g, ', ');
   const gioiHan = (r && +r.kyTu) || 700; if (chu.length > gioiHan) { const k = chu.lastIndexOf('\n', gioiHan); chu = chu.slice(0, k > 200 ? k : gioiHan); }
   const giong = (r && r.giong) || 'Kore'; const mau = (r && r.mau) || 'gemini-2.5-flash-preview-tts';
-  const loi = 'Hãy đọc bản báo cáo công việc sau bằng tiếng Việt, giọng ấm áp, rõ ràng, tốc độ vừa phải như phát thanh viên tin tức, ngắt nghỉ tự nhiên ở dấu câu. Đọc số và ngày tháng theo cách nói tiếng Việt:\n\n' + chu;
+  const pc = String((r && r.phongCach) || 'giọng ấm áp, rõ ràng, tốc độ vừa phải như phát thanh viên tin tức').slice(0, 300);
+  const loi = 'Hãy đọc bản báo cáo công việc sau bằng tiếng Việt, ' + pc + ', ngắt nghỉ tự nhiên ở dấu câu. Đọc số và ngày tháng theo cách nói tiếng Việt:\n\n' + chu;
   const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + mau + ':generateContent?key=' + key, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     payload: JSON.stringify({ contents: [{ parts: [{ text: loi }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: giong } } } } }) });
   if (res.getResponseCode() !== 200) throw new Error('Gemini TTS ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 300));
