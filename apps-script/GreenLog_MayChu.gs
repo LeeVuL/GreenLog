@@ -548,7 +548,7 @@ const API = {
   'diemDanh.gui': function (u, r) { if (u.nhom === 'Quản lý nhà thầu') throw new Error('Anh Pháp chỉ tự điểm danh cho mình'); return ghiDD_(u, r); },
   'diemDanh.tuDiem': ddTuDiem_, 'diemDanh.huyTuDiem': ddHuyTuDiem_, 'diemDanh.duyet': ddDuyet_,
   'dinhKy.luu': dkLuu_, 'phieu.tao': phieuTao_, 'phieu.chuyen': phieuChuyen_,
-  'congNhan.duyet': cnDuyet_, 'congNhan.sua': cnSua_, 'danhMuc.lamMoi': dmLamMoi_, 'anh.boTrung': anhBoTrung_, 'ai.khachDen': aiKhachDen_, 'baoCao.ngay': baoCaoNgayAPI_, 'vanChuyen.gui': vcGui_, 'hoanTac': hoanTac_, 'thoiTiet': function () { return thoiTiet_(); },
+  'congNhan.duyet': cnDuyet_, 'congNhan.sua': cnSua_, 'danhMuc.lamMoi': dmLamMoi_, 'anh.boTrung': anhBoTrung_, 'ai.khachDen': aiKhachDen_, 'baoCao.ngay': baoCaoNgayAPI_, 'baoCao.giong': baoCaoGiongAPI_, 'vanChuyen.gui': vcGui_, 'hoanTac': hoanTac_, 'thoiTiet': function () { return thoiTiet_(); },
   'lienKet.tt': lkTrangThai_, 'lienKet.ma': lkMa_, 'lienKet.cho': lkCho_, 'ai.cay': aiCay_, 'ai.trieuChung': aiTrieuChung_, 'ai.troLy': aiTroLy_, 'ai.suKien': aiSuKien_, 'thuNghiem.tt': function (u) { return thuNghiemTT_(); }, 'sb.phien': sbPhien_, 'anh.luu': anhLuu_, 'push.dangKy': dangKyDay_, 'push.huy': huyDay_, 'push.caiDat': caiDatDay_, 'push.lichSu': lichSuDay_, 'push.thu': thuDay_, 'thuNghiem.chot': chotThuNghiem_, 'thuNghiem.dauKy': dauKyKho_,
 };
 
@@ -2469,6 +2469,27 @@ function bcNgayNho_(ngay, ngoai, tinh) {
   const hq = ngay || Utilities.formatDate(new Date(Date.now() - 864e5), TZ, 'yyyy-MM-dd'); const k = 'BCN_' + hq + (ngoai ? '_N' : '');
   const c = CacheService.getScriptCache(); if (!tinh) { const v = c.get(k); if (v) try { return JSON.parse(v); } catch (e) { /* tính lại */ } }
   const ds = baoCaoNgay_(ngay, ngoai ? { ngoai: true } : null); try { c.put(k, JSON.stringify(ds), 21600); } catch (e) { /* quá lớn thì thôi */ } return ds;
+}
+/* 0.26.7 (26/12): THỬ giọng AI (Gemini TTS) đọc báo cáo — tạo file WAV lưu vào thư mục báo cáo, trả mã file. Chỉ Trưởng bộ phận. */
+function baoCaoGiongAPI_(u, r) {
+  if (u.nhom !== 'Trưởng bộ phận') throw new Error('Chỉ Trưởng bộ phận');
+  const key = prop_('GEMINI_KEY', true); if (!key) throw new Error('Chưa có mã Gemini');
+  const ds = bcNgayNho_(null, false, false);
+  let chu = String((r && r.chu) || ds.join('\n')).replace(/https?:\/\/\S+/g, '').replace(/[\u{1F000}-\u{1FAFF}\u{2190}-\u{21FF}\u{2300}-\u{23FF}\u{25A0}-\u{25FF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '').replace(/[•·|]/g, ', ');
+  const gioiHan = (r && +r.kyTu) || 700; if (chu.length > gioiHan) { const k = chu.lastIndexOf('\n', gioiHan); chu = chu.slice(0, k > 200 ? k : gioiHan); }
+  const giong = (r && r.giong) || 'Kore'; const mau = (r && r.mau) || 'gemini-2.5-flash-preview-tts';
+  const loi = 'Hãy đọc bản báo cáo công việc sau bằng tiếng Việt, giọng ấm áp, rõ ràng, tốc độ vừa phải như phát thanh viên tin tức, ngắt nghỉ tự nhiên ở dấu câu. Đọc số và ngày tháng theo cách nói tiếng Việt:\n\n' + chu;
+  const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + mau + ':generateContent?key=' + key, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    payload: JSON.stringify({ contents: [{ parts: [{ text: loi }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: giong } } } } }) });
+  if (res.getResponseCode() !== 200) throw new Error('Gemini TTS ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 300));
+  const j = JSON.parse(res.getContentText()); const part = (((j.candidates || [])[0] || {}).content || {}).parts || [];
+  const d = part.filter(function (x) { return x.inlineData && x.inlineData.data; })[0]; if (!d) throw new Error('Gemini không trả âm thanh');
+  const pcm = Utilities.base64Decode(d.inlineData.data); const m = String(d.inlineData.mimeType || ''); const hz = +((m.match(/rate=(\d+)/) || [])[1]) || 24000;
+  const n = pcm.length; const h = []; const w32 = function (v) { h.push(v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >> 24) & 255); }; const w16 = function (v) { h.push(v & 255, (v >> 8) & 255); }; const str = function (t) { for (let i = 0; i < 4; i++) h.push(t.charCodeAt(i)); };
+  str('RIFF'); w32(36 + n); str('WAVE'); str('fmt '); w32(16); w16(1); w16(1); w32(hz); w32(hz * 2); w16(2); w16(16); str('data'); w32(n);
+  const byte = h.map(function (b) { return b > 127 ? b - 256 : b; }).concat(pcm);
+  const f = DriveApp.getFolderById(CFG.FOLDER_BAOCAO).createFile(Utilities.newBlob(byte, 'audio/wav', 'Mam_doc_bao_cao_thu_' + giong + '_' + Utilities.formatDate(new Date(), TZ, 'yyyyMMdd_HHmmss') + '.wav'));
+  return { id: f.getId(), giay: Math.round(n / 2 / hz), giong: giong, mau: mau, kyTu: chu.length };
 }
 function baoCaoNgayAPI_(u, r) {
   const ngay = r && /^\d{4}-\d{2}-\d{2}$/.test(r.ngay || '') ? r.ngay : null;

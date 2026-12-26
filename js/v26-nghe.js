@@ -32,10 +32,14 @@
     }));
     return out;
   }
-  const giongViet = () => { const ds = (window.speechSynthesis && speechSynthesis.getVoices()) || []; return ds.find((v) => /^vi(-|_|$)/i.test(v.lang) && /Google|Natural|Online/i.test(v.name)) || ds.find((v) => /^vi/i.test(v.lang)) || null; };
+  /* 0.26.7: ưu tiên giọng anh đã chọn → giọng nâng cao (Enhanced/Premium/Nâng cao) → giọng tự nhiên → giọng tiếng Việt bất kỳ */
+  const dsViet = () => ((window.speechSynthesis && speechSynthesis.getVoices()) || []).filter((v) => /^vi(-|_|$)/i.test(v.lang));
+  const tot = (v) => /Enhanced|Premium|Nâng cao|Cao cấp|Natural|Neural|Online|Google/i.test(v.name);
+  const giongViet = () => { const ds = dsViet(); let chon = ''; try { chon = localStorage.getItem('gl_ngheGiong') || ''; } catch (e) { /* bỏ qua */ }
+    return ds.find((v) => v.voiceURI === chon || v.name === chon) || ds.find((v) => /Enhanced|Premium|Nâng cao|Cao cấp/i.test(v.name)) || ds.find(tot) || ds[0] || null; };
 
-  const DOC = { ds: [], i: 0, chay: false, toc: 1 };
-  try { DOC.toc = +localStorage.getItem('gl_ngheToc') || 1; } catch (e) { /* bỏ qua */ }
+  const DOC = { ds: [], i: 0, chay: false, toc: 0.95 };
+  try { DOC.toc = +localStorage.getItem('gl_ngheToc') || 0.95; } catch (e) { /* bỏ qua */ }
   function docTiep(capNhat) {
     if (!DOC.chay || DOC.i >= DOC.ds.length) { DOC.chay = false; capNhat(); return; }
     const u = new SpeechSynthesisUtterance(DOC.ds[DOC.i]); const g = giongViet(); if (g) u.voice = g; u.lang = 'vi-VN'; u.rate = DOC.toc;
@@ -69,8 +73,9 @@
         <div style="font-size:52px;line-height:1">🌱</div><div id="ngheTT" class="mo" style="margin:6px 0 12px"></div>
         <button class="nut chinh" id="ngheChay" style="min-height:72px;min-width:72%;font-size:22px">▶ Nghe</button>
         <div class="nhom-nut" style="justify-content:center;margin-top:12px"><button class="nut" id="ngheLui">⏮ Câu trước</button><button class="nut" id="ngheDung">⏹ Dừng</button><button class="nut" id="ngheToi">Câu sau ⏭</button></div>
-        <div class="hang" style="justify-content:center;gap:6px;margin-top:12px"><span class="mo">Tốc độ</span>${[0.85, 1, 1.15, 1.3].map((t) => `<button class="nut nho${DOC.toc === t ? ' chinh' : ''}" data-toc="${t}">${String(t).replace('.', ',')}×</button>`).join('')}</div>
-        ${giongViet() ? '' : '<p class="mo" style="color:var(--do)">Máy chưa có giọng tiếng Việt. Vào Cài đặt điện thoại → Chuyển văn bản thành giọng nói → tải tiếng Việt.</p>'}</div>
+        <div class="hang" style="justify-content:center;gap:6px;margin-top:12px"><span class="mo">Tốc độ</span>${[0.85, 0.95, 1.1, 1.25].map((t) => `<button class="nut nho${DOC.toc === t ? ' chinh' : ''}" data-toc="${t}">${String(t).replace('.', ',')}×</button>`).join('')}</div>
+        <div class="hang" style="justify-content:center;gap:6px;margin-top:10px;flex-wrap:wrap"><span class="mo">Giọng</span><select id="ngheGiong" style="max-width:220px"></select><button class="nut nho" id="ngheThu">▶ Nghe thử</button></div>
+        <p class="mo" id="ngheGoiY" style="font-size:12.5px;margin:8px 0 0"></p></div>
       <div class="hang" style="gap:6px;justify-content:center;margin:8px 0"><a class="nut nho" href="#/nghe/${truoc}">‹ ${esc(vn(truoc))}</a>${sau < hn() ? `<a class="nut nho" href="#/nghe/${sau}">${esc(vn(sau))} ›</a>` : ''}<button class="nut nho" id="ngheMoi">↻ Lấy lại</button></div>
       <details class="the"><summary><b>Xem chữ báo cáo</b></summary><div style="white-space:pre-wrap;font-size:14px;margin-top:8px">${esc(ds.join('\n\n'))}</div></details>
       <p class="mo" style="font-size:12.5px">Mẹo: thêm lối tắt <b>${esc(location.origin + location.pathname)}#/nghe</b> ra màn hình điện thoại để mở là nghe ngay. Khi đang đọc, giữ màn hình mở để máy không ngắt tiếng.</p>`;
@@ -82,8 +87,15 @@
     m.querySelector('#ngheLui').onclick = () => nhay(-1); m.querySelector('#ngheToi').onclick = () => nhay(1);
     m.querySelectorAll('[data-toc]').forEach((b) => { b.onclick = () => { DOC.toc = +b.dataset.toc; try { localStorage.setItem('gl_ngheToc', String(DOC.toc)); } catch (e) { /* bỏ qua */ } m.querySelectorAll('[data-toc]').forEach((y) => y.classList.toggle('chinh', y === b)); if (DOC.chay) { dung(); DOC.chay = true; docTiep(capNhat); } capNhat(); }; });
     m.querySelector('#ngheMoi').onclick = () => G.chay(async () => { delete NHO[ngay]; bao('Đang tính lại báo cáo, khoảng 1–2 phút…'); await layBaoCao(ngay, true); G.taiLai(); }, m.querySelector('#ngheMoi'));
-    capNhat();
-    if (window.speechSynthesis && !speechSynthesis.getVoices().length) speechSynthesis.onvoiceschanged = () => capNhat();
+    const veGiong = () => { const sel = m.querySelector('#ngheGiong'); if (!sel) return; const ds = dsViet(); const g = giongViet();
+      sel.innerHTML = ds.length ? ds.map((v) => `<option value="${esc(v.voiceURI)}"${g && v.voiceURI === g.voiceURI ? ' selected' : ''}>${esc(v.name)}${tot(v) ? ' ⭐' : ''}</option>`).join('') : '<option>Máy chưa có giọng tiếng Việt</option>';
+      const goiY = m.querySelector('#ngheGoiY'); const ios = /iPhone|iPad/i.test(navigator.userAgent);
+      if (goiY) goiY.innerHTML = !ds.length ? 'Máy chưa có giọng tiếng Việt. ' + (ios ? 'Vào Cài đặt → Trợ năng → Nội dung được đọc → Giọng nói → Tiếng Việt, tải giọng về.' : 'Vào Cài đặt → Chuyển văn bản thành giọng nói → tải tiếng Việt.')
+        : ds.some((v) => /Enhanced|Premium|Nâng cao|Cao cấp/i.test(v.name)) ? 'Giọng có ⭐ là giọng chất lượng cao.' : ios ? 'Muốn giọng đỡ máy móc: Cài đặt → Trợ năng → Nội dung được đọc → Giọng nói → Tiếng Việt → tải giọng có chữ "Nâng cao", rồi mở lại trang này.' : 'Muốn giọng tự nhiên hơn: tải thêm giọng tiếng Việt chất lượng cao trong cài đặt giọng nói của máy.'; };
+    m.querySelector('#ngheGiong').onchange = (e) => { try { localStorage.setItem('gl_ngheGiong', e.target.value); } catch (x) { /* bỏ qua */ } if (DOC.chay) { dung(); DOC.chay = true; docTiep(capNhat); } };
+    m.querySelector('#ngheThu').onclick = () => { dung(); const u = new SpeechSynthesisUtterance('Chào anh, bé Mầm đọc báo cáo bằng giọng này. Hôm qua đội khu vực có mười chín người, vận chuyển mười hai chuyến.'); const g = giongViet(); if (g) u.voice = g; u.lang = 'vi-VN'; u.rate = DOC.toc; speechSynthesis.speak(u); };
+    veGiong(); capNhat();
+    if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => { veGiong(); capNhat(); };
   } };
   /* rời màn thì ngừng đọc */
   window.addEventListener('hashchange', () => { if (!/^#\/nghe/.test(location.hash)) dung(); });
