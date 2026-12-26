@@ -198,7 +198,7 @@
   /* 0.26.4 (26/12): khối lượng từng việc trong ngày, lấy từ dữ liệu anh em đã ghi — không có thì để trống, không tự điền */
   const so = (v) => { const n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(n) ? n : 0; };
   const soVN = (n) => (Math.round(n * 100) / 100).toLocaleString('vi-VN');
-  G.klViec = (g, d, ngay, doi) => { try {
+  G.klNgay = (g, d, ngay, doi) => { try {
     const NG = (r) => String(r['Ngày xong'] || r['Ngày'] || r['Ngày giờ'] || '').slice(0, 10);
     const cua = (b) => (d[b] || []).filter((r) => NG(r) === ngay); const theoDoi = (r) => !doi || !r['Đội'] || r['Đội'] === doi;
     const n = String(g['Mã nguồn'] || ''); const [loai, ma] = n.split(':'); const ten = String(g['Nội dung'] || '');
@@ -240,7 +240,7 @@
       if (loai === 'P') { const p = (d.Phieu || []).find((x) => x['Mã phiếu'] === ma); return p ? ds(p['Ảnh sau']).concat(ds(p['Ảnh xong']), rieng) : rieng; }
       return rieng; };
     const gv = cua('GiaoViecNgay').filter(theoDoi);
-    const viec = gv.map((g) => { const tt = g['Trạng thái'] || 'Chưa làm'; return { ten: g['Nội dung'] || '', vt: G.vtGV(g) || '', tt, doi: g['Đội'] || '', kl: tt === 'Chưa làm' ? '' : G.klViec(g, d, ngay, doi), anh: tt === 'Chưa làm' ? '' : chon(nguon(g)) }; });
+    const viec = gv.map((g) => { const tt = g['Trạng thái'] || 'Chưa làm'; return { ten: g['Nội dung'] || '', vt: G.vtGV(g) || '', tt, doi: g['Đội'] || '', kl: tt === 'Chưa làm' ? '' : G.klNgay(g, d, ngay, doi), anh: tt === 'Chưa làm' ? '' : chon(nguon(g)) }; });
     // phiếu không nằm trong kế hoạch ngày, việc phát sinh
     (d.Phieu || []).filter((p) => (!doi || p['Giao cho'] === doi) && [String(p['Giờ xong'] || p['Giờ báo xong'] || '').slice(0, 10)].includes(ngay) && !gv.some((g) => g['Mã nguồn'] === 'P:' + p['Mã phiếu']))
       .forEach((p) => viec.push({ ten: '📋 ' + (p['Mô tả'] || p['Loại lỗi'] || 'Phiếu'), vt: G.tenVT ? G.tenVT(p['Mã vị trí'], p['Vị trí khác']) : '', tt: 'Xong', doi: p['Giao cho'] || '', anh: chon(ds(p['Ảnh sau']).concat(ds(p['Ảnh xong']))) }));
@@ -454,9 +454,26 @@
     const m = document.getElementById('noiDung'); if (!m || !m.querySelector('[data-kq]')) return r;
     const doi = S.u.doi || 'Đội khu vực'; const ngay = API.ngay(); const d = await G.duLieuNgay(ngay, doi);
     const da = new Set(); m.querySelectorAll('[data-kq]').forEach((b) => { const ma = b.dataset.kq; if (da.has(ma)) return; da.add(ma);
-      const g = (d.GiaoViecNgay || []).find((x) => x['Mã'] === ma); if (!g) return; const kl = G.klViec(g, d, ngay, doi); if (!kl) return;
+      const g = (d.GiaoViecNgay || []).find((x) => x['Mã'] === ma); if (!g) return; const kl = G.klNgay(g, d, ngay, doi); if (!kl) return;
       const khoi = b.closest('.dong-cham') || b.parentElement && b.parentElement.parentElement; if (!khoi || khoi.querySelector('.kl-viec')) return;
       const t = khoi.querySelector('b'); const el = document.createElement('div'); el.className = 'kl-viec'; el.style.cssText = 'color:#2E7D4F;font-weight:700;font-size:14px;margin-top:2px'; el.textContent = '📏 ' + kl;
       if (t) t.insertAdjacentElement('afterend', el); else khoi.prepend(el); });
   } catch (e) { /* bỏ qua */ } return r; };
+})();
+
+/* 0.26.5 (26/12): "Hôm nay toàn bộ phận" — khối lượng dưới tên từng việc của 2 đội */
+(function () {
+  const G = window.GL; const API = window.GL_API; if (!G || !API || !G.man || !G.man.homnay) return;
+  const goc = G.man.homnay.fn;
+  G.man.homnay = Object.assign(G.man.homnay, { fn: async (x, ...a) => { const r = await goc(x, ...a); try {
+    if (x === 'mai' || !G.klNgay) return r; const m = document.getElementById('noiDung'); if (!m || !m.querySelector('tr[data-gvd]')) return r;
+    const ngay = /^\d{4}-\d{2}-\d{2}$/.test(x || '') ? x : API.ngay(); const hash = location.hash;
+    const ds = await Promise.all(['Đội cơ động', 'Đội khu vực'].map(async (doi) => ({ doi, d: await G.duLieuNgay(ngay, doi) })));
+    if (location.hash !== hash) return r;
+    m.querySelectorAll('tr[data-gvd]').forEach((tr) => { if (tr.querySelector('.kl-viec')) return; const ma = tr.dataset.gvd;
+      for (const { doi, d } of ds) { const g = (d.GiaoViecNgay || []).find((y) => y['Mã'] === ma); if (!g) continue; if (g['Trạng thái'] === 'Chưa làm') return;
+        const kl = G.klNgay(g, d, ngay, doi); if (!kl) return; const td = tr.children[1]; if (!td) return;
+        const el = document.createElement('div'); el.className = 'kl-viec'; el.style.cssText = 'color:#2E7D4F;font-weight:700;font-size:13.5px;margin-top:2px'; el.textContent = '📏 ' + kl;
+        const vt = td.querySelector('.mo'); if (vt) td.insertBefore(el, vt); else td.appendChild(el); return; } });
+  } catch (e) { /* bỏ qua */ } return r; } });
 })();
