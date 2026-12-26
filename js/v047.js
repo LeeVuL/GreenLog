@@ -552,12 +552,13 @@
     let cv = await G.anhNgay(loai, doi); let blob = null;
     try { blob = await new Promise((ok, no) => { try { cv.toBlob((b) => (b ? ok(b) : no(new Error('rỗng'))), 'image/png'); } catch (e) { no(e); } }); }
     catch (e) { cv = await G.anhNgay(loai, doi, false); blob = await new Promise((ok) => cv.toBlob(ok, 'image/png')); }
-    const file = new File([blob], `GreenLog_${loai === 'cuoi' ? 'KetQua' : 'KeHoach'}_${String(doi).replace(/\s+/g, '')}_${hn()}.png`, { type: 'image/png' });
-    if (navigator.canShare && navigator.canShare({ files: [file] }) && /Android|iPhone|iPad/i.test(navigator.userAgent)) { try { await navigator.share({ files: [file], title: 'GreenLog' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    const td = `${loai === 'cuoi' ? 'Báo cáo cuối ngày' : 'Kế hoạch ngày'} ${G.ngayVN(hn())} · ${doi}`; const file = new File([blob], `${loai === 'cuoi' ? 'Bao_cao_cuoi_ngay' : 'Ke_hoach_ngay'}_${hn()}_${String(doi).replace(/\s+/g, '_')}.png`, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] }) && /Android|iPhone|iPad/i.test(navigator.userAgent)) { try { await navigator.share({ files: [file], title: td, text: td }); return; } catch (e) { if (e.name === 'AbortError') return; } }
     const url = URL.createObjectURL(blob);
-    G.hop('📤 Gửi ảnh vào nhóm Zalo', `<img src="${url}" alt="" style="width:100%;border-radius:12px;border:1px solid var(--vien)"><p class="mo">Bấm Sao chép ảnh rồi dán (Ctrl+V) vào nhóm Zalo. Hoặc tải ảnh về rồi gửi.</p>
+    G.hop('📤 Gửi ảnh vào nhóm Zalo', `<img src="${url}" alt="" style="width:100%;border-radius:12px;border:1px solid var(--vien)"><div class="hang" style="gap:8px;margin:8px 0"><b class="gian" style="font-size:14px">${G.esc(td)}</b><button class="nut nho" id="cpTD">📋 Chép dòng này</button></div><p class="mo">Bấm Sao chép ảnh rồi dán (Ctrl+V) vào nhóm Zalo. Hoặc tải ảnh về rồi gửi.</p>
       <div class="nhom-nut"><button class="nut chinh" id="cp">📋 Sao chép ảnh</button><a class="nut" id="tai" href="${url}" download="${esc(file.name)}">⬇ Tải ảnh</a>${chu ? '<button class="nut" id="chu">Gửi dạng chữ</button>' : ''}</div>`, (o) => {
       o.querySelector('#cp').onclick = () => chay(async () => { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); bao('Đã chép ảnh · dán vào Zalo'); }, o.querySelector('#cp'));
+      const ctd = o.querySelector('#cpTD'); if (ctd) ctd.onclick = () => chay(async () => { await navigator.clipboard.writeText(td); bao('Đã chép · dán vào Zalo sau ảnh'); }, ctd);
       const c = o.querySelector('#chu'); if (c) c.onclick = () => G.guiZalo(chu, '');
     });
   };

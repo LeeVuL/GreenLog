@@ -195,6 +195,37 @@
   const G = window.GL; const API = window.GL_API; if (!G || !API) return;
   const ds = (v) => API.dsAnh(v || '').filter(Boolean);
   const NGAY = (r) => String(r['Ngày xong'] || r['Ngày'] || r['Ngày giờ'] || '').slice(0, 10);
+  /* 0.26.4 (26/12): khối lượng từng việc trong ngày, lấy từ dữ liệu anh em đã ghi — không có thì để trống, không tự điền */
+  const so = (v) => { const n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(n) ? n : 0; };
+  const soVN = (n) => (Math.round(n * 100) / 100).toLocaleString('vi-VN');
+  G.klViec = (g, d, ngay, doi) => { try {
+    const NG = (r) => String(r['Ngày xong'] || r['Ngày'] || r['Ngày giờ'] || '').slice(0, 10);
+    const cua = (b) => (d[b] || []).filter((r) => NG(r) === ngay); const theoDoi = (r) => !doi || !r['Đội'] || r['Đội'] === doi;
+    const n = String(g['Mã nguồn'] || ''); const [loai, ma] = n.split(':'); const ten = String(g['Nội dung'] || '');
+    const phun = () => { const nk = cua('NhatKyPhunBon').filter((r) => !doi || G.lichDoi(r['Người ghi']) === doi).filter((r) => (/bón/i.test(ten) ? /bón/i.test(r['Loại (Phun thuốc/Phun phân bón lá/Bón gốc)'] || '') : /phun/i.test(r['Loại (Phun thuốc/Phun phân bón lá/Bón gốc)'] || '') || !/bón/i.test(ten)));
+      if (!nk.length) return ''; const binh = nk.reduce((a, r) => a + so(r['Số bình']), 0); const sp = {};
+      (d.NhatKyPhunBonChiTiet || []).filter((c) => nk.some((r) => r['Mã NK'] === c['Mã NK'])).forEach((c) => { let dv = c['ĐVT'] || ''; let t = so(c['Tổng lượng']); const nkr = nk.find((r) => r['Mã NK'] === c['Mã NK']) || {};
+        if (/bón|phân/i.test((nkr['Loại (Phun thuốc/Phun phân bón lá/Bón gốc)'] || '') + ' ' + (c['Nhóm'] || '')) && /^g$/i.test(dv) && /bón gốc/i.test(nkr['Loại (Phun thuốc/Phun phân bón lá/Bón gốc)'] || '')) { t /= 1000; dv = 'kg'; }
+        const k = (c['Sản phẩm'] || '') + '|' + dv; sp[k] = (sp[k] || 0) + t; });
+      const dsSP = Object.keys(sp).filter((k) => sp[k] > 0).map((k) => { const [a, b] = k.split('|'); return `${a} ${soVN(sp[k])} ${b}`; });
+      return [binh ? soVN(binh) + ' bình' : nk.length + ' lượt'].concat(dsSP).join(' · '); };
+    if (/phun|bón phân|bón gốc/i.test(ten) && loai !== 'DK') { const x = phun(); if (x) return x; }
+    if (loai === 'HN') {
+      if (ma === 'CN04' || /vận chuyển/i.test(ten)) { const vc = cua('VanChuyen').filter(theoDoi); const t = vc.reduce((a, r) => a + so(r['Số chuyến']), 0); if (!t) return ''; const by = {}; vc.forEach((r) => { const k = r['Loại hàng'] || 'Khác'; by[k] = (by[k] || 0) + so(r['Số chuyến']); });
+        return `${soVN(t)} chuyến` + (Object.keys(by).length > 1 || !/^Khác$/.test(Object.keys(by)[0] || '') ? ' · ' + Object.keys(by).map((k) => `${k.toLowerCase()} ${soVN(by[k])}`).join(', ') : ''); }
+      if (ma === 'DV09') { const tu = cua('Tuoi'); const da = tu.filter((r) => /Đã tưới|Xong|Tưới/i.test(r['Trạng thái'] || '') && !/Không|Bỏ/i.test(r['Trạng thái'] || '')).length; const mua = tu.filter((r) => /mưa/i.test((r['Trạng thái'] || '') + (r['Lý do'] || '')) || r['Hôm nay mưa'] === 'Có').length;
+        return tu.length ? `${da} vị trí đã tưới${mua ? ` · ${mua} vị trí không tưới vì mưa` : ''}` : ''; }
+      if (ma === 'DV17') { const by = {}; cua('VuonUom').forEach((r) => { if (!so(r['Số lượng'])) return; const k = r['ĐVT'] || 'cây'; by[k] = (by[k] || 0) + so(r['Số lượng']); }); return Object.keys(by).map((k) => `${soVN(by[k])} ${k}`).join(' · '); }
+      if (ma === 'DV12') { const dh = cua('DongHoNuoc'); if (!dh.length) return ''; const truoc = (d.DongHoNuoc || []); const out = dh.map((r) => { const t = truoc.filter((x) => x['Mã đồng hồ'] === r['Mã đồng hồ'] && String(x['Ngày']) < ngay).sort((a, b) => String(a['Ngày']).localeCompare(String(b['Ngày']))).pop();
+          return t && so(r['Chỉ số']) >= so(t['Chỉ số']) ? `${r['Mã đồng hồ']} ${soVN(so(r['Chỉ số']) - so(t['Chỉ số']))} m³` : ''; }).filter(Boolean); return out.join(' · '); }
+      const vh = cua('ViecHangNgay').filter((r) => r['Mã việc'] === ma && theoDoi(r)); if (!vh.length) return '';
+      const xong = vh.filter((r) => !/Chưa|Đang/i.test(r['Trạng thái'] || '')); const cum = [...new Set(xong.map((r) => r['Cụm'] || r['Mã vị trí']).filter(Boolean))];
+      return cum.length ? `${cum.length} ${cum.length === 1 ? 'khu' : 'khu'} đã làm` + (cum.length <= 4 ? ' · ' + cum.map((c) => (G.tenCum ? G.tenCum(c) : c)).join(', ') : '') : `${xong.length || vh.length} lượt ghi`; }
+    if (loai === 'DK') { const vt = String(g['Mã vị trí'] || '').split(/[|,]\s*/).filter(Boolean); const t = cua('TickDinhKy').filter((r) => r['Mã việc'] === ma && (!vt.length || vt.includes(r['Mã vị trí'])));
+      const dang = (d.TickDinhKy || []).filter((r) => r['Mã việc'] === ma && r['Trạng thái'] === 'Đang làm' && (!vt.length || vt.includes(r['Mã vị trí']))).length;
+      const xong = t.filter((r) => (r['Trạng thái'] || 'Xong') === 'Xong'); if (!xong.length && !dang) return '';
+      return `${xong.length} vị trí xong${dang ? ` · đang làm ${dang}` : ''}`; }
+    return ''; } catch (e) { return ''; } };
   G.anhLienKet = (d, ngay, doi) => {
     const daDung = new Set(); const chon = (list) => { const l = list.filter(Boolean); const moi = l.filter((a) => !daDung.has(a)); const a = (moi.length ? moi : l).slice(-1)[0] || ''; if (a) daDung.add(a); return a; };
     const cua = (bang) => (d[bang] || []).filter((r) => NGAY(r) === ngay);
@@ -209,11 +240,11 @@
       if (loai === 'P') { const p = (d.Phieu || []).find((x) => x['Mã phiếu'] === ma); return p ? ds(p['Ảnh sau']).concat(ds(p['Ảnh xong']), rieng) : rieng; }
       return rieng; };
     const gv = cua('GiaoViecNgay').filter(theoDoi);
-    const viec = gv.map((g) => { const tt = g['Trạng thái'] || 'Chưa làm'; return { ten: g['Nội dung'] || '', vt: G.vtGV(g) || '', tt, doi: g['Đội'] || '', anh: tt === 'Chưa làm' ? '' : chon(nguon(g)) }; });
+    const viec = gv.map((g) => { const tt = g['Trạng thái'] || 'Chưa làm'; return { ten: g['Nội dung'] || '', vt: G.vtGV(g) || '', tt, doi: g['Đội'] || '', kl: tt === 'Chưa làm' ? '' : G.klViec(g, d, ngay, doi), anh: tt === 'Chưa làm' ? '' : chon(nguon(g)) }; });
     // phiếu không nằm trong kế hoạch ngày, việc phát sinh
     (d.Phieu || []).filter((p) => (!doi || p['Giao cho'] === doi) && [String(p['Giờ xong'] || p['Giờ báo xong'] || '').slice(0, 10)].includes(ngay) && !gv.some((g) => g['Mã nguồn'] === 'P:' + p['Mã phiếu']))
       .forEach((p) => viec.push({ ten: '📋 ' + (p['Mô tả'] || p['Loại lỗi'] || 'Phiếu'), vt: G.tenVT ? G.tenVT(p['Mã vị trí'], p['Vị trí khác']) : '', tt: 'Xong', doi: p['Giao cho'] || '', anh: chon(ds(p['Ảnh sau']).concat(ds(p['Ảnh xong']))) }));
-    cua('ViecPhatSinh').filter(theoDoi).forEach((r) => viec.push({ ten: '➕ ' + (r['Mô tả'] || r['Loại việc'] || 'Việc phát sinh'), vt: G.tenVT ? G.tenVT(r['Mã vị trí'], r['Vị trí khác']) : '', tt: 'Xong', doi: r['Đội'] || '', anh: chon(ds(r['Ảnh sau']).concat(ds(r['Ảnh']), ds(r['Ảnh trước']))) }));
+    cua('ViecPhatSinh').filter(theoDoi).forEach((r) => viec.push({ ten: '➕ ' + (r['Mô tả'] || r['Loại việc'] || 'Việc phát sinh'), vt: G.tenVT ? G.tenVT(r['Mã vị trí'], r['Vị trí khác']) : '', tt: 'Xong', doi: r['Đội'] || '', kl: String(r['Khối lượng'] || '').trim(), anh: chon(ds(r['Ảnh sau']).concat(ds(r['Ảnh']), ds(r['Ảnh trước']))) }));
     return { dd, viec };
   };
 })();
@@ -231,8 +262,10 @@
     return (await tai1(u)) || (u !== API.anhUrl(s) ? tai1(API.anhUrl(s)) : null); };
   const docM = async (bang, loc, gh) => { try { return (await API.goi('docNhieu', { ds: [{ bang, loc, gioiHan: gh, moi: true }] }))[bang] || []; } catch (e) { return G.doc(bang, loc, gh).catch(() => []); } };
   G.duLieuNgay = async (ngay, doi) => { const L = { 'Ngày': ngay }; const [GiaoViecNgay, DiemDanh, DuyetCong, Phieu, ViecPhatSinh, TickDinhKy, ViecHangNgay, Tuoi, VanChuyen, VuonUom, DongHoNuoc, NgayLamViec, KhoKhan] = await Promise.all([
-    docM('GiaoViecNgay', Object.assign({ 'Đội': doi }, L)), docM('DiemDanh', L), docM('DuyetCong', L), docM('Phieu', {}, 2000), docM('ViecPhatSinh', L), docM('TickDinhKy', { 'Kỳ': API.ky(ngay).ten }), docM('ViecHangNgay', L), docM('Tuoi', L), docM('VanChuyen', L), docM('VuonUom', L), docM('DongHoNuoc', L), docM('NgayLamViec', L), docM('KhoKhan', L)]);
-    return { GiaoViecNgay, DiemDanh, DuyetCong, Phieu, ViecPhatSinh, TickDinhKy, ViecHangNgay, Tuoi, VanChuyen, VuonUom, DongHoNuoc, NgayLamViec, KhoKhan }; };
+    docM('GiaoViecNgay', Object.assign({ 'Đội': doi }, L)), docM('DiemDanh', L), docM('DuyetCong', L), docM('Phieu', {}, 2000), docM('ViecPhatSinh', L), docM('TickDinhKy', { 'Kỳ': API.ky(ngay).ten }), docM('ViecHangNgay', L), docM('Tuoi', L), docM('VanChuyen', L), docM('VuonUom', L), docM('DongHoNuoc', { 'Ngày': { tu: G.congNgay(ngay, -10), den: ngay } }), docM('NgayLamViec', L), docM('KhoKhan', L)]);
+    const NhatKyPhunBon = await docM('NhatKyPhunBon', { 'Ngày giờ': { tu: ngay, den: ngay + ' 99' } }, 300); const maNK = NhatKyPhunBon.map((r) => r['Mã NK']).filter(Boolean);
+    const NhatKyPhunBonChiTiet = maNK.length ? (await Promise.all(maNK.slice(0, 40).map((m) => docM('NhatKyPhunBonChiTiet', { 'Mã NK': m }, 50)))).flat() : [];
+    return { GiaoViecNgay, DiemDanh, DuyetCong, Phieu, ViecPhatSinh, TickDinhKy, ViecHangNgay, Tuoi, VanChuyen, VuonUom, DongHoNuoc, NgayLamViec, KhoKhan, NhatKyPhunBon, NhatKyPhunBonChiTiet }; };
 
   async function veCuoiNgay(doi, coAnh) {
     const ngay = hn(); const d = await G.duLieuNgay(ngay, doi); const lk = G.anhLienKet(d, ngay, doi);
@@ -250,12 +283,13 @@
     const tieuMuc = (t) => ({ h: 64, ve: (x, y) => { x.fillStyle = '#14351F'; x.font = F(30, true); x.fillText(t, P, y + 44); } });
     khoi.push(tieuMuc('Kết quả công việc'));
     if (!viec.length) khoi.push({ h: 70, ve: (x, y) => { x.fillStyle = '#5E6F63'; x.font = F(28); x.fillText('Chưa có việc nào được giao.', P, y + 40); } });
-    viec.forEach((v) => { nhap.font = F(28, true); const l1 = catDong(nhap, v.ten, W - P * 2 - 260); nhap.font = F(22); const l2 = v.vt ? catDong(nhap, v.vt, W - P * 2 - 80) : [];
-      const h = 30 + l1.length * 38 + l2.length * 30 + 16;
+    viec.forEach((v) => { nhap.font = F(28, true); const l1 = catDong(nhap, v.ten, W - P * 2 - 260); nhap.font = F(24, true); const l3 = v.kl ? catDong(nhap, v.kl, W - P * 2 - 80) : []; nhap.font = F(22); const l2 = v.vt ? catDong(nhap, v.vt, W - P * 2 - 80) : [];
+      const h = 30 + l1.length * 38 + l3.length * 32 + l2.length * 30 + 16;
       khoi.push({ h: h + 10, ve: (x, y) => { const ok = v.tt === 'Xong'; const mot = /một phần|Đang/.test(v.tt); x.fillStyle = '#FFFFFF'; x.beginPath(); x.roundRect(P, y, W - P * 2, h, 16); x.fill();
         x.fillStyle = ok ? '#2E7D4F' : mot ? '#C98B1E' : '#B3412F'; x.font = F(30, true); x.fillText(ok ? '✓' : mot ? '◐' : '✕', P + 18, y + 44);
         x.fillStyle = '#14261B'; l1.forEach((l, k) => { x.font = F(28, true); x.fillText(l, P + 60, y + 44 + k * 38); });
-        x.fillStyle = '#5E6F63'; x.font = F(22); l2.forEach((l, k) => x.fillText(l, P + 60, y + 44 + l1.length * 38 + k * 30 - 4));
+        x.fillStyle = '#2E7D4F'; x.font = F(24, true); l3.forEach((l, k) => x.fillText(l, P + 60, y + 44 + l1.length * 38 + k * 32 - 4));
+        x.fillStyle = '#5E6F63'; x.font = F(22); l2.forEach((l, k) => x.fillText(l, P + 60, y + 44 + l1.length * 38 + l3.length * 32 + k * 30 - 4));
         const nhan = ok ? 'Xong' : mot ? 'Một phần' : 'Chưa làm'; x.font = F(22, true); const tw = x.measureText(nhan).width; x.fillStyle = ok ? '#E3F1E6' : mot ? '#FBEFD5' : '#F6E0DC'; x.beginPath(); x.roundRect(W - P - tw - 40, y + 16, tw + 24, 38, 19); x.fill();
         x.fillStyle = ok ? '#2E7D4F' : mot ? '#9A6A12' : '#B3412F'; x.fillText(nhan, W - P - tw - 28, y + 43); } }); });
     const veAnh = (x, im, x0, y0, w, h) => { x.save(); x.beginPath(); x.roundRect(x0, y0, w, h, 14); x.clip(); if (im) { const r = Math.max(w / im.width, h / im.height); const sw = w / r, sh = h / r; x.drawImage(im, (im.width - sw) / 2, (im.height - sh) / 2, sw, sh, x0, y0, w, h); } else { x.fillStyle = '#E9EDE7'; x.fillRect(x0, y0, w, h); x.fillStyle = '#7A8A7E'; x.font = F(24, true); x.fillText('📷 Chưa có ảnh minh chứng', x0 + 24, y0 + h / 2 + 8); } x.restore(); };
@@ -291,12 +325,13 @@
     if (loai !== 'cuoi') return gui0(loai, doi, chu);
     let cvs = await veCuoiNgay(doi); let blobs;
     try { blobs = await Promise.all(cvs.map(blobCua)); } catch (e) { cvs = await veCuoiNgay(doi, false); blobs = await Promise.all(cvs.map(blobCua)); }
-    const files = blobs.map((b, i) => new File([b], `GreenLog_KetQua_${String(doi).replace(/\s+/g, '')}_${hn()}${blobs.length > 1 ? '_' + (i + 1) : ''}.png`, { type: 'image/png' }));
-    if (navigator.canShare && navigator.canShare({ files }) && /Android|iPhone|iPad/i.test(navigator.userAgent)) { try { await navigator.share({ files, title: 'GreenLog' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    const td = `Báo cáo cuối ngày ${G.ngayVN(hn())} · ${doi}`; const files = blobs.map((b, i) => new File([b], `Bao_cao_cuoi_ngay_${hn()}_${String(doi).replace(/\s+/g, '_')}${blobs.length > 1 ? '_' + (i + 1) : ''}.png`, { type: 'image/png' }));
+    if (navigator.canShare && navigator.canShare({ files }) && /Android|iPhone|iPad/i.test(navigator.userAgent)) { try { await navigator.share({ files, title: td, text: td }); return; } catch (e) { if (e.name === 'AbortError') return; } }
     const urls = blobs.map((b) => URL.createObjectURL(b));
-    G.hop('📤 Gửi ảnh vào nhóm Zalo', `${urls.length > 1 ? `<p class="mo" style="margin-top:0">Báo cáo dài nên chia thành <b>${urls.length} ảnh</b>, gửi đủ cả ${urls.length}.</p>` : ''}${urls.map((u, i) => `<img src="${u}" alt="" style="width:100%;border-radius:12px;border:1px solid var(--vien);margin-bottom:8px">
+    G.hop('📤 Gửi ảnh vào nhóm Zalo', `<div class="hang" style="gap:8px;margin:0 0 8px"><b class="gian" style="font-size:14px">${G.esc(td)}</b><button class="nut nho" id="cpTD">📋 Chép dòng này</button></div>${urls.length > 1 ? `<p class="mo" style="margin-top:0">Báo cáo dài nên chia thành <b>${urls.length} ảnh</b>, gửi đủ cả ${urls.length}.</p>` : ''}${urls.map((u, i) => `<img src="${u}" alt="" style="width:100%;border-radius:12px;border:1px solid var(--vien);margin-bottom:8px">
       <div class="nhom-nut" style="margin-bottom:12px"><button class="nut chinh" data-cp="${i}">📋 Sao chép ảnh ${urls.length > 1 ? i + 1 : ''}</button><a class="nut" href="${u}" download="${G.esc(files[i].name)}">⬇ Tải ảnh ${urls.length > 1 ? i + 1 : ''}</a></div>`).join('')}
       ${chu ? '<button class="nut rong" id="chu">Gửi dạng chữ</button>' : ''}`, (o) => {
+      const ctd = o.querySelector('#cpTD'); if (ctd) ctd.onclick = () => G.chay(async () => { await navigator.clipboard.writeText(td); G.bao('Đã chép · dán vào Zalo sau ảnh'); }, ctd);
       o.querySelectorAll('[data-cp]').forEach((b) => { b.onclick = () => G.chay(async () => { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blobs[+b.dataset.cp] })]); G.bao('Đã chép ảnh · dán vào Zalo'); }, b); });
       const c = o.querySelector('#chu'); if (c) c.onclick = () => G.guiZalo(chu, ''); });
   };
@@ -409,4 +444,19 @@
     document.querySelectorAll('#noiDung [data-ghisc]').forEach((b) => { b.onclick = () => G.chay(() => G.formSuaMay(b.dataset.ghisc)); });
     document.querySelectorAll('#noiDung [data-scmh]').forEach((b) => { b.onclick = () => G.chay(() => G.formSuaMay(b.dataset.may.trim(), b.dataset.scmh)); });
     return r; };
+})();
+
+/* 0.26.4 (26/12): màn Chốt ngày — hiện khối lượng ngay dưới tên từng việc, giống ảnh Kết quả đội */
+(function () {
+  const G = window.GL; const API = window.GL_API; if (!G || !API || !G.man || !G.man.chotngay) return; const S = G.S;
+  const goc = G.man.chotngay.fn;
+  G.man.chotngay.fn = async (...a) => { const r = await goc(...a); try {
+    const m = document.getElementById('noiDung'); if (!m || !m.querySelector('[data-kq]')) return r;
+    const doi = S.u.doi || 'Đội khu vực'; const ngay = API.ngay(); const d = await G.duLieuNgay(ngay, doi);
+    const da = new Set(); m.querySelectorAll('[data-kq]').forEach((b) => { const ma = b.dataset.kq; if (da.has(ma)) return; da.add(ma);
+      const g = (d.GiaoViecNgay || []).find((x) => x['Mã'] === ma); if (!g) return; const kl = G.klViec(g, d, ngay, doi); if (!kl) return;
+      const khoi = b.closest('.dong-cham') || b.parentElement && b.parentElement.parentElement; if (!khoi || khoi.querySelector('.kl-viec')) return;
+      const t = khoi.querySelector('b'); const el = document.createElement('div'); el.className = 'kl-viec'; el.style.cssText = 'color:#2E7D4F;font-weight:700;font-size:14px;margin-top:2px'; el.textContent = '📏 ' + kl;
+      if (t) t.insertAdjacentElement('afterend', el); else khoi.prepend(el); });
+  } catch (e) { /* bỏ qua */ } return r; };
 })();

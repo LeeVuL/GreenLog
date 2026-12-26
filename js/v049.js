@@ -72,18 +72,19 @@
     return cv;
   }
   /* chia sẻ ảnh: điện thoại mở bảng chia sẻ (chọn Zalo); máy tính: sao chép ảnh rồi Ctrl+V vào Zalo, hoặc tải ảnh */
-  G.chiaSeAnh = async (cv, tenFile, chu) => {
+  G.chiaSeAnh = async (cv, tenFile, chu, tieuDe) => { const td = tieuDe || 'GreenLog';
     let blob = await new Promise((ok) => { try { cv.toBlob((b) => ok(b), 'image/png'); } catch (e) { ok(null); } });
     if (!blob) throw new Error('Không tạo được ảnh');
     const file = new File([blob], tenFile, { type: 'image/png' });
-    if (navigator.canShare && navigator.canShare({ files: [file] }) && /Android|iPhone|iPad/i.test(navigator.userAgent)) { try { await navigator.share({ files: [file], title: 'GreenLog' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    if (navigator.canShare && navigator.canShare({ files: [file] }) && /Android|iPhone|iPad/i.test(navigator.userAgent)) { try { await navigator.share({ files: [file], title: td, text: td }); return; } catch (e) { if (e.name === 'AbortError') return; } }
     const url = URL.createObjectURL(blob);
-    G.hop('📤 Gửi ảnh vào nhóm Zalo', `<img src="${url}" alt="" style="width:100%;border-radius:12px;border:1px solid var(--vien)">
+    G.hop('📤 Gửi ảnh vào nhóm Zalo', `<img src="${url}" alt="" style="width:100%;border-radius:12px;border:1px solid var(--vien)">${tieuDe ? `<div class="hang" style="gap:8px;margin:8px 0"><b class="gian" style="font-size:14px">${G.esc(td)}</b><button class="nut nho" id="cpTD">📋 Chép dòng này</button></div><p class="mo" style="margin-top:0">Dán ảnh vào Zalo xong, dán tiếp dòng này để sau tìm tin nhắn cho dễ.</p>` : ''}
       <p class="mo"><b>Trên máy tính:</b> bấm 📋 Sao chép ảnh, mở nhóm Zalo trên máy tính rồi bấm <b>Ctrl+V</b> (Mac: ⌘+V) để dán, bấm Gửi. Hoặc bấm ⬇ Tải ảnh rồi kéo ảnh vào Zalo.</p>
       <div class="nhom-nut">${navigator.canShare && navigator.canShare({ files: [file] }) ? '<button class="nut chinh" id="sh">📤 Chia sẻ (Zalo)</button>' : ''}<button class="nut ${navigator.canShare && navigator.canShare({ files: [file] }) ? '' : 'chinh'}" id="cp">📋 Sao chép ảnh</button><a class="nut" href="${url}" download="${esc(tenFile)}">⬇ Tải ảnh</a>${chu ? '<button class="nut" id="chu">Gửi dạng chữ</button>' : ''}</div>`, (o) => {
       o.querySelector('#cp').onclick = () => chay(async () => { if (!window.ClipboardItem || !navigator.clipboard) throw new Error('Trình duyệt này không chép ảnh được · bấm Tải ảnh'); await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); bao('Đã chép ảnh · mở Zalo bấm Ctrl+V'); }, o.querySelector('#cp'));
+      const ctd = o.querySelector('#cpTD'); if (ctd) ctd.onclick = () => chay(async () => { await navigator.clipboard.writeText(td); G.bao('Đã chép · dán vào Zalo'); }, ctd);
       const c = o.querySelector('#chu'); if (c) c.onclick = () => G.guiZalo(chu, '');
-      const sh = o.querySelector('#sh'); if (sh) sh.onclick = () => navigator.share({ files: [file], title: 'GreenLog' }).catch(() => {});
+      const sh = o.querySelector('#sh'); if (sh) sh.onclick = () => navigator.share({ files: [file], title: td, text: td }).catch(() => {});
     });
   };
   G.guiAnhCa = async (o) => {
@@ -95,7 +96,7 @@
       .concat((o.them || []).filter(Boolean).map((t) => ({ ten: t, phu: '', tt: 'Thêm' })));
     const cv = await veAnhCa({ tieuDe: 'KẾT THÚC CA · NỘI BỘ', phu: `${G.thu()}, ${G.ngayVN(hn())} · ${ten} · gửi lúc ${gio}`, o3: [[`${o.daLam.length}`, 'việc đã làm'], [`${o.conSot.length}`, 'việc còn sót'], [`${(o.them || []).length}`, 'việc làm thêm']], dong, gc: o.gc, anh });
     const chu = `🌇 KẾT THÚC CA ${G.ngayVN(hn())} · ${ten}\n✅ Đã làm: ${o.daLam.map((x) => x.ten + (x.kl ? ' (' + x.kl + ')' : '')).join(', ') || '—'}\n⏳ Còn sót: ${o.conSot.map((x) => x.viec + ' – ' + x.ly).join(', ') || 'không'}`;
-    await G.chiaSeAnh(cv, `GreenLog_KetThucCa_${ten}_${hn()}.png`, chu);
+    await G.chiaSeAnh(cv, `Bao_cao_cuoi_ca_${hn()}_${ten}.png`, chu, `Báo cáo cuối ca ngày ${G.ngayVN(hn())} · Nội bộ · ${ten}`); // 0.26.4: chữ đi kèm ảnh để tìm trên Zalo
   };
 
   /* ---------------- 157 · Kế hoạch định kỳ tháng bằng file Excel ---------------- */
