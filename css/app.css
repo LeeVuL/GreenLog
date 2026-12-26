@@ -275,3 +275,8 @@ nav.duoi .bt svg { display: block; margin: 0 auto; }
 .lich-lop button { flex: 0 0 auto; display: flex; align-items: center; gap: 5px; border: 1px solid var(--vien2, #dfe5dc); background: var(--the, #fff); color: inherit; border-radius: 16px; padding: 5px 10px; font: inherit; font-size: 13px; opacity: .5; cursor: pointer; }
 .lich-lop button.dang { opacity: 1; border-color: var(--xanh, #1b4332); font-weight: 600; }
 .lich-lop .cham { margin: 0; }
+.c-moc { background: #3D5A80; } .c-mua { background: #6A994E; }
+.lich .ng .lich-dk { font-size: 10px; color: var(--xanh, #1b4332); font-weight: 600; white-space: nowrap; }
+.lich .ng .lich-dk.cham-tre { color: #c77700; }
+.lich .ng .lich-qh { position: absolute; right: 3px; bottom: 2px; font-size: 10px; }
+.lich-doi button { opacity: .75; }
