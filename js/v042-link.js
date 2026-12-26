@@ -72,5 +72,5 @@
   if (tqFn) G.man[''].fn = async (...a) => { await tqFn(...a); if (!G.laAnhVu()) return; const m = document.getElementById('noiDung'); if (!m) return;
     const ls = await G.doc('LinkViec', { 'Ngày': hn() }); const xong = ls.filter((r) => r['Trạng thái'] === 'Báo xong').length;
     m.querySelectorAll('.vao-link').forEach((x) => x.remove());
-    (G.oNhanh ? G.oNhanh(m) : m).insertAdjacentHTML('beforeend', `<a class="the vao-link" href="#/linkviec"><b>🔗 Link việc hôm nay</b><span class="mo">${ls.length} link · ${xong} đã báo xong</span></a>`); };
+    (G.oNhanh ? G.oNhanh(m) : m).insertAdjacentHTML('beforeend', `<a class="the vao-link" href="#/linkviec"><b style="display:flex;align-items:center;gap:8px">${G.ic('link_viec', 30)}Link việc hôm nay</b><span class="mo">${ls.length} link · ${xong} đã báo xong</span></a>`); };
 })();

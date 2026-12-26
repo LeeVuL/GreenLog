@@ -121,7 +121,7 @@
     m.insertAdjacentHTML('beforebegin', '<div class="bang-hang" style="display:none"></div>');
     API.baoHang();
     const nav = document.querySelector('nav.duoi');
-    if (nav) { const IC = { '': 'hom_nay', viec: 'viec', phieu: 'phieu', diemdanh: 'diem_danh', them: 'lap_lai' }; nav.querySelectorAll('a').forEach((a) => { const k = a.getAttribute('href').replace('#/', ''); const bt = a.querySelector('.bt'); if (bt && IC[k] && k !== 'them') bt.innerHTML = G.ic(IC[k], 28); }); }
+    if (nav) { const IC = { '': 'hom_nay', viec: 'viec', phieu: 'phieu', diemdanh: 'diem_danh', them: 'them' }; nav.querySelectorAll('a').forEach((a) => { const k = a.getAttribute('href').replace('#/', ''); const bt = a.querySelector('.bt'); if (bt && IC[k] && k !== 'them') bt.innerHTML = G.ic(IC[k], 28); }); }
     if (G.lang() === 'en') setTimeout(() => dichCay(document.getElementById('app')), 0);
     return m;
   }; };

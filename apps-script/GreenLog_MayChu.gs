@@ -548,7 +548,7 @@ const API = {
   'diemDanh.gui': function (u, r) { if (u.nhom === 'Quản lý nhà thầu') throw new Error('Anh Pháp chỉ tự điểm danh cho mình'); return ghiDD_(u, r); },
   'diemDanh.tuDiem': ddTuDiem_, 'diemDanh.huyTuDiem': ddHuyTuDiem_, 'diemDanh.duyet': ddDuyet_,
   'dinhKy.luu': dkLuu_, 'phieu.tao': phieuTao_, 'phieu.chuyen': phieuChuyen_,
-  'congNhan.duyet': cnDuyet_, 'congNhan.sua': cnSua_, 'danhMuc.lamMoi': dmLamMoi_, 'anh.boTrung': anhBoTrung_, 'ai.khachDen': aiKhachDen_, 'baoCao.ngay': baoCaoNgayAPI_, 'baoCao.giong': baoCaoGiongAPI_, 'vanChuyen.gui': vcGui_, 'hoanTac': hoanTac_, 'thoiTiet': function () { return thoiTiet_(); },
+  'congNhan.duyet': cnDuyet_, 'congNhan.sua': cnSua_, 'danhMuc.lamMoi': dmLamMoi_, 'anh.boTrung': anhBoTrung_, 'ai.khachDen': aiKhachDen_, 'baoCao.ngay': baoCaoNgayAPI_, 'baoCao.giong': baoCaoGiongAPI_, 'baoCao.giongTai': bcGiongTaiAPI_, 'vanChuyen.gui': vcGui_, 'hoanTac': hoanTac_, 'thoiTiet': function () { return thoiTiet_(); },
   'lienKet.tt': lkTrangThai_, 'lienKet.ma': lkMa_, 'lienKet.cho': lkCho_, 'ai.cay': aiCay_, 'ai.trieuChung': aiTrieuChung_, 'ai.troLy': aiTroLy_, 'ai.suKien': aiSuKien_, 'thuNghiem.tt': function (u) { return thuNghiemTT_(); }, 'sb.phien': sbPhien_, 'anh.luu': anhLuu_, 'push.dangKy': dangKyDay_, 'push.huy': huyDay_, 'push.caiDat': caiDatDay_, 'push.lichSu': lichSuDay_, 'push.thu': thuDay_, 'thuNghiem.chot': chotThuNghiem_, 'thuNghiem.dauKy': dauKyKho_,
 };
 
@@ -1484,6 +1484,7 @@ function moiPhut() {
     if (luc(8, 0) && motLan_('phapSang')) nhacPhap_('Sáng');
     if (luc(14, 30) && motLan_('phapChieu')) nhacPhap_('Chiều');
     if (luc(8, 0) && motLan_('baoCao8h')) baoCaoSang_();
+    if (luc(6, 15) && motLan_('bcGiong')) try { bcGiongTao_(); } catch (e) { console.error('bcGiong', e); } // 0.26.8: giọng bé Mầm (AI) đọc báo cáo hôm qua
     if (luc(6, 0) && motLan_('bcNgayNho')) try { bcNgayNho_(null, false, true); bcNgayNho_(null, true, true); } catch (e) { console.error(e); } // 0.26: tính sẵn để nghe báo cáo
     if (luc(16, 0) && motLan_('tongHop16h')) tongHopPhieu_(thu === 5);
     if (luc(17, 0) && motLan_('cuoiNgay')) guiNhom_('Tổ trưởng', '🕔 Cập nhật kết quả cuối ngày trước 17h30: tưới, vệ sinh, nhổ cỏ, việc định kỳ.\n' + link_('viec'));
@@ -2471,6 +2472,48 @@ function bcNgayNho_(ngay, ngoai, tinh) {
   const ds = baoCaoNgay_(ngay, ngoai ? { ngoai: true } : null); try { c.put(k, JSON.stringify(ds), 21600); } catch (e) { /* quá lớn thì thôi */ } return ds;
 }
 /* 0.26.7 (26/12): THỬ giọng AI (Gemini TTS) đọc báo cáo — tạo file WAV lưu vào thư mục báo cáo, trả mã file. Chỉ Trưởng bộ phận. */
+/* 0.26.8 (26/12): giọng bé Mầm do Trưởng bộ phận chọn — Gemini giọng "Zephyr", phong cách bé gái khoảng 8 tuổi.
+   6:15 tạo sẵn file đọc cả báo cáo hôm qua (chia đoạn, ghép lại), lưu thư mục báo cáo; app tải từng phần qua API (file không chia sẻ công khai). */
+const BC_GIONG = { giong: 'Zephyr', mau: 'gemini-2.5-flash-preview-tts', pc: 'giọng một bé gái nhỏ khoảng 8 tuổi, trong trẻo, hồn nhiên, vui tươi và đáng yêu, đọc rõ ràng, tốc độ vừa phải' };
+function bcGiongChu_(t) { return String(t || '').replace(/https?:\/\/\S+/g, '').replace(/[\u{1F000}-\u{1FAFF}\u{2190}-\u{21FF}\u{2300}-\u{23FF}\u{25A0}-\u{25FF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '').replace(/[•·|]/g, ', ').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim(); }
+function bcGiongDoan_(chu, max) { const dong = chu.split('\n'); const out = []; let cur = ''; dong.forEach(function (d) { if ((cur + '\n' + d).length > max && cur) { out.push(cur); cur = d; } else cur = cur ? cur + '\n' + d : d; }); if (cur) out.push(cur); return out; }
+function bcGiongTao_(ngay) {
+  const key = prop_('GEMINI_KEY', true); if (!key) throw new Error('Chưa có mã Gemini');
+  const hq = ngay || Utilities.formatDate(new Date(Date.now() - 864e5), TZ, 'yyyy-MM-dd'); const ds = bcNgayNho_(ngay || null, false, false);
+  const mo = 'Chào anh, bé Mầm báo cáo kết quả công việc ngày ' + (+hq.slice(8, 10)) + ' tháng ' + (+hq.slice(5, 7)) + ' ạ.';
+  const doan = bcGiongDoan_(mo + '\n' + bcGiongChu_(ds.join('\n\n')) + '\nHết báo cáo ạ. Chúc anh một ngày làm việc thật vui!', 700);
+  const yeuCau = function (t) { return { url: 'https://generativelanguage.googleapis.com/v1beta/models/' + BC_GIONG.mau + ':generateContent?key=' + key, method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    payload: JSON.stringify({ contents: [{ parts: [{ text: 'Hãy đọc đoạn báo cáo công việc sau bằng tiếng Việt, ' + BC_GIONG.pc + ', ngắt nghỉ tự nhiên ở dấu câu. Đọc số và ngày tháng theo cách nói tiếng Việt. Chỉ đọc đúng nội dung, không thêm lời:\n\n' + t }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: BC_GIONG.giong } } } } }) }; };
+  const thu = DriveApp.getFolderById(CFG.FOLDER_BAOCAO); const P = PropertiesService.getScriptProperties();
+  const wav = function (b64, hz, ten) { const pcm = Utilities.base64Decode(b64); const n = pcm.length; const h = []; const w32 = function (v) { h.push(v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >> 24) & 255); }; const w16 = function (v) { h.push(v & 255, (v >> 8) & 255); }; const str = function (t) { for (let q = 0; q < 4; q++) h.push(t.charCodeAt(q)); };
+    str('RIFF'); w32(36 + n); str('WAVE'); str('fmt '); w32(16); w16(1); w16(1); w32(hz); w32(hz * 2); w16(2); w16(16); str('data'); w32(n);
+    return { f: thu.createFile(Utilities.newBlob(h.map(function (b) { return b > 127 ? b - 256 : b; }).concat(pcm), 'audio/wav', ten)), giay: n / 2 / hz }; };
+  const ids = []; let giay = 0; const batDau = Date.now();
+  for (let i = 0; i < doan.length; i += 2) {
+    const lo = doan.slice(i, i + 2); const res = UrlFetchApp.fetchAll(lo.map(yeuCau));
+    for (let k = 0; k < res.length; k++) { let rs = res[k]; let lan = 0;
+      while (rs.getResponseCode() !== 200 && lan < 2) { Utilities.sleep(20000); const y = yeuCau(lo[k]); rs = UrlFetchApp.fetch(y.url, y); lan++; }
+      if (rs.getResponseCode() !== 200) throw new Error('Gemini TTS ' + rs.getResponseCode() + ' đoạn ' + (i + k + 1) + ': ' + rs.getContentText().slice(0, 200));
+      const j = JSON.parse(rs.getContentText()); const d = ((((j.candidates || [])[0] || {}).content || {}).parts || []).filter(function (x) { return x.inlineData && x.inlineData.data; })[0];
+      if (!d) throw new Error('Gemini không trả âm thanh đoạn ' + (i + k + 1)); const hz = +((String(d.inlineData.mimeType || '').match(/rate=(\d+)/) || [])[1]) || 24000;
+      const w = wav(d.inlineData.data, hz, 'Mam_bao_cao_' + hq + '_' + String(i + k + 1).padStart(2, '0') + '.wav'); ids.push(w.f.getId()); giay += w.giay; }
+    if (Date.now() - batDau > 300000) throw new Error('Tạo giọng quá 5 phút, dừng'); }
+  const cuM = P.getProperty('BCG_' + hq); if (cuM) try { JSON.parse(cuM).ids.forEach(function (x) { try { DriveApp.getFileById(x).setTrashed(true); } catch (e) { /* đã xóa */ } }); } catch (e) { /* bỏ qua */ }
+  P.setProperty('BCG_' + hq, JSON.stringify({ ids: ids, giay: Math.round(giay) }));
+  /* file giọng đọc cũ hơn 7 ngày: bỏ vào thùng rác (chỉ file máy chủ tự tạo) */
+  try { const han = Utilities.formatDate(new Date(Date.now() - 8 * 864e5), TZ, 'yyyy-MM-dd'); const all = P.getProperties();
+    Object.keys(all).filter(function (k) { return /^BCG_\d{4}-\d{2}-\d{2}$/.test(k) && k.slice(4) < han; }).forEach(function (k) { try { JSON.parse(all[k]).ids.forEach(function (x) { try { DriveApp.getFileById(x).setTrashed(true); } catch (e) { /* đã xóa */ } }); } catch (e) { /* bỏ qua */ } P.deleteProperty(k); }); } catch (e) { /* bỏ qua */ }
+  return { so: ids.length, giay: Math.round(giay), doan: doan.length };
+}
+function bcGiongTaiAPI_(u, r) {
+  if (u.nhom !== 'Trưởng bộ phận') throw new Error('Giọng bé Mầm hiện dành cho Trưởng bộ phận');
+  const hq = r && /^\d{4}-\d{2}-\d{2}$/.test(r.ngay || '') ? r.ngay : Utilities.formatDate(new Date(Date.now() - 864e5), TZ, 'yyyy-MM-dd');
+  let m = PropertiesService.getScriptProperties().getProperty('BCG_' + hq);
+  if (!m) { if (!(r && r.tao)) return { co: false, ngay: hq }; bcGiongTao_(hq === Utilities.formatDate(new Date(Date.now() - 864e5), TZ, 'yyyy-MM-dd') ? null : hq); m = PropertiesService.getScriptProperties().getProperty('BCG_' + hq); }
+  const x = JSON.parse(m); const phan = Math.max(0, +(r && r.phan) || 0);
+  if ((r && r.chiHoi) || phan >= x.ids.length) return { co: true, ngay: hq, so: x.ids.length, giay: x.giay };
+  return { co: true, ngay: hq, so: x.ids.length, phan: phan, giay: x.giay, data: Utilities.base64Encode(DriveApp.getFileById(x.ids[phan]).getBlob().getBytes()) };
+}
 function baoCaoGiongAPI_(u, r) {
   if (u.nhom !== 'Trưởng bộ phận') throw new Error('Chỉ Trưởng bộ phận');
   const key = prop_('GEMINI_KEY', true); if (!key) throw new Error('Chưa có mã Gemini');

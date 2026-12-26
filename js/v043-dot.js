@@ -17,7 +17,7 @@
   const KHU_BAI = () => (S.dm.diemkhac || []).filter((x) => x.loai === 'Bãi biển').map((x) => ({ ma: 'B:' + x.ten, kv: x.ten, cum: 'Bãi biển', ten: x.ten }));
   const LY_KHONG = ['Cây non, chưa có trái', 'Mới làm gần đây', 'Cây yếu, chết', 'Khác'];
   const DOT = {
-    luoi: { ten: 'Lưới chắn cát bãi biển', ma: 'DV41', ic: 'bai_bien', doi: 'Đội cơ động', khu: KHU_BAI,
+    luoi: { ten: 'Lưới chắn cát bãi biển', ma: 'DV41', ic: 'luoi_cat', doi: 'Đội cơ động', khu: KHU_BAI,
       gd: [{ k: 'cang', ten: 'Căng lưới', mo: '04-20', han: '05-10', nhac: '04-06' }, { k: 'thao', ten: 'Tháo lưới', mo: '10-01', han: '10-31', nhac: '09-15' }],
       viec: [{ k: 'luoi', ten: 'Lưới chắn cát' }] },
     bao: { ten: 'Chuẩn bị mùa mưa bão', ic: 'bao', doi: 'Đội cơ động', gd: [{ k: 'bao', ten: 'Chuẩn bị mùa mưa bão', mo: '03-01', han: '07-15', nhac: '02-15', uuTien: '06-30' }],
@@ -125,7 +125,7 @@
     const nhan = (k, x) => { const c = dotChay(x.dot); const D = DOT[k];
       if (c) { const td = D.viec.map((v) => tienDo(k, v, x.ghi, c['Mã đợt']).p); return `Đang chạy · ${Math.round(td.reduce((s, y) => s + y, 0) / td.length)}%`; }
       const n = md(hn()); const g = D.gd.find((y) => n <= y.han) || D.gd[0]; return `Chưa chạy · mở ${g.mo.split('-').reverse().join('/')}`.replace('Chưa chạy · mở', G.lang && G.lang() === 'en' ? 'Not running · opens' : 'Chưa chạy · mở'); };
-    if (G.qv('DV41') || G.laAnhVu() || S.u.nhom === 'Tổ trưởng') luoiC.insertAdjacentHTML('beforeend', `<a class="o-viec" href="#/dot/luoi">${G.ic('bai_bien', 52)}<b>Lưới chắn cát</b><small>${esc(nhan('luoi', l))}</small></a>`);
+    if (G.qv('DV41') || G.laAnhVu() || S.u.nhom === 'Tổ trưởng') luoiC.insertAdjacentHTML('beforeend', `<a class="o-viec" href="#/dot/luoi">${G.ic('luoi_cat', 52)}<b>Lưới chắn cát</b><small>${esc(nhan('luoi', l))}</small></a>`);
     if (G.laAnhVu() || S.u.nhom === 'Tổ trưởng' || S.u.nhom === 'Quản lý nhà thầu') luoiC.insertAdjacentHTML('beforeend', `<a class="o-viec" href="#/dot/bao">${G.ic('bao', 52)}<b>Mùa mưa bão</b><small>${esc(nhan('bao', b))}</small></a>`);
   };
 
@@ -176,7 +176,7 @@
   const viecFn2 = G.man.viec.fn;
   G.man.viec.fn = async (...a) => { await viecFn2(...a); const m = document.getElementById('noiDung'); if (!m || m.querySelector('[href="#/dinhky/DV42"]') || !G.qv('DV42')) return;
     const ref = m.querySelector('a[href="#/dinhky/DV40"]') || m.querySelector('a[href="#/dinhky/DV08"]'); if (!ref) return;
-    ref.insertAdjacentHTML('afterend', `<a class="o-viec" href="#/dinhky/DV42">${G.ic('noi_that', 52)}<b>Cây trong villa</b><small>Villa 01, 55–80 · khi HK báo</small></a>`); };
+    ref.insertAdjacentHTML('afterend', `<a class="o-viec" href="#/dinhky/DV42">${G.ic('cay_villa', 52)}<b>Cây trong villa</b><small>Villa 01, 55–80 · khi HK báo</small></a>`); };
   /* màn định kỳ DV42: Trưởng bộ phận giao phiếu khi HK báo */
   const dkFn = G.man.dinhky && G.man.dinhky.fn;
   if (dkFn) G.man.dinhky.fn = async (ma, ...r) => { await dkFn(ma, ...r); if (ma !== 'DV42' || !(laTBP() || S.u.nhom === 'Tổ trưởng')) return; const m = document.getElementById('noiDung'); if (!m || m.querySelector('#hkBao')) return;

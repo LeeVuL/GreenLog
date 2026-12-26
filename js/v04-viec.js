@@ -105,7 +105,7 @@
     const luoiC = [...m.querySelectorAll('.luoi-viec')].find((l) => l.querySelector('a[href="#/sotrongcay"]'));
     if (luoiC) {
       if (G.qv('DV39')) luoiC.insertAdjacentHTML('beforeend', `<a class="o-viec" href="#/tuithuoc">${G.ic('phun_bong_mat', 52)}<b>Túi thuốc họ dừa</b><small>DV39 · 4 đợt/năm</small></a>`);
-      if (G.qv('DV37')) luoiC.insertAdjacentHTML('beforeend', `<a class="o-viec" href="#/dinhky/DV40">${G.ic('tia_hang_rao', 52)}<b>Hoa Giấy N2, N4</b><small>2 lần/năm</small></a>`);
+      if (G.qv('DV37')) luoiC.insertAdjacentHTML('beforeend', `<a class="o-viec" href="#/dinhky/DV40">${G.ic('hoa_giay', 52)}<b>Hoa Giấy N2, N4</b><small>2 lần/năm</small></a>`);
     }
     const tt = await G.trangThaiHomNay().catch(() => ({}));
     m.querySelectorAll('a.o-viec').forEach((a) => { const k = a.getAttribute('href').replace('#/', ''); const x = tt[k]; if (!x) return; a.style.borderColor = '#3E8E4E'; a.insertAdjacentHTML('beforeend', `<small style="color:#1F6B35;font-weight:700">✓ ${esc(x.gio)} ${esc(x.ai)}</small>`); });

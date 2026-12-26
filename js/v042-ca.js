@@ -155,6 +155,6 @@
     await tqFn(...a); if (!G.laAnhVu()) return; const m = document.getElementById('noiDung'); if (!m) return;
     const n = (await G.anhTrongNgay().catch(() => [])).reduce((x, g) => x + g.anh.length, 0);
     m.querySelectorAll('.vao-anh').forEach((x) => x.remove());
-    G.oNhanh(m).insertAdjacentHTML('afterbegin', `<a class="the vao-anh" href="#/anhngay"><b>📷 Ảnh hôm nay</b><span class="mo">${n} ảnh · xem nhanh theo việc, theo người</span></a>`);
+    G.oNhanh(m).insertAdjacentHTML('afterbegin', `<a class="the vao-anh" href="#/anhngay"><b style="display:flex;align-items:center;gap:8px">${G.ic('anh_ngay', 30)}Ảnh hôm nay</b><span class="mo">${n} ảnh · xem nhanh theo việc, theo người</span></a>`);
   };
 })();

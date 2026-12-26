@@ -96,6 +96,6 @@
   const sv = G.sauVe;
   const gan = () => {
     try { if (S.u && S.u.nhom === 'Quản lý nhà thầu' && /^#?\/?$/.test(location.hash)) { const nd = document.getElementById('noiDung');
-      if (nd && !nd.querySelector('#ttLoi')) nd.insertAdjacentHTML('afterbegin', `<a id="ttLoi" class="the" href="#/viectt" style="display:flex;gap:12px;align-items:center;color:inherit;text-decoration:none"><span style="font-size:28px">🧑‍🌾</span><div class="gian"><b>Việc của 2 tổ trưởng hôm nay</b><div class="mo">Việc đã làm, nhật ký, ảnh · bảng công</div></div>›</a>`); } } catch (e) { /* bỏ qua */ } };
+      if (nd && !nd.querySelector('#ttLoi')) nd.insertAdjacentHTML('afterbegin', `<a id="ttLoi" class="the" href="#/viectt" style="display:flex;gap:12px;align-items:center;color:inherit;text-decoration:none"><span style="flex:0 0 auto">${G.ic('viec_tt', 40)}</span><div class="gian"><b>Việc của 2 tổ trưởng hôm nay</b><div class="mo">Việc đã làm, nhật ký, ảnh · bảng công</div></div>›</a>`); } } catch (e) { /* bỏ qua */ } };
   G.sauVe = (...a) => { const r = sv ? sv(...a) : undefined; gan(); setTimeout(gan, 900); setTimeout(gan, 2500); return r; };
 })();

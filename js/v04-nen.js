@@ -142,7 +142,7 @@
     { k: 'daotao', ten: 'Đào tạo', ic: 'dao_tao' },
     q('congnhan') ? { k: 'congnhan', ten: 'Công nhân', ic: 'cong_nhan' } : null,
     (q('baocao') || G.laAnhVu()) ? { k: 'baocao', ten: 'Báo cáo', ic: 'bao_cao' } : null,
-    { k: 'them', ten: 'Thêm', ic: 'lap_lai' },
+    { k: 'them', ten: 'Thêm', ic: 'them' },
   ].filter(Boolean);
   const $app = document.getElementById('app');
   G.khung = function (tieuDe, phu, lui) {
@@ -151,7 +151,7 @@
     const tuyen = location.hash.replace(/^#\/?/, '').split('/')[0];
     const k = S.dm.ky; const tu = new Date(k.tu), den = new Date(k.den); const ngayThu = Math.round((new Date(hn()) - tu) / 864e5) + 1; const tong = Math.round((den - tu) / 864e5) + 1;
     const duoi = [{ k: '', ten: G.laAnhVu() ? 'Tổng quan' : 'Hôm nay', ic: 'hom_nay' }, (q('dinhky') || q('noibo')) ? { k: 'viec', ten: 'Việc', ic: 'viec' } : { k: 'daotao', ten: 'Đào tạo', ic: 'dao_tao' }, { cong: 1 },
-      q('phieu') ? { k: 'phieu', ten: 'Phiếu', ic: 'phieu' } : { k: 'baocao', ten: 'Báo cáo', ic: 'bao_cao' }, { k: 'them', ten: 'Thêm', ic: 'lap_lai' }];
+      q('phieu') ? { k: 'phieu', ten: 'Phiếu', ic: 'phieu' } : { k: 'baocao', ten: 'Báo cáo', ic: 'bao_cao' }, { k: 'them', ten: 'Thêm', ic: 'them' }];
     const ten = S.u.ten.split(' ').pop();
     $app.innerHTML = `
       <aside class="ben"><a class="logo" href="#/"><i>${G.LOGO}</i>GreenLog</a>

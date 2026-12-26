@@ -12,7 +12,7 @@
   const huuCo = (ten) => /compost|hữu cơ|trùn|vi sinh/i.test(ten || '');
   G.BV = [
     { k: 'compost', ten: 'Hữu cơ tuần hoàn', mo: 'kg rau củ từ bếp và bar làm compost', ic: 'compost', dv: 'kg', bang: 'RacHuuCo', ngay: 'Ngày', gt: (r) => +r['kg rác thu gom'] || 0, cot: ['Ngày', 'kg rác thu gom', 'Ghi chú', 'Người ghi'] },
-    { k: 'muncua', ten: 'Chất cải tạo đất hữu cơ', ic: 'trong_cay', dv: 'bao', ghep: true },
+    { k: 'muncua', ten: 'Chất cải tạo đất hữu cơ', ic: 'chat_cai_tao', dv: 'bao', ghep: true },
     { k: 'vigarden', ten: 'Thu hoạch Vị Garden', ic: 'thu_hoach', dv: 'kg', bang: 'ThuHoach', ngay: 'Ngày', gt: (r) => +r.kg || 0, cot: ['Ngày', 'Vườn', 'Tên cây', 'kg', 'Bộ phận nhận', 'Ghi chú', 'Người ghi'] },
     { k: 'racbien', ten: 'Rác bãi biển', ic: 'bai_bien', dv: 'kg', bang: 'VeSinhBien', ngay: 'Ngày', gt: (r) => +r['kg rác'] || 0, cot: ['Ngày', 'Buổi', 'kg rác', 'Người ghi'] },
     { k: 'nuoc', ten: 'Nước tưới', ic: 'tuoi', dv: 'm³', ghep: true },
@@ -20,7 +20,7 @@
     { k: 'trongcay', ten: 'Trồng cải tạo, trồng dặm', ic: 'trong_cay', dv: 'cây', ghep: true },
     { k: 'vanchuyen', ten: 'Vận chuyển', ic: 'van_chuyen', dv: 'chuyến', bang: 'VanChuyen', ngay: 'Ngày', gt: (r) => +r['Số chuyến'] || 0, cot: ['Ngày', 'Đội', 'Loại hàng', 'Nhóm', 'Số chuyến', 'Người ghi'] },
     { k: 'bvtv', ten: 'Thuốc BVTV', ic: 'thuoc', dv: 'lít | kg', ghep: true },
-    { k: 'phanvoco', ten: 'Phân bón vô cơ', ic: 'bon_phan_co', dv: 'lít | kg', ghep: true },
+    { k: 'phanvoco', ten: 'Phân bón vô cơ', ic: 'phan_vo_co', dv: 'lít | kg', ghep: true },
   ];
   /* đọc mọi bảng cần cho [tu, den] (đồng hồ nước lấy thêm 1 ngày trước để tính chênh lệch) */
   G.taiBV = async (tu, den) => {
@@ -171,11 +171,11 @@
       ${kpi('diem_danh', 'Quân số hôm nay', sang.length ? `${coMat.size}/${G.TONG_DINH_BIEN}` : '—', sang.length ? (db.trong.length ? db.trong.length + ' khu trống' : 'đủ khu') : 'chưa điểm danh', db.trong.length || !sang.length ? 'do' : 'xanh', 'homnay')}
       ${kpi('viec', 'Định kỳ kỳ ' + k.ten.split('.')[0], Math.round(pTB * 100) + '%', (pTB >= moc - 0.1 ? 'đúng tiến độ' : 'chậm') + ` (ngày ${ngayThu}/${tongN})`, pTB >= moc - 0.1 ? 'xanh' : 'cam', 'viec')}
       ${kpi('phieu', 'Phiếu đang mở', pMo.length, `${pMo.filter((x) => x['Mức độ'] === 'Khẩn cấp').length} khẩn · ${pQH.length} quá hạn`, pQH.length ? 'do' : '', 'phieu')}
-      ${kpi('cham_diem', 'Chờ duyệt', cho.length, cho.length ? cho.slice(0, 2).map((c) => c[0].split(' · ')[0]).join(' · ') : 'không có', cho.length ? 'vang' : 'xanh', 'cho-duyet')}
+      ${kpi('cho_duyet', 'Chờ duyệt', cho.length, cho.length ? cho.slice(0, 2).map((c) => c[0].split(' · ')[0]).join(' · ') : 'không có', cho.length ? 'vang' : 'xanh', 'cho-duyet')}
       ${kpi('tuoi', 'Tưới hôm nay', `${d.Tuoi.length}/${nVT}`, mua ? mua + ' chỗ mưa bỏ qua' : 'chưa có chỗ mưa', 'xanh', 'tuoi')}
       ${kpi('phat_sinh', 'Việc phát sinh', ps.length, so(ngGio) + ' người-giờ', 'chanh', 'phatsinh')}
       ${kpi('dich_hai', 'Dịch hại đang xử lý', dhMo.length, dhNang.length ? dhNang.length + ' mức nặng' : 'không có mức nặng', dhNang.length ? 'do' : 'xanh', 'dichhai')}
-      ${kpi('noi_that', 'Cây nội thất bất thường', btMo.length, btMo.length ? 'đang mở · bấm để xử lý' : 'không có', btMo.length ? 'cam' : 'xanh', 'batthuong')}</div>`;
+      ${kpi('bat_thuong', 'Cây nội thất bất thường', btMo.length, btMo.length ? 'đang mở · bấm để xử lý' : 'không có', btMo.length ? 'cam' : 'xanh', 'batthuong')}</div>`;
     // khối bền vững
     html += `<div class="bv"><div class="hang" style="flex-wrap:wrap;gap:8px"><div class="gian"><h2>🌿 Phát triển bền vững</h2><div class="mo" style="font-size:13px">Tự cộng từ ghi chép hằng ngày · dùng cho báo cáo GM tháng và lũy kế</div></div>
       <div class="chon" style="margin:0">${['ngay', 'thang', 'nam', 'tuy'].map((x) => `<button data-kh="${x}" class="${st.khoang === x ? 'dang' : ''}">${x === 'tuy' ? 'Tùy chọn' : G.TEN_KHOANG[x]}</button>`).join('')}</div></div>
