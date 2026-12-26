@@ -22,7 +22,8 @@
       const kl = x && G.klViec ? G.klViec(l, x.ds) : ''; const na = x && G.anhCua ? G.anhCua(x.ds).length : 0;
       return { ten: t, link: l, kl, na, tt: x ? 'xong' : g ? 'dang' : 'chua', phu: x ? `✓ ${x.gio} ${x.ai}${kl ? ' · ' + kl : ''}${na ? ' · 📷 ' + na : ''}` : g ? `◐ bắt đầu ${String(g['Giờ'] || '').slice(11, 16)} · ${g['Người'] || ''}` : '', ai: x ? x.ai : g ? g['Người'] : '', gio: x ? x.gio : '' };
     });
-    hv.forEach((h) => { if (!ds.some((x) => x.ten === h['Việc'])) ds.push({ ten: h['Việc'], link: h['Liên kết'] || 'viec', tt: 'chua', phu: '↺ Làm tiếp từ ' + G.ngayVN(h['Ngày']).slice(0, 5) + ' · ' + (h['Lý do'] || '') }); });
+    /* 0.26: mục 🎫 là phiếu — phiếu còn mở đã tự hiện ở dưới, phiếu đã Báo xong/Đã duyệt thì không còn sót, nên không làm tiếp từ HoanViec */
+    hv.forEach((h) => { if (/^🎫/.test(h['Việc'] || '')) return; if (!ds.some((x) => x.ten === h['Việc'])) ds.push({ ten: h['Việc'], link: h['Liên kết'] || 'viec', tt: 'chua', phu: '↺ Làm tiếp từ ' + G.ngayVN(h['Ngày']).slice(0, 5) + ' · ' + (h['Lý do'] || '') }); });
     (d.Phieu || []).filter((p) => (p['Giao cho'] === 'Nội bộ' || p['Loại'] === 'Setup cây nội thất') && !/Đã duyệt|Báo xong/.test(p['Trạng thái'])).forEach((p) => ds.push({ ten: '🎫 ' + (p['Mô tả'] || p['Loại lỗi'] || p['Loại'] || ''), link: p['Loại'] === 'Setup cây nội thất' ? 'nb/noithat' : 'phieu', tt: /Báo xong/.test(p['Trạng thái']) ? 'xong' : /Đang/.test(p['Trạng thái']) ? 'dang' : 'chua', phu: p['Trạng thái'] === 'Bị trả lại' ? '↺ Trưởng bộ phận yêu cầu làm lại' + (p['Yêu cầu làm lại'] ? ': ' + p['Yêu cầu làm lại'] : '') : p['Mã phiếu'] + ' · ' + p['Trạng thái'] }));
     [].filter(() => false).forEach((x) => ds.push({ ten: '🥀 ' + x['Tên cây'] + ' · ' + x['Tình trạng'], link: 'batthuong/' + encodeURIComponent(G.maBT ? G.maBT(x) : ''), tt: 'dang', phu: 'Đang trao đổi với Trưởng bộ phận' }));
     return ds;
@@ -58,7 +59,7 @@
         const conSot = sot.map((x, i) => ({ viec: x.ten, link: x.link, ly: st[i].ly, xl: st[i].xl }));
         await API.goi('ghi', { bang: 'NgayLamViec', dong: { 'Ngày': hn(), 'Đội': 'Nội bộ', 'Người': S.u.ten, 'Loại': 'Kết thúc ca', 'Giờ': API.bayGio(), 'Đúng hạn': gioNay() <= GIO_CA ? 'Có' : 'Trễ',
           'Đã làm': JSON.stringify(daLam.map((x) => ({ viec: x.ten, gio: x.gio, ai: x.ai, kl: x.kl || '', anh: x.na || 0, link: x.link }))), 'Còn sót': JSON.stringify(conSot), 'Làm thêm': JSON.stringify(ps.map((x) => x['Mô tả'] || x['Nội dung'] || '')), 'Ghi chú': m.querySelector('#gc').value, 'Trạng thái': 'Chờ anh xem' } });
-        const tiep = conSot.filter((x) => x.xl === 'Làm tiếp ngày mai');
+        const tiep = conSot.filter((x) => x.xl === 'Làm tiếp ngày mai' && !/^🎫/.test(x.viec || ''));
         if (tiep.length) await API.goi('ghiNhieu', { bang: 'HoanViec', dong: tiep.map((x) => ({ 'Mã': G.ma('HV'), 'Ngày': hn(), 'Đội': 'Nội bộ', 'Việc': x.viec, 'Liên kết': x.link, 'Lý do': x.ly, 'Ngày làm bù': mai, 'Người': S.u.ten })) });
         const gcV = m.querySelector('#gc') ? m.querySelector('#gc').value : ''; bao('Đã gửi · Trưởng bộ phận nhận thông báo'); location.hash = '#/';
         /* 0.4.9 mục 152: ảnh tóm tắt ca để gửi nhóm Zalo */ if (G.guiAnhCa) setTimeout(() => G.guiAnhCa({ daLam, conSot, them: ps.map((x) => x['Mô tả'] || x['Nội dung'] || ''), gc: gcV }).catch((er) => bao(er.message, true)), 600);

@@ -266,3 +266,12 @@ nav.duoi .bt svg { display: block; margin: 0 auto; }
 .luoi-villa.co-tt .o-villa:not(.xong):not(.dang):not(.motphan):not(.chon) { background: #EEF0EE; border-color: #C9CFC9; }
 .luoi-villa.co-tt .o-villa.motphan { background: #FBE3B5; border-color: #D9A93E; }
 .chip.tt-chua { background: #EEF0EE; color: #4A524C; } .chip.tt-dang { background: #FBE3B5; color: #6B4A00; } .chip.tt-xong { background: #D6EDCF; color: #1F5132; }
+/* 0.26 Lịch: lớp lọc, số việc, cách ly, khách đến */
+.c-khach { background: #0E7C86; }
+.lich .ng { position: relative; }
+.lich .ng .lich-so { font-size: 10.5px; color: var(--mo, #5f6b62); margin-top: 2px; white-space: nowrap; }
+.lich .ng .lich-cl { position: absolute; right: 3px; top: 2px; font-size: 10px; }
+.lich-lop { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 8px; scrollbar-width: none; }
+.lich-lop button { flex: 0 0 auto; display: flex; align-items: center; gap: 5px; border: 1px solid var(--vien2, #dfe5dc); background: var(--the, #fff); color: inherit; border-radius: 16px; padding: 5px 10px; font: inherit; font-size: 13px; opacity: .5; cursor: pointer; }
+.lich-lop button.dang { opacity: 1; border-color: var(--xanh, #1b4332); font-weight: 600; }
+.lich-lop .cham { margin: 0; }

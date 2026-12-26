@@ -198,7 +198,7 @@
     else if (st.xem === 'Tháng') { tu = st.chon.slice(0, 7) + '-01'; den = API.ngay(new Date(y, mo, 0)); } else { tu = y + '-01-01'; den = y + '-12-31'; }
     const m = G.khung('Lịch', st.xem === 'Năm' ? 'Năm ' + y : st.xem === 'Tháng' ? `Tháng ${mo}/${y}` : st.xem === 'Tuần' ? `Tuần ${G.ngayVN(tu).slice(0, 5)}–${G.ngayVN(den).slice(0, 5)}` : `${G.thu(st.chon)} ${G.ngayVN(st.chon)}`);
     const can = (b) => q(API.BANG[b][0]) >= 1; const ds = [];
-    [['SuKien'], ['DuAnGiaiDoan'], ['Phieu', 500], ['KeHoachDinhKy', 3000], ['ViecLapLai'], ['NhatKyPhunBon', 500], ['Hop', 300], ['DaoTao', 300], ['KeHoachTuan', 1000], ['GhiChu', 1000]].forEach(([b, n]) => { if (API.BANG[b] && can(b)) ds.push({ bang: b, gioiHan: n }); });
+    [['SuKien'], ['DuAnGiaiDoan'], ['Phieu', 500], ['KeHoachDinhKy', 3000], ['ViecLapLai'], ['NhatKyPhunBon', 500], ['Hop', 300], ['DaoTao', 300], ['KeHoachTuan', 1000], ['GhiChu', 1000], ['KhachDen', 400], ['VillaRiengTu', 300]].forEach(([b, n]) => { if (API.BANG[b] && can(b)) ds.push({ bang: b, gioiHan: n }); });
     const d = await API.goi('docNhieu', { ds });
     const su = {}; const themSK = (ngay, loai, ten, link) => { if (ngay >= tu && ngay <= den) (su[ngay] = su[ngay] || []).push({ loai, ten, link }); };
     const moiNgay = (a, b, fn) => { let n = a < tu ? tu : a; const e = b > den ? den : b; let i = 0; while (n && n <= e && i++ < 400) { fn(n); n = G.congNgay(n, 1); } };
@@ -212,7 +212,16 @@
     (d.DaoTao || []).forEach((h) => themSK(h['Ngày'], 'duan', '🎓 Đào tạo: ' + h['Nội dung'], 'daotao'));
     (d.GhiChu || []).filter((g) => g['Người ghi'] === S.u.ten && g['Hạn'] && !['Lưu trữ', 'Đã xóa'].includes(g['Trạng thái'])).forEach((g) => themSK(g['Hạn'], 'cao', '📝 ' + (g['Tiêu đề'] || String(g['Nội dung']).slice(0, 40)) + (g['Giờ nhắc'] ? ' · ' + g['Giờ nhắc'] : ''), 'ghichu/' + g['Mã GC']));
     moiNgay(tu, den, (n) => { const dd = new Date(n + 'T00:00:00'); (d.ViecLapLai || []).forEach((r) => { if (G.denHanLapLai && G.denHanLapLai(r, dd)) themSK(n, 'xam', '🔁 ' + r['Nội dung'], 'laplai'); }); G.lichNoiBo(dd).forEach((x) => themSK(n, 'xam', '🔧 ' + x[1], 'nb/may')); });
+    /* 0.26: villa khách đến (số phòng mỗi ngày) và villa riêng tư (từ ngày → đến ngày) */
+    const kdNgay = {}; (d.KhachDen || []).forEach((r) => { const n = r['Ngày đến']; if (!kdNgay[n] || String(r['Giờ nhập'] || '') > String(kdNgay[n]['Giờ nhập'] || '')) kdNgay[n] = r; });
+    Object.keys(kdNgay).forEach((n) => { let a = []; try { a = JSON.parse(kdNgay[n]['Danh sách'] || '[]'); } catch (e) { a = []; } const vip = a.filter((x) => x.vip).length;
+      themSK(n, 'khach', `🛎️ ${a.length} villa khách đến${vip ? ' · ⭐ ' + vip + ' VIP' : ''}`, 'khachden/' + n); });
+    (d.VillaRiengTu || []).filter((r) => r['Trạng thái'] === 'Đang riêng tư').forEach((r) => moiNgay(r['Từ ngày'] || hn(), r['Đến ngày'], (n) => themSK(n, 'khach', `🔒 ${String(r['Phòng']).replace(/^V0?/, 'Villa ')} riêng tư đến ${G.ngayVN(r['Đến ngày']).slice(0, 5)} ${r['Đến giờ'] || '12:00'}`, 'riengtu')));
     (S.dm.ngayle || []).forEach((l) => { const p = String(l.ngay).split('/'); if (p.length === 3) themSK(`${p[2]}-${p[1]}-${p[0]}`, 'xam', '🎌 ' + l.ten, 'lich'); });
+    /* 0.26: lọc theo lớp (nhớ trên máy) — bỏ chọn lớp nào thì lớp đó ẩn khỏi lịch */
+    const LOP = [['dinhky', 'Định kỳ, KH'], ['phieu', 'Phiếu'], ['sukien', 'Sự kiện, họp'], ['duan', 'Dự án, đào tạo'], ['khach', 'Khách đến'], ['cachly', 'Cách ly'], ['xam', 'Bảo trì, lễ']];
+    const lopCua = (l) => (l === 'khan' || l === 'cao' ? 'phieu' : l); let an = []; try { an = JSON.parse(localStorage.getItem('gl_lichAn') || '[]'); } catch (e) { an = []; }
+    Object.keys(su).forEach((n) => { su[n] = su[n].filter((e) => !an.includes(lopCua(e.loai))); });
     /* 08/12: vị trí đang cách ly gom vào 1 dòng, bấm mới xổ ra, để không che các việc khác */
     const dongSK = (e) => `<a class="muc" href="#/${e.link}" style="color:inherit;text-decoration:none"><span class="cham c-${e.loai}"></span><span class="gian">${esc(e.ten)}</span>›</a>`;
     const dsNgay = (n) => { const tat = su[n] || []; const cl = tat.filter((e) => e.loai === 'cachly'); const khac = tat.filter((e) => e.loai !== 'cachly');
@@ -223,7 +232,7 @@
     else if (st.xem === 'Tháng') {
       const bd = (new Date(y, mo - 1, 1).getDay() + 6) % 7; const soN = new Date(y, mo, 0).getDate();
       let o = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((t) => `<div class="th">${t}</div>`).join(''); for (let i = 0; i < bd; i++) o += '<div class="ng ngoai"></div>';
-      for (let i = 1; i <= soN; i++) { const n = `${st.chon.slice(0, 7)}-${String(i).padStart(2, '0')}`; const x = su[n] || []; o += `<div class="ng ${n === hn() ? 'hn' : ''}" data-n="${n}" style="${n === st.chon ? 'background:var(--xanh-nhat)' : ''}"><div class="s">${i}</div>${[...new Set(x.map((e) => e.loai))].map((l) => `<span class="cham c-${l}"></span>`).join('')}${x.length > 3 ? `<div class="mo">${x.length}</div>` : ''}</div>`; }
+      for (let i = 1; i <= soN; i++) { const n = `${st.chon.slice(0, 7)}-${String(i).padStart(2, '0')}`; const x = su[n] || []; const xk = x.filter((e) => e.loai !== 'cachly'); const cl = x.length - xk.length; o += `<div class="ng ${n === hn() ? 'hn' : ''}" data-n="${n}" style="${n === st.chon ? 'background:var(--xanh-nhat)' : ''}"><div class="s">${i}</div>${[...new Set(xk.map((e) => e.loai))].map((l) => `<span class="cham c-${l}"></span>`).join('')}${xk.length ? `<div class="lich-so">${xk.length} việc</div>` : ''}${cl ? '<div class="lich-cl" title="Đang cách ly">⚠️</div>' : ''}</div>`; }
       than = `<div class="lich">${o}</div><h3 class="tieu-nhom">${G.thu(st.chon)}, ${G.ngayVN(st.chon)}</h3>${dsNgay(st.chon)}`;
     } else {
       than = `<div class="luoi-nam">${Array.from({ length: 12 }, (_, i) => { const th = `${y}-${String(i + 1).padStart(2, '0')}`; const n = Object.keys(su).filter((k) => k.startsWith(th)).reduce((a, k) => a + su[k].length, 0); const loai = {}; Object.keys(su).filter((k) => k.startsWith(th)).forEach((k) => su[k].forEach((e) => { loai[e.loai] = (loai[e.loai] || 0) + 1; }));
@@ -231,11 +240,17 @@
     }
     const buoc = { 'Ngày': 1, 'Tuần': 7 };
     m.innerHTML = `<div class="chon">${['Ngày', 'Tuần', 'Tháng', 'Năm'].map((x) => `<button data-xem="${x}" class="${st.xem === x ? 'dang' : ''}">${x}</button>`).join('')}</div>
-      <div class="hang" style="margin-bottom:8px"><button class="nut nho" id="tr">‹</button><button class="nut nho gian" id="hnay">Hôm nay</button><button class="nut nho" id="sa">›</button></div>${than}
-      <p class="mo" style="margin:8px 0"><span class="cham c-dinhky"></span>Định kỳ, kế hoạch <span class="cham c-khan"></span>Khẩn cấp <span class="cham c-cao"></span>Cao <span class="cham c-duan"></span>Dự án, đào tạo <span class="cham c-sukien"></span>Sự kiện, họp <span class="cham c-xam"></span>Bảo trì, lặp lại, lễ <span class="cham c-cachly"></span>Cách ly</p>`;
+      <div class="hang" style="margin-bottom:8px"><button class="nut nho" id="tr">‹</button><button class="nut nho gian" id="hnay">Hôm nay</button><button class="nut nho" id="sa">›</button></div>
+      <div class="lich-lop">${LOP.map(([k, t]) => `<button type="button" data-lop="${k}" class="${an.includes(k) ? '' : 'dang'}"><span class="cham c-${k === 'phieu' ? 'cao' : k}"></span>${t}</button>`).join('')}</div>${than}
+      ${st.xem === 'Ngày' || st.xem === 'Tháng' ? `<button class="nut rong" id="lichThem" style="margin-top:8px">＋ Ghi chú, nhắc việc ngày ${G.ngayVN(st.chon).slice(0, 5)}</button>` : ''}
+      <p class="mo" style="margin:8px 0"><span class="cham c-dinhky"></span>Định kỳ, kế hoạch <span class="cham c-khan"></span>Khẩn cấp <span class="cham c-cao"></span>Cao <span class="cham c-duan"></span>Dự án, đào tạo <span class="cham c-sukien"></span>Sự kiện, họp <span class="cham c-xam"></span>Bảo trì, lặp lại, lễ <span class="cham c-khach"></span>Khách đến, riêng tư <span class="cham c-cachly"></span>Cách ly</p>`;
     const dich = (n) => { if (buoc[st.xem]) st.chon = G.congNgay(st.chon, n * buoc[st.xem]); else if (st.xem === 'Tháng') st.chon = API.ngay(new Date(y, mo - 1 + n, 1)); else st.chon = `${y + n}-01-01`; G.taiLai(); };
     m.querySelector('#tr').onclick = () => dich(-1); m.querySelector('#sa').onclick = () => dich(1); m.querySelector('#hnay').onclick = () => { st.chon = hn(); G.taiLai(); };
     m.querySelectorAll('[data-xem]').forEach((b) => { b.onclick = () => { st.xem = b.dataset.xem; G.taiLai(); }; });
+    m.querySelectorAll('[data-lop]').forEach((b) => { b.onclick = () => { const k = b.dataset.lop; an = an.includes(k) ? an.filter((x) => x !== k) : an.concat(k); try { localStorage.setItem('gl_lichAn', JSON.stringify(an)); } catch (e) { /* bỏ qua */ } G.taiLai(); }; });
+    const lt = m.querySelector('#lichThem'); if (lt) lt.onclick = () => hop('📝 Ghi chú, nhắc việc · ' + G.ngayVN(st.chon), '<div id="f"></div><button class="nut chinh rong" id="l">Lưu</button><p class="mo">Chỉ mình anh/chị thấy. Có giờ nhắc thì đến giờ chuông báo.</p>', (o, dong) => {
+      const lay = G.form(o.querySelector('#f'), [{ k: 'tt', nhan: 'Việc cần nhớ', loai: 'chu', bb: true }, { k: 'nd', nhan: 'Ghi chú thêm', loai: 'mota' }, { k: 'gio', nhan: 'Giờ nhắc (không bắt buộc)', loai: 'gio' }]);
+      o.querySelector('#l').onclick = (e) => chay(async () => { const v = lay(); await API.goi('ghiNhieu', { bang: 'GhiChu', thay: ['Mã GC'], dong: [{ 'Mã GC': G.ma('GC'), 'Tiêu đề': v.tt, 'Nội dung': v.nd || '', 'Hạn': st.chon, 'Giờ nhắc': v.gio || '', 'Trạng thái': '', 'Người ghi': S.u.ten, 'Giờ sửa': API.bayGio() }] }); dong(); bao('Đã thêm vào lịch ' + G.ngayVN(st.chon)); G.taiLai(); }, e.target); });
     m.querySelectorAll('[data-n]').forEach((x) => { x.onclick = () => { st.chon = x.dataset.n; G.taiLai(); }; });
     m.querySelectorAll('[data-th]').forEach((x) => { x.onclick = () => { st.chon = x.dataset.th + '-01'; st.xem = 'Tháng'; G.taiLai(); }; });
   } });

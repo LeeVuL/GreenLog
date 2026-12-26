@@ -353,7 +353,7 @@ const TRANG_04 = {
   NghiNoiBo: ['Ngày', 'Người', 'Người ghi', 'Giờ ghi'],
   GopY: ['Mã', 'Giờ', 'Người', 'Vai', 'Màn', 'Tên màn', 'Nội dung', 'Ảnh', 'Thiết bị', 'Trạng thái', 'Ghi chú xử lý'],
   KhachDen: ['Mã', 'Ngày đến', 'Danh sách', 'Số phòng', 'Nguồn', 'Hạn kiểm tra', 'Người nhập', 'Giờ nhập'], // 0.25.0
-  KhachDenKT: ['Mã', 'Ngày', 'Phòng', 'Kết quả', 'Lỗi', 'Ghi chú', 'Ảnh', 'Phiếu', 'Người ghi', 'Giờ ghi'],
+  KhachDenKT: ['Mã', 'Ngày', 'Phòng', 'Kết quả', 'Lỗi', 'Ghi chú', 'Ảnh', 'Phiếu', 'Chi tiết', 'Người ghi', 'Giờ ghi'],
   VillaRiengTu: ['Mã', 'Phòng', 'Từ ngày', 'Đến ngày', 'Đến giờ', 'Ghi chú', 'Trạng thái', 'Người ghi', 'Giờ ghi', 'Người mở', 'Giờ mở'],
   DungCuLichSu: ['Mã', 'Ngày', 'Giờ', 'Mã DC', 'Tên', 'Loại', 'Người', 'Ảnh', 'Giá trị', 'Ghi chú'],
   TienDoViec: ['Mã', 'Ngày', 'Đội', 'Mã GV', 'Chuỗi', 'Nội dung', 'Vị trí', 'Bắt đầu', 'Tiến độ', 'Kết quả', 'Ảnh', 'Ghi chú', 'Người ghi'],
@@ -548,7 +548,7 @@ const API = {
   'diemDanh.gui': function (u, r) { if (u.nhom === 'Quản lý nhà thầu') throw new Error('Anh Pháp chỉ tự điểm danh cho mình'); return ghiDD_(u, r); },
   'diemDanh.tuDiem': ddTuDiem_, 'diemDanh.huyTuDiem': ddHuyTuDiem_, 'diemDanh.duyet': ddDuyet_,
   'dinhKy.luu': dkLuu_, 'phieu.tao': phieuTao_, 'phieu.chuyen': phieuChuyen_,
-  'congNhan.duyet': cnDuyet_, 'congNhan.sua': cnSua_, 'danhMuc.lamMoi': dmLamMoi_, 'anh.boTrung': anhBoTrung_, 'ai.khachDen': aiKhachDen_, 'vanChuyen.gui': vcGui_, 'hoanTac': hoanTac_, 'thoiTiet': function () { return thoiTiet_(); },
+  'congNhan.duyet': cnDuyet_, 'congNhan.sua': cnSua_, 'danhMuc.lamMoi': dmLamMoi_, 'anh.boTrung': anhBoTrung_, 'ai.khachDen': aiKhachDen_, 'baoCao.ngay': baoCaoNgayAPI_, 'vanChuyen.gui': vcGui_, 'hoanTac': hoanTac_, 'thoiTiet': function () { return thoiTiet_(); },
   'lienKet.tt': lkTrangThai_, 'lienKet.ma': lkMa_, 'lienKet.cho': lkCho_, 'ai.cay': aiCay_, 'ai.trieuChung': aiTrieuChung_, 'ai.troLy': aiTroLy_, 'ai.suKien': aiSuKien_, 'thuNghiem.tt': function (u) { return thuNghiemTT_(); }, 'sb.phien': sbPhien_, 'anh.luu': anhLuu_, 'push.dangKy': dangKyDay_, 'push.huy': huyDay_, 'push.caiDat': caiDatDay_, 'push.lichSu': lichSuDay_, 'push.thu': thuDay_, 'thuNghiem.chot': chotThuNghiem_, 'thuNghiem.dauKy': dauKyKho_,
 };
 
@@ -1490,6 +1490,7 @@ function moiPhut() {
     if (luc(7, 30) && motLan_('suKien')) nhacSuKien_();
     if (luc(9, 0) && motLan_('dichHai')) nhacDichHai_();
     if (H >= 6 && H < 21 && M % 5 === 0) try { khachDenPhut_(phut, luc); } catch (e) { console.error(e); } // 0.25.0
+    if (H >= 6 && H < 21 && M % 5 === 0) try { sangCatChoMuon_(); } catch (e) { console.error(e); } // 0.26: Sand Man cho mượn → tự ghi không sàng
     moiPhut04_(luc, thu);
   } catch (e) { console.error(e); }
 }
@@ -2410,6 +2411,17 @@ function kdSauGhi_(u, bang, d) {
     guiNhom_('Trưởng bộ phận', '🛎️ ' + kdNgan_(d['Phòng']) + ' (khách đến ' + kdVN_(d['Ngày']) + ') chưa đạt: ' + String(d['Lỗi'] || '').split(' | ').join(', ') + (d['Ghi chú'] ? '\n' + d['Ghi chú'] : '') + ' · ' + u.ten + '\n' + link_('khachden/' + d['Ngày']), false, 'khachden');
 }
 /* 5 phút/lần từ 6h–21h: hết hạn riêng tư · 6h30 nhắc danh sách hôm nay · trước hạn 1 giờ nhắc villa chưa kiểm · tới hạn báo Trưởng bộ phận */
+/* 0.26 (26/12): trong thời gian cho mượn Sand Man, việc sàng cát bãi biển tự ghi "Không sàng · Đang cho mượn máy", kèm mã phiếu cho mượn */
+function sangCatChoMuon_() {
+  const vh = vh_(); const hn = ngay_();
+  const p = bang_(vh, 'MayChoMuon').filter(function (x) { return x['Mã thiết bị'] === 'SM' && ['Đã bàn giao', 'Đang cho mượn', 'Chờ kiểm tra khi trả'].indexOf(x['Trạng thái']) >= 0; })[0];
+  if (!p) return;
+  const nay = bang_(vh, 'MaySangCat').filter(function (x) { return x['Ngày'] === hn; });
+  if (nay.some(function (x) { return x['Giờ bắt đầu'] || x['Loại'] === 'Không sàng' || +x['Số giờ']; })) return;
+  ghi_(vh, 'MaySangCat', { 'Ngày': hn, 'Máy': 'Sand Man', 'Loại': 'Không sàng', 'Lý do': 'Đang cho mượn máy',
+    'Ghi chú': 'Phiếu ' + p['Mã phiếu'] + (p['Đơn vị nhận'] ? ' · ' + p['Đơn vị nhận'] : '') + (p['Hạn trả'] ? ' · hạn trả ' + String(p['Hạn trả']).slice(0, 10).split('-').reverse().join('/') : ''),
+    'Mã phiếu cho mượn': p['Mã phiếu'], 'Ảnh': '', 'Người ghi': 'Tự động (đang cho mượn máy)', 'Giờ ghi': bayGio_() });
+}
 function khachDenPhut_(phut, luc) {
   const now = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'); const hn = now.slice(0, 10);
   const tat = bang_(vh_(), 'VillaRiengTu');
@@ -2450,6 +2462,13 @@ function kdBaoCao_(hq) {
   return out;
 }
 /* ảnh chụp danh sách Arrivals: Gemini chỉ trả số phòng, ngày đến, ngày đi, giờ đến, VIP — không lấy tên khách */
+/* 0.26 (26/12): Mầm đọc báo cáo ngày hôm trước bằng giọng nói — cùng nội dung báo cáo 8h. Trưởng bộ phận: bản đủ; Quản lý nhà thầu: bản không có thông tin nội bộ */
+function baoCaoNgayAPI_(u, r) {
+  const ngay = r && /^\d{4}-\d{2}-\d{2}$/.test(r.ngay || '') ? r.ngay : null;
+  if (u.nhom === 'Trưởng bộ phận') return { ngay: ngay, ds: baoCaoNgay_(ngay) };
+  if (u.nhom === 'Quản lý nhà thầu') return { ngay: ngay, ds: baoCaoNgay_(ngay, { ngoai: true }) };
+  throw new Error('Báo cáo ngày chỉ dành cho Trưởng bộ phận và Quản lý nhà thầu');
+}
 function aiKhachDen_(u, r) {
   can_(u, 'homnay', 3);
   const key = prop_('GEMINI_KEY', true); if (!key) throw new Error('Chưa có mã Gemini để đọc ảnh. Dùng file PDF.');

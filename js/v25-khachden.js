@@ -10,7 +10,7 @@
   Object.assign(API.BANG, { KhachDen: ['homnay', 3], KhachDenKT: ['homnay', 2], VillaRiengTu: ['homnay', 3] });
   if (window.GL_SB_COT) Object.assign(window.GL_SB_COT, {
     KhachDen: ['Mã', 'Ngày đến', 'Danh sách', 'Số phòng', 'Nguồn', 'Hạn kiểm tra', 'Người nhập', 'Giờ nhập'],
-    KhachDenKT: ['Mã', 'Ngày', 'Phòng', 'Kết quả', 'Lỗi', 'Ghi chú', 'Ảnh', 'Phiếu', 'Người ghi', 'Giờ ghi'],
+    KhachDenKT: ['Mã', 'Ngày', 'Phòng', 'Kết quả', 'Lỗi', 'Ghi chú', 'Ảnh', 'Phiếu', 'Chi tiết', 'Người ghi', 'Giờ ghi'],
     VillaRiengTu: ['Mã', 'Phòng', 'Từ ngày', 'Đến ngày', 'Đến giờ', 'Ghi chú', 'Trạng thái', 'Người ghi', 'Giờ ghi', 'Người mở', 'Giờ mở'] });
   const hn = () => API.ngay(); const bayGio = () => API.bayGio();
   const laTBP = () => !!(G.laAnhVu && G.laAnhVu());
@@ -152,9 +152,10 @@
       ${ds.map((m) => `<div class="kd-muc" data-m="${esc(m[0])}"><div><b>${esc(m[1])}</b><div class="mo" style="font-size:13px">${esc(m[2])}</div></div>
         <div class="kd-chon"><button type="button" class="kd-ok" data-v="dat">✅ Đạt</button><button type="button" class="kd-ko" data-v="khong">❌ Không đạt</button></div>
         <div class="kd-anh" hidden><div class="buoc-nho" style="margin-top:8px">Ảnh chỗ chưa đạt (bắt buộc)</div><div class="kd-anhO"></div></div></div>`).join('')}
+      <div class="buoc-nho">Ảnh chung villa (không bắt buộc, tối đa 3)</div><div id="kdAnhChung"></div>
       <div class="buoc-nho">Ghi chú (không bắt buộc)</div><textarea id="kdGC" rows="2" placeholder="Ví dụ: cỏ dại phía sau villa"></textarea>
       <button class="nut chinh rong" id="kdLuuKT" style="margin-top:12px" disabled></button>`, (o, dong) => {
-      const nut = o.querySelector('#kdLuuKT');
+      const nut = o.querySelector('#kdLuuKT'); const anhChung = G.oAnh(o.querySelector('#kdAnhChung'), { toiDa: 3 });
       const capNhat = () => { const chon = ds.filter((m) => st[m[0]]).length; const ko = ds.filter((m) => st[m[0]] === 'khong').length;
         nut.disabled = chon < ds.length; nut.textContent = chon < ds.length ? `Còn ${ds.length - chon} mục chưa chọn` : ko ? `Lưu · tạo ${ko} phiếu` : '✅ Lưu: villa đạt'; };
       o.querySelectorAll('.kd-muc').forEach((el) => { const k = el.dataset.m;
@@ -172,7 +173,7 @@
           giao: 'Đội khu vực', nguon: 'Villa khách đến', han, moTa: `${tenP(x.p)} có khách đến ${vn(ngay)}${x.gio ? ' lúc ' + x.gio : ''}${x.vip ? ' (VIP)' : ''}. Chưa đạt: ${m[1]} (${m[2]}).${gc ? ' ' + gc : ''}`, anh: anhO[m[0]].ds() });
           if (r && r.ma) phieu.push(r.ma); }
         await API.goi('ghi', { bang: 'KhachDenKT', dong: { 'Mã': 'KT' + bayGio().replace(/\D/g, '').slice(2, 14) + x.p, 'Ngày': ngay, 'Phòng': x.p, 'Kết quả': ko.length ? 'Có lỗi' : 'Đạt',
-          'Lỗi': ko.map((m) => m[1]).join(' | '), 'Ghi chú': gc, 'Ảnh': [], 'Phiếu': phieu.join(' | '), 'Người ghi': S.u.ten, 'Giờ ghi': bayGio() } });
+          'Lỗi': ko.map((m) => m[1]).join(' | '), 'Ghi chú': gc, 'Ảnh': anhChung.ds(), 'Phiếu': phieu.join(' | '), 'Chi tiết': JSON.stringify(ds.map((m) => ({ m: m[0], ten: m[1], kq: st[m[0]] === 'khong' ? 'Không đạt' : 'Đạt' }))), 'Người ghi': S.u.ten, 'Giờ ghi': bayGio() } });
         delete NHO['kt' + ngay]; delete NHO['ph' + ngay]; dong(); bao(ko.length ? `${ngan(x.p)}: đã tạo ${phieu.length} phiếu cho Đội khu vực` : ngan(x.p) + ': đạt'); G.taiLai(); }, nut);
     }, true);
   }
@@ -194,10 +195,12 @@
       <div class="nhom-nut"><button class="nut chinh" id="kdPDF">📄 Tải file PDF</button><button class="nut" id="kdAnhB">📋 Dán ảnh chụp màn hình</button></div></div>` : '';
     if (!kd) { m.innerHTML = tab + '<div id="kdTim"></div>' + nutNhap + G.trong(`Chưa có danh sách khách đến ngày ${vn(ngay)}`); ganNhap(m); veTim(m.querySelector('#kdTim'), rtM); return; }
     const luc = bayGio().slice(0, 16); const quaHan = ngay < hn() || (ngay === hn() && luc.slice(11) >= kd.han);
-    const ds = kd.ds.slice().sort(thuTuHien);
+    const stM = G.man.khachden.st || (G.man.khachden.st = { loc: 'tat' }); const sx = docSX('kdSX', { k: 'mac', tang: true });
+    const ds = kd.ds.slice().sort(thuTuHien); if (sx.k !== 'mac') ds.sort((a, b) => { const v = sx.k === 'so' ? thuTuP(a.p) - thuTuP(b.p) : sx.k === 'gio' ? String(a.gio || '99').localeCompare(String(b.gio || '99')) : String(a.di || '9999').localeCompare(String(b.di || '9999')); return (sx.tang ? v : -v) || (thuTuP(a.p) - thuTuP(b.p)); });
     const lam = ds.filter((x) => !rtM[x.p]); const dat = lam.filter((x) => kt[x.p] && kt[x.p]['Kết quả'] === 'Đạt').length; const loi = lam.filter((x) => kt[x.p] && kt[x.p]['Kết quả'] === 'Có lỗi').length; const chua = lam.length - dat - loi;
     const tongHop = `<div class="the"><div class="hang" style="flex-wrap:wrap;gap:6px"><b class="gian">${kd.ds.length} phòng khách đến ${vn(ngay)}</b><span class="chip ${quaHan && chua ? 'do' : 'cam'}">hạn ${esc(kd.han)}</span></div>
-      <div class="hang" style="gap:6px;flex-wrap:wrap;margin-top:6px"><span class="chip xanh">Đạt ${dat}</span><span class="chip ${loi ? 'do' : ''}">Không đạt ${loi}</span><span class="chip ${chua ? 'cam' : ''}">Chưa kiểm ${chua}</span>${rt.length ? `<span class="chip">🔒 riêng tư ${ds.length - lam.length}</span>` : ''}</div>
+      <div class="kd-loc" style="margin-top:8px">${[['tat', 'Tất cả ' + kd.ds.length, ''], ['dat', 'Đạt ' + dat, 'xanh'], ['khong', 'Không đạt ' + loi, loi ? 'do' : ''], ['chua', 'Chưa kiểm ' + chua, chua ? 'cam' : '']].map(([k, t, c]) => `<button type="button" class="chip ${c}${stM.loc === k ? ' dang' : ''}" data-loc="${k}">${t}</button>`).join('')}${rt.length && ds.length > lam.length ? `<span class="chip">🔒 riêng tư ${ds.length - lam.length}</span>` : ''}</div>
+      <div class="hang" style="gap:6px;margin-top:8px;flex-wrap:wrap"><span class="mo" style="font-size:13px">Sắp xếp</span><select id="kdSX" style="max-width:170px">${[['mac', 'VIP, giờ đến (mặc định)'], ['so', 'Số villa'], ['gio', 'Giờ đến'], ['di', 'Ngày đi']].map(([k, t]) => `<option value="${k}"${sx.k === k ? ' selected' : ''}>${t}</option>`).join('')}</select>${sx.k !== 'mac' ? `<button type="button" class="nut nho" id="kdSXc">${sx.tang ? '↑ Tăng dần' : '↓ Giảm dần'}</button>` : ''}</div>
       <p class="mo" style="margin:6px 0 0">Nhập lúc ${esc(String(kd.r['Giờ nhập'] || '').slice(11, 16))} ${esc(vn(kd.r['Giờ nhập']))} · ${esc(kd.r['Nguồn'] || '')}${kdMai ? ` · <a href="#/khachden/${congNgay(ngay, 1)}">ngày mai ${kdMai.ds.length} phòng</a>` : ''}</p></div>`;
     const the = (x) => { const r = rtM[x.p]; const k = kt[x.p];
       const pp = pCua(k); const daXL = pp.length && pp.every(xongPhieu);
@@ -205,13 +208,37 @@
       const phu = [x.gio ? 'đến ' + x.gio : '', x.di ? 'đi ' + vn(x.di) : '', x.vip ? 'VIP ' + x.vip : ''].filter(Boolean).join(' · ');
       const ct = r ? `<div class="mo" style="color:#c62828">Không làm việc, không đi ngang đến ${esc(vn(r['Đến ngày']))} ${esc(r['Đến giờ'] || '12:00')}</div>`
         : k ? `<div class="mo" style="font-size:12.5px">${esc(String(k['Người ghi'] || '').split(' ').pop())} · ${esc(String(k['Giờ ghi'] || '').slice(11, 16))}${k['Lỗi'] ? ' · ' + esc(String(k['Lỗi']).split(' | ').join(', ')) : ''}${k['Ghi chú'] ? ' · ' + esc(k['Ghi chú']) : ''}</div>${pp.map((p) => `<a class="mo" style="display:block;font-size:12.5px" href="#/phieu/${encodeURIComponent(p['Mã phiếu'])}">🎫 ${esc(p['Mã phiếu'])}${p['Loại lỗi'] ? ' · ' + esc(String(p['Loại lỗi']).replace(/^Chưa đạt: /, '')) : ''}${p['Trạng thái'] ? ' · ' + esc(p['Trạng thái']) : ''}</a>`).join('')}` : '';
-      return `<div class="the kd-the${x.vip ? ' kd-vip' : ''}${r ? ' kd-rt' : ''}" style="margin-bottom:8px"><div class="hang" style="gap:8px"><b style="font-size:17px">${x.vip ? '⭐ ' : ''}${esc(ngan(x.p))}</b><span class="gian mo" style="font-size:13px">${esc(phu)}</span>${tt}</div>${ct}
+      return `<div class="the kd-the${x.vip ? ' kd-vip' : ''}${r ? ' kd-rt' : ''}" data-xem="${esc(x.p)}" style="margin-bottom:8px;cursor:pointer"><div class="hang" style="gap:8px"><b style="font-size:17px">${x.vip ? '⭐ ' : ''}${esc(ngan(x.p))}</b><span class="gian mo" style="font-size:13px">${esc(phu)}</span>${tt}</div>${ct}
         <div class="nhom-nut" style="margin-top:6px">${!r && duocKT() && ngay <= congNgay(hn(), 1) ? `<button class="nut nho${k ? '' : ' chinh'}" data-kt="${esc(x.p)}">${k ? 'Kiểm lại' : 'Kiểm tra'}</button>` : ''}${laTBP() && !r ? `<button class="nut nho" data-rt="${esc(x.p)}">🔒 Riêng tư</button>` : ''}</div></div>`; };
-    m.innerHTML = tab + '<div id="kdTim"></div>' + tongHop + ds.map(the).join('') + nutNhap; veTim(m.querySelector('#kdTim'), rtM);
+    const loai = (x) => { if (rtM[x.p]) return 'rt'; const k = kt[x.p]; return !k ? 'chua' : k['Kết quả'] === 'Đạt' ? 'dat' : 'khong'; };
+    const hien = ds.filter((x) => stM.loc === 'tat' || loai(x) === stM.loc);
+    m.innerHTML = tab + '<div id="kdTim"></div>' + tongHop + (hien.map(the).join('') || '<div class="the mo">Không có villa nào trong mục này.</div>') + nutNhap; veTim(m.querySelector('#kdTim'), rtM);
+    m.querySelectorAll('[data-loc]').forEach((b) => { b.onclick = () => { stM.loc = b.dataset.loc; G.taiLai(); }; });
+    m.querySelector('#kdSX').onchange = (e) => { luuSX('kdSX', { k: e.target.value, tang: sx.tang }); G.taiLai(); };
+    const sxc = m.querySelector('#kdSXc'); if (sxc) sxc.onclick = () => { luuSX('kdSX', { k: sx.k, tang: !sx.tang }); G.taiLai(); };
+    m.querySelectorAll('[data-xem]').forEach((el) => { el.onclick = (e) => { if (e.target.closest('button,a')) return; const x = ds.find((y) => y.p === el.dataset.xem); xemVilla(ngay, x, kt[x.p], rtM[x.p], pCua(kt[x.p])); }; });
     m.querySelectorAll('[data-kt]').forEach((b) => { b.onclick = () => { const x = ds.find((y) => y.p === b.dataset.kt); moKiemTra(ngay, x); }; });
     m.querySelectorAll('[data-rt]').forEach((b) => { b.onclick = () => { const x = ds.find((y) => y.p === b.dataset.rt); moThemRT({ p: x.p, den: x.di || '' }); }; });
     ganNhap(m);
   } };
+  /* sắp xếp: nhớ trên máy này */
+  function docSX(k, md) { try { return Object.assign({}, md, JSON.parse(localStorage.getItem('gl_' + k) || '{}')); } catch (e) { return md; } }
+  function luuSX(k, v) { try { localStorage.setItem('gl_' + k, JSON.stringify(v)); } catch (e) { /* bỏ qua */ } }
+  /* bấm thẻ villa: trạng thái từng mục + ảnh (ảnh chung, ảnh mục không đạt, ảnh sau khi sửa) */
+  function xemVilla(ngay, x, k, r, pp) {
+    const ds = mucCua(x.p); let ct = []; try { ct = JSON.parse((k && k['Chi tiết']) || '[]'); } catch (e) { ct = []; }
+    const loi = String((k && k['Lỗi']) || '').split(' | ').filter(Boolean);
+    const kqMuc = (m) => { const c = ct.find((y) => y.m === m[0]); return c ? c.kq : k ? (loi.includes(m[1]) ? 'Không đạt' : 'Đạt') : ''; };
+    const phMuc = (m) => pp.filter((p) => String(p['Loại lỗi'] || p['Loại'] || '').replace(/^Chưa đạt: /, '') === m[1]);
+    const tt = r ? '🔒 Riêng tư' : !k ? 'Chưa kiểm' : k['Kết quả'] === 'Đạt' ? '✅ Đạt' : pp.length && pp.every(xongPhieu) ? '✅ Đã xử lý' : '⚠️ Không đạt';
+    G.hop(`${x.vip ? '⭐ ' : ''}${tenP(x.p)}`, `<p class="mo" style="margin-top:0">${[x.gio ? 'Khách đến ' + esc(x.gio) + ' ' + esc(vn(ngay)) : 'Khách đến ' + esc(vn(ngay)), x.di ? 'đi ' + esc(vn(x.di)) : '', x.vip ? '<b>VIP ' + esc(x.vip) + '</b>' : ''].filter(Boolean).join(' · ')}</p>
+      <div class="the" style="margin:0 0 8px"><b>${tt}</b>${k ? `<div class="mo" style="font-size:13px">${esc(k['Người ghi'] || '')} · ${esc(String(k['Giờ ghi'] || '').slice(11, 16))} ${esc(vn(k['Giờ ghi']))}</div>` : ''}${r ? `<div class="mo" style="color:#c62828">Không làm việc, không đi ngang đến ${esc(vn(r['Đến ngày']))} ${esc(r['Đến giờ'] || '12:00')}</div>` : ''}</div>
+      ${k ? ds.map((m) => { const q = kqMuc(m); const ps = phMuc(m); return `<div class="kd-muc ${q === 'Đạt' ? 'ok' : q ? 'loi' : ''}" style="display:block"><div class="hang" style="gap:8px"><b class="gian">${esc(m[1])}</b><span class="chip ${q === 'Đạt' ? 'xanh' : 'do'}">${q === 'Đạt' ? '✅ Đạt' : '❌ Không đạt'}</span></div>
+        ${ps.map((p) => `<a class="mo" style="display:block;font-size:13px;margin-top:4px" href="#/phieu/${encodeURIComponent(p['Mã phiếu'])}">🎫 ${esc(p['Mã phiếu'])} · ${esc(p['Trạng thái'] || '')}</a>${p['Ảnh trước'] ? `<div class="mo" style="font-size:12px">Ảnh lúc kiểm</div>${G.xemAnh(p['Ảnh trước'])}` : ''}${p['Ảnh sau'] ? `<div class="mo" style="font-size:12px">Ảnh sau khi sửa</div>${G.xemAnh(p['Ảnh sau'])}` : ''}`).join('')}</div>`; }).join('') : '<p class="mo">Chưa có kết quả kiểm tra.</p>'}
+      ${k && k['Ảnh'] ? `<div class="buoc-nho">Ảnh chung villa</div>${G.xemAnh(k['Ảnh'])}` : ''}${k && k['Ghi chú'] ? `<p><b>Ghi chú:</b> ${esc(k['Ghi chú'])}</p>` : ''}
+      ${!r && duocKT() && ngay <= congNgay(hn(), 1) ? `<button class="nut chinh rong" id="kdXemKT" style="margin-top:10px">${k ? 'Kiểm lại' : 'Kiểm tra'}</button>` : ''}`, (o, dong) => {
+      const b = o.querySelector('#kdXemKT'); if (b) b.onclick = () => { dong(); moKiemTra(ngay, x); }; }, true);
+  }
   function ganNhap(m) { const a = m.querySelector('#kdPDF'); if (a) a.onclick = () => moNhap('pdf'); const b = m.querySelector('#kdAnhB'); if (b) b.onclick = () => moDan(); }
   /* dán ảnh chụp màn hình: Ctrl+V ngay trên màn Villa khách đến (Trưởng bộ phận) hoặc nút Dán; nhiều trang thì dán lần lượt rồi đọc 1 lần */
   let DAN = null;
@@ -257,13 +284,14 @@
     return { dang, sap }; };
   async function veTim(goc, rtM) {
     if (!goc) return; const lt = tinhLuuTru(await docLuuTru()); const h = hn();
-    const ds = Object.values(lt.dang).sort((a, b) => String(a.di || '9999').localeCompare(String(b.di || '9999')) || (thuTuP(a.p) - thuTuP(b.p)));
+    const sx = docSX('kdSXlt', { k: 'di', tang: true });
+    const ds = Object.values(lt.dang).sort((a, b) => { const v = sx.k === 'so' ? thuTuP(a.p) - thuTuP(b.p) : sx.k === 'den' ? String(a.den).localeCompare(String(b.den)) : String(a.di || '9999').localeCompare(String(b.di || '9999')); return (sx.tang ? v : -v) || (thuTuP(a.p) - thuTuP(b.p)); });
     const dongLT = (x, sap) => { const out = !sap && x.di === h; const r = rtM && rtM[x.p];
       return `<div class="hang" style="gap:8px;padding:6px 0;border-top:1px solid var(--vien,#e3e7e3)"><b style="min-width:52px">${x.vip ? '⭐ ' : ''}${esc(ngan(x.p))}</b>
         <span class="gian" style="font-size:13.5px">${sap ? 'sắp đến ' : 'đến '}${esc(vn(x.den))} · ${x.di ? 'đi <b>' + esc(vn(x.di)) + '</b>' : 'chưa rõ ngày đi'}${out ? ' <span class="chip cam">trả phòng hôm nay</span>' : ''}${r ? ' <span class="chip do">🔒 riêng tư</span>' : ''}</span>
         ${laTBP() ? `<button class="nut nho" data-sdi="${esc(x.p)}|${esc(x.den)}">Sửa ngày đi</button>` : ''}</div>`; };
     goc.innerHTML = `<div class="the"><div class="hang" style="gap:8px"><input id="kdTimO" type="search" inputmode="numeric" placeholder="🔍 Tìm villa: gõ số, ví dụ 25" class="gian"><button class="nut nho" id="kdDang">🏠 Đang có khách (${ds.length})</button></div>
-      <div id="kdTimKQ"></div><div id="kdDangDS" hidden>${ds.map((x) => dongLT(x)).join('') || '<p class="mo">Chưa có villa nào đang có khách trong các danh sách đã tải.</p>'}
+      <div id="kdTimKQ"></div><div id="kdDangDS" ${goc._mo ? '' : 'hidden'}><div class="hang" style="gap:6px;margin:8px 0 4px;flex-wrap:wrap"><span class="mo" style="font-size:13px">Sắp xếp</span><select id="ltSX" style="max-width:140px">${[['so', 'Số villa'], ['den', 'Ngày đến'], ['di', 'Ngày đi']].map(([k, t]) => `<option value="${k}"${sx.k === k ? ' selected' : ''}>${t}</option>`).join('')}</select><button type="button" class="nut nho" id="ltSXc">${sx.tang ? '↑ Tăng dần' : '↓ Giảm dần'}</button></div>${ds.map((x) => dongLT(x)).join('') || '<p class="mo">Chưa có villa nào đang có khách trong các danh sách đã tải.</p>'}
       <p class="mo" style="font-size:12px;margin:6px 0 0">Theo các danh sách Arrivals đã tải lên app. Khách gia hạn hoặc trả phòng sớm thì bấm Sửa ngày đi.</p></div></div>`;
     const kq = goc.querySelector('#kdTimKQ');
     goc.querySelector('#kdTimO').oninput = (e) => { const p = maPhong(e.target.value); if (!e.target.value.trim()) { kq.innerHTML = ''; return; }
@@ -271,7 +299,9 @@
       const a = lt.dang[p]; const b = lt.sap[p]; const r = rtM && rtM[p];
       kq.innerHTML = (a ? dongLT(a) : `<div class="hang" style="padding:6px 0;border-top:1px solid var(--vien,#e3e7e3)"><b style="min-width:52px">${esc(ngan(p))}</b><span class="mo">Hiện chưa có thông tin khách</span></div>`)
         + (b ? dongLT(b, true) : '') + (r ? `<p style="color:#c62828;margin:4px 0">🔒 Riêng tư đến ${esc(vn(r['Đến ngày']))} ${esc(r['Đến giờ'] || '12:00')}</p>` : ''); ganSua(); };
-    goc.querySelector('#kdDang').onclick = () => { const d = goc.querySelector('#kdDangDS'); d.hidden = !d.hidden; };
+    goc.querySelector('#kdDang').onclick = () => { const d = goc.querySelector('#kdDangDS'); d.hidden = !d.hidden; goc._mo = !d.hidden; };
+    goc.querySelector('#ltSX').onchange = (e) => { luuSX('kdSXlt', { k: e.target.value, tang: sx.tang }); goc._mo = true; veTim(goc, rtM); };
+    goc.querySelector('#ltSXc').onclick = () => { luuSX('kdSXlt', { k: sx.k, tang: !sx.tang }); goc._mo = true; veTim(goc, rtM); };
     const ganSua = () => goc.querySelectorAll('[data-sdi]').forEach((b) => { b.onclick = () => suaNgayDi(...b.dataset.sdi.split('|')); });
     ganSua();
   }
@@ -430,7 +460,7 @@
 
   const css = document.createElement('style');
   css.textContent = `.kd-vip{background:#fff8e1 !important;border-left:4px solid #f9a825 !important;color:#1f2a1f}.kd-rt{background:#ffebee !important;border-left:4px solid #e53935 !important;color:#1f2a1f}
-    .kd-nghi{outline:2px dashed #fb8c00}.kd-dong{background:rgba(0,0,0,.04)}.kd-vipchip{background:#fff3c4;color:#8a6d00}
+    .kd-nghi{outline:2px dashed #fb8c00}.kd-dong{background:rgba(0,0,0,.04)}.kd-vipchip{background:#fff3c4;color:#8a6d00}.kd-loc{display:flex;gap:6px;flex-wrap:wrap}.kd-loc button.chip{cursor:pointer;border:1px solid transparent;font:inherit}.kd-loc button.chip.dang{outline:2px solid var(--chinh,#2e7d32);outline-offset:1px;font-weight:700}
     .kd-muc{padding:10px;margin-bottom:8px;border-radius:10px;border:1px solid var(--vien,#d9ded9);background:#fff;color:#1f2a1f}.kd-muc .mo{color:#5f6b5f}
     .kd-muc.ok{border-color:#81c784;background:#f1f8e9}.kd-muc.loi{border-color:#e57373;background:#ffebee}
     .kd-chon{display:flex;gap:8px;margin-top:8px}.kd-chon button{flex:1;padding:10px 6px;border-radius:10px;border:1px solid #c9d1c9;background:#fff;color:#1f2a1f;font:inherit;font-weight:600}

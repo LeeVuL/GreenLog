@@ -57,6 +57,7 @@
 
   async function manMay() {
     const m = G.khung('Máy bãi biển', 'Sàng cát · Kubota vận chuyển', '#/viec');
+    if (G.scChoMuon) await G.scChoMuon(await G.doc('MaySangCat', { 'Ngày': hn() }).catch(() => [])); // 0.26: Sand Man đang cho mượn → tự ghi không sàng trước khi vẽ
     const [k, sc] = await Promise.all([G.kubota(), G.doc('MaySangCat', { 'Ngày': { tu: G.congNgay(hn(), -90) } })]);
     const dung = duocDung(); const toi = k.mo && k.mo['Người'] === S.u.ten;
     const laSang = (x) => MAY_SANG.includes(x['Máy']) && x['Bảo trì'] === 'Vận hành';
