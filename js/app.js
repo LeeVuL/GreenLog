@@ -573,7 +573,8 @@
     });
   };
 
-  G.textPhieu = (p) => `🎫 Phiếu ${p['Mã phiếu']} · ${p['Mức độ']}\n${p['Loại lỗi']}\n📍 ${G.tenVT(p['Mã vị trí'], p['Vị trí khác'])}${p['Giao cho'] ? '\nGiao: ' + p['Giao cho'] : ''} · hạn ${G.gioVN(p['Hạn'])}\nTrạng thái: ${p['Trạng thái']}${p['Mô tả'] ? '\n' + p['Mô tả'] : ''}`;
+  /* 26/12: tin Zalo của phiếu chỉ giữ thông tin chính — việc, vị trí, link (mã, mức độ, hạn, trạng thái xem trong app) */
+  G.textPhieu = (p) => `🎫 ${p['Loại lỗi'] || p['Loại'] || p['Mô tả'] || 'Phiếu giao việc'}\n📍 ${G.tenVT(p['Mã vị trí'], p['Vị trí khác'])}`;
   async function hoiGuiZalo(ma) {
     const ds = (await API.goi('docNhieu', { ds: [{ bang: 'Phieu', gioiHan: 400 }] })).Phieu; const p = ds.find((x) => x['Mã phiếu'] === ma); if (!p) return;
     hop('Đã tạo phiếu ' + ma, `<p class="mo" style="margin-top:0">Gửi phiếu qua Zalo cho ${G.esc(p['Giao cho'] || 'người nhận')}? Bấm 📤 rồi chọn Zalo → nhóm hoặc người.</p><pre style="white-space:pre-wrap;font:inherit;background:var(--nen);padding:10px;border-radius:10px">${G.esc(G.textPhieu(p))}</pre>${G.nutZalo()}<button class="nut rong" id="boQua" style="margin-top:8px">Để sau</button>`, (o, dong) => {
