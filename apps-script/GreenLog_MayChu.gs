@@ -1484,6 +1484,7 @@ function moiPhut() {
     if (luc(8, 0) && motLan_('phapSang')) nhacPhap_('Sáng');
     if (luc(14, 30) && motLan_('phapChieu')) nhacPhap_('Chiều');
     if (luc(8, 0) && motLan_('baoCao8h')) baoCaoSang_();
+    if (luc(6, 0) && motLan_('bcNgayNho')) try { bcNgayNho_(null, false, true); bcNgayNho_(null, true, true); } catch (e) { console.error(e); } // 0.26: tính sẵn để nghe báo cáo
     if (luc(16, 0) && motLan_('tongHop16h')) tongHopPhieu_(thu === 5);
     if (luc(17, 0) && motLan_('cuoiNgay')) guiNhom_('Tổ trưởng', '🕔 Cập nhật kết quả cuối ngày trước 17h30: tưới, vệ sinh, nhổ cỏ, việc định kỳ.\n' + link_('viec'));
     if (luc(8, 30) && ngay === 18 && motLan_('dongKy')) guiNhom_('Trưởng bộ phận', '📅 Mai (19) chốt kỳ. Xem báo cáo, bảng công, bảng điểm nhà thầu.\n' + link_('baocao'));
@@ -1519,9 +1520,9 @@ function nhacPhap_(buoi) {
 }
 /* 18/12: báo cáo ngày hôm qua theo mẫu Trưởng bộ phận đã thống nhất, 8h sáng gửi Zalo + Telegram.
    Chỉ đọc dữ liệu, không sửa gì. Chạy thử: baoCaoNgayThu() (in ra nhật ký, không gửi). */
-function baoCaoSang_() { baoCaoNgay_().forEach(function (t) { guiNhom_('Trưởng bộ phận', t, false, 'Báo cáo'); });
+function baoCaoSang_() { bcNgayNho_(null, false, true).forEach(function (t) { guiNhom_('Trưởng bộ phận', t, false, 'Báo cáo'); });
   /* 18/12: Quản lý nhà thầu nhận cùng mẫu, bỏ toàn bộ thông tin nội bộ */
-  try { baoCaoNgay_(null, { ngoai: true }).forEach(function (t) { guiNhom_('Quản lý nhà thầu', t, false, 'Báo cáo'); }); } catch (e) { console.error(e); } }
+  try { bcNgayNho_(null, true, true).forEach(function (t) { guiNhom_('Quản lý nhà thầu', t, false, 'Báo cáo'); }); } catch (e) { console.error(e); } }
 function baoCaoNgayThu() { baoCaoNgay_().forEach(function (t) { Logger.log(t); }); Logger.log('===== BẢN QUẢN LÝ NHÀ THẦU ====='); baoCaoNgay_(null, { ngoai: true }).forEach(function (t) { Logger.log(t); }); }
 function baoCaoNgay_(hq, opt) {
   opt = opt || {}; const NGOAI = !!opt.ngoai; // bản cho Quản lý nhà thầu: không có thông tin nội bộ
@@ -2463,10 +2464,16 @@ function kdBaoCao_(hq) {
 }
 /* ảnh chụp danh sách Arrivals: Gemini chỉ trả số phòng, ngày đến, ngày đi, giờ đến, VIP — không lấy tên khách */
 /* 0.26 (26/12): Mầm đọc báo cáo ngày hôm trước bằng giọng nói — cùng nội dung báo cáo 8h. Trưởng bộ phận: bản đủ; Quản lý nhà thầu: bản không có thông tin nội bộ */
+/* bộ nhớ đệm 6 giờ: báo cáo tính mất 1–2 phút, nên lúc 6:00 và 8:00 máy chủ tính sẵn, mở nghe là có ngay */
+function bcNgayNho_(ngay, ngoai, tinh) {
+  const hq = ngay || Utilities.formatDate(new Date(Date.now() - 864e5), TZ, 'yyyy-MM-dd'); const k = 'BCN_' + hq + (ngoai ? '_N' : '');
+  const c = CacheService.getScriptCache(); if (!tinh) { const v = c.get(k); if (v) try { return JSON.parse(v); } catch (e) { /* tính lại */ } }
+  const ds = baoCaoNgay_(ngay, ngoai ? { ngoai: true } : null); try { c.put(k, JSON.stringify(ds), 21600); } catch (e) { /* quá lớn thì thôi */ } return ds;
+}
 function baoCaoNgayAPI_(u, r) {
   const ngay = r && /^\d{4}-\d{2}-\d{2}$/.test(r.ngay || '') ? r.ngay : null;
-  if (u.nhom === 'Trưởng bộ phận') return { ngay: ngay, ds: baoCaoNgay_(ngay) };
-  if (u.nhom === 'Quản lý nhà thầu') return { ngay: ngay, ds: baoCaoNgay_(ngay, { ngoai: true }) };
+  if (u.nhom === 'Trưởng bộ phận') return { ngay: ngay, ds: bcNgayNho_(ngay, false, r && r.moi) };
+  if (u.nhom === 'Quản lý nhà thầu') return { ngay: ngay, ds: bcNgayNho_(ngay, true, r && r.moi) };
   throw new Error('Báo cáo ngày chỉ dành cho Trưởng bộ phận và Quản lý nhà thầu');
 }
 function aiKhachDen_(u, r) {

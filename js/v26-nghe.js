@@ -47,8 +47,10 @@
 
   async function layBaoCao(ngay, moi) {
     if (!moi && NHO[ngay] && Date.now() - NHO[ngay].t < 10 * 60e3) return NHO[ngay].v;
-    const r = await API.goi('baoCao.ngay', { ngay });
-    const v = (r && r.ds) || []; NHO[ngay] = { t: Date.now(), v }; return v;
+    const lk = 'gl_bcn_' + ngay + '_' + (S.u && S.u.nhom);
+    if (!moi) { try { const c = JSON.parse(localStorage.getItem(lk) || 'null'); if (c && c.v && c.v.length) { NHO[ngay] = { t: Date.now(), v: c.v }; return c.v; } } catch (e) { /* bỏ qua */ } }
+    const r = await API.goi('baoCao.ngay', { ngay, moi: !!moi });
+    const v = (r && r.ds) || []; NHO[ngay] = { t: Date.now(), v }; try { if (v.length) localStorage.setItem(lk, JSON.stringify({ v })); } catch (e) { /* bỏ qua */ } return v;
   }
 
   G.man.nghe = { ten: 'Nghe báo cáo hôm qua', bt: '🎧', ic: 'tro_ly', nhom: 'Báo cáo', ph: duoc, fn: async (ngay) => {
@@ -57,7 +59,7 @@
     ngay = /^\d{4}-\d{2}-\d{2}$/.test(ngay || '') ? ngay : homQua();
     const m = G.khung('🎧 Nghe báo cáo', 'Bé Mầm đọc báo cáo ngày ' + G.ngayVN(ngay), '#/');
     if (!window.speechSynthesis) { m.innerHTML = '<div class="the mo">Trình duyệt này không đọc được bằng giọng nói. Mở bằng Chrome trên điện thoại.</div>'; return; }
-    m.innerHTML = '<div class="the mo">Bé Mầm đang lấy báo cáo, chờ khoảng 10–30 giây…</div>';
+    m.innerHTML = '<div class="the mo">Bé Mầm đang lấy báo cáo… Sau 6:00 sáng máy chủ đã tính sẵn nên mở là có; trước đó lần đầu có thể mất 1–2 phút.</div>';
     let ds;
     try { ds = await layBaoCao(ngay); } catch (e) { m.innerHTML = `<div class="the mo">Chưa lấy được báo cáo: ${esc(e.message)}</div>`; return; }
     if (!document.body.contains(m)) return;
@@ -79,7 +81,7 @@
     const nhay = (d) => { const dang = DOC.chay; dung(); DOC.i = Math.max(0, Math.min(DOC.ds.length - 1, DOC.i + d)); if (dang) { DOC.chay = true; docTiep(capNhat); } capNhat(); };
     m.querySelector('#ngheLui').onclick = () => nhay(-1); m.querySelector('#ngheToi').onclick = () => nhay(1);
     m.querySelectorAll('[data-toc]').forEach((b) => { b.onclick = () => { DOC.toc = +b.dataset.toc; try { localStorage.setItem('gl_ngheToc', String(DOC.toc)); } catch (e) { /* bỏ qua */ } m.querySelectorAll('[data-toc]').forEach((y) => y.classList.toggle('chinh', y === b)); if (DOC.chay) { dung(); DOC.chay = true; docTiep(capNhat); } capNhat(); }; });
-    m.querySelector('#ngheMoi').onclick = () => { delete NHO[ngay]; G.taiLai(); };
+    m.querySelector('#ngheMoi').onclick = () => G.chay(async () => { delete NHO[ngay]; bao('Đang tính lại báo cáo, khoảng 1–2 phút…'); await layBaoCao(ngay, true); G.taiLai(); }, m.querySelector('#ngheMoi'));
     capNhat();
     if (window.speechSynthesis && !speechSynthesis.getVoices().length) speechSynthesis.onvoiceschanged = () => capNhat();
   } };
