@@ -56,15 +56,17 @@
     'VTM-T15': { ten: 'Nilmite 550SC', cl: 7, dk: 'Fenbutatin oxide 550 g/L · đặc trị nhện', den: '', tt: HL, url: '', lieu: 'Hoa kiểng, cây ăn trái 30–40 mL/100 L ≈ 5–6,5 mL/bình 16 L, ướt 2 mặt lá', ghi: 'Theo bảng Trưởng bộ phận cung cấp 11/12/2026. Không pha với chất kiềm, thuốc gốc đồng, phân bón lá nhiều đạm.' },
     'VTM-T17': { ten: 'Toxbait 60AB (Tocbait)', cl: 0, dk: 'Metaldehyde 60 g/kg · cùng sản phẩm TP15', den: '', tt: HL, url: '', lieu: 'Rải 2 kg/1.000 m² quanh gốc', ghi: 'Theo bảng Trưởng bộ phận cung cấp 11/12/2026: Tocbait = Toxbait 60AB.' },
     'VTM-T18': { ten: 'Sieugon 85GR', cl: 7, dk: 'Alpha-cypermethrin + Fenobucarb + Isoprocarb · hạt rải', den: '', tt: HL, url: '', lieu: 'Rải gốc, không pha: 5–7 kg/ha (0,5–0,7 kg/1.000 m²)', ghi: 'Theo bảng Trưởng bộ phận cung cấp 11/12/2026.' },
-    'VTM-T19': { ten: 'Newco 500SL', cl: null, dk: 'MCPA (muối amine) 500 g/L · thuốc trừ cỏ lá rộng', den: '', tt: 'Còn hiệu lực', url: '', lieu: 'Cỏ: 45–70 mL/bình 20–25 L (lúa)', ghi: 'Theo bảng Trưởng bộ phận cung cấp 11/12/2026: nhãn ghi cách ly "không xác định". Dùng bình phun riêng, không để tạt sang cây cảnh lá rộng.' },
+    'VTM-T19': { ten: 'Newco 500SL', cl: null, clNhan: 'cách ly: nhãn ghi "không xác định" (thuốc trừ cỏ)', dk: 'MCPA (muối amine) 500 g/L · thuốc trừ cỏ lá rộng', den: '', tt: 'Còn hiệu lực', url: '', lieu: 'Cỏ: 45–70 mL/bình 20–25 L (lúa)', ghi: 'Theo bảng Trưởng bộ phận cung cấp 11/12/2026: nhãn ghi cách ly "không xác định". Dùng bình phun riêng, không để tạt sang cây cảnh lá rộng.' },
   };
   G.DC = DC;
   /* thư viện dịch hại (TPX-…): sửa cách ly theo nhãn đã đối chiếu */
   const DC_TV = { ridomil: 14, closer: 3, radiant: 3, minecto: 1, prevathon: 3, decis: 6, movento: 7, virtako: 7, amistartop: 10, aliette: 7 };
 
   /* ===== áp vào danh mục đang nạp ===== */
+  /* 26/12/2026: Trưởng bộ phận cho phép dùng 3 thuốc đã hết hạn đăng ký (đội vừa nhận hàng): vẫn ghi rõ hết hạn, không chuyển Ngưng dùng, không tính là pha sai */
+  const CHO_PHEP = { TP06: 1, 'VTM-T08': 1, 'VTM-T13': 1 }; G.CHO_PHEP_HH = CHO_PHEP;
   G.dcAp = () => { const ds = S && S.dm && S.dm.thuoc; if (!ds) return;
-    ds.forEach((t) => { const d = DC[t.ma]; if (d) { t.cachLy = d.cl; t.dc = d; if (d.lieu) t.lieu16 = d.lieu; if (d.tt === HET) t.tt = 'Ngưng dùng'; return; }
+    ds.forEach((t) => { const d = DC[t.ma]; if (d) { t.cachLy = d.cl; t.dc = d; if (d.lieu) t.lieu16 = d.lieu; if (d.clNhan) t.clNhan = d.clNhan; if (d.tt === HET && !CHO_PHEP[t.ma]) t.tt = 'Ngưng dùng'; if (CHO_PHEP[t.ma]) { t.choPhep = true; if (t.tt === 'Ngưng dùng') t.tt = 'Đang dùng'; } return; }
       if (String(t.ma).startsWith('TPX-')) { const k = String(t.ma).slice(4); if (DC_TV[k] != null) t.cachLy = DC_TV[k]; } });
     /* bảng Dịch hại – Thuốc (gợi ý cũ): sửa liều ghi sẵn trong chuỗi */
     (S.dm.dhThuoc || []).forEach((g) => ['chinh', 'luan'].forEach((k) => { const s = g[k]; if (!s || g['_dc' + k]) return; let m = s;
@@ -113,7 +115,7 @@
     const vt = await G.vtNap(true); await G.ctNap(true); let suaVT = 0; let moiCT = 0;
     for (const r of vt) { const d = DC[r['Mã vật tư']]; if (!d) continue; const cl = d.cl == null ? '' : d.cl;
       const doi = { 'Cách ly (ngày)': cl, 'Nguồn': NG + (d.url ? ' · ' + d.url : ''), 'Ghi chú': [r['Ghi chú'] && !String(r['Ghi chú']).includes(MOC) ? r['Ghi chú'] : '', MOC + ': ' + (d.dk ? 'ĐK ' + d.dk + (d.den ? ' (đến ' + d.den + ')' : '') + ' · ' : '') + d.tt + '. ' + (d.ghi || '')].filter(Boolean).join(' | ') };
-      if (d.tt === HET) doi['Trạng thái'] = 'Ngưng dùng';
+      if (d.tt === HET && !CHO_PHEP[r['Mã vật tư']]) doi['Trạng thái'] = 'Ngưng dùng';
       if (String(r['Cách ly (ngày)']) === String(cl) && String(r['Ghi chú'] || '').includes(MOC)) continue;
       await API.goi('sua', { bang: 'VatTuDanhMuc', khoa: { 'Mã vật tư': r['Mã vật tư'] }, doi, lyDo: 'Đối chiếu Cục BVTV ' + NGAY }); suaVT++; }
     const moi = G.ctDS().moi;

@@ -4,12 +4,12 @@
   const MA = 'SOP-PHUN-01';
   const ND = `## 1. Mục đích và phạm vi
 - Giúp người pha và phun thuốc bảo vệ thực vật (BVTV) làm đúng liều, an toàn cho bản thân, cho khách và cho môi trường resort.
-- Áp dụng cho mọi lần phun thuốc, phun phân bón lá bằng bình điện 16 lít trong toàn khu nghỉ dưỡng.
+- Áp dụng cho mọi lần phun thuốc, phun phân bón lá bằng bình điện 20 lít trong toàn khu nghỉ dưỡng.
 - Người thực hiện: tổ Bón phân + phun thuốc (Đội cơ động). Người kiểm tra: tổ trưởng. Người duyệt thuốc mới: Trưởng bộ phận.
 
 ## 2. Nguyên tắc 4 ĐÚNG
 - Đúng thuốc: chỉ dùng thuốc có trong Danh mục thuốc, phân của app. Thuốc lạ phải đề xuất, chờ Trưởng bộ phận duyệt.
-- Đúng liều: theo liều cho bình 16 lít ghi trong app. Không tự tăng liều "cho chắc".
+- Đúng liều: theo liều cho bình 20 lít ghi trong app. Không tự tăng liều "cho chắc".
 - Đúng lúc: khi dịch hại mới chớm, sáng sớm (trước 9h) hoặc chiều mát (sau 16h), trời không mưa, gió nhẹ.
 - Đúng cách: phun ướt đều tán, cả mặt dưới lá, không để thuốc chảy thành giọt xuống đất.
 
@@ -26,7 +26,7 @@
 - Sau đó đến thuốc dạng nước, dầu (SC, OD, EC).
 - Tiếp theo là phân bón lá (nếu có trong công thức).
 - Chất bám dính (Thần Hổ) cho vào sau cùng.
-- Thêm nước cho đủ 16 lít, khuấy đều. Dùng cốc đong riêng, không dùng chung với đồ ăn uống.
+- Thêm nước cho đủ 20 lít, khuấy đều. Dùng cốc đong riêng, không dùng chung với đồ ăn uống.
 - Không pha chung những thuốc app báo "pha kỵ", ví dụ Movento không pha với phân bón lá và chlorothalonil.
 
 ## 5. Khi phun
@@ -56,12 +56,12 @@
 
   const ND_EN = `## 1. Purpose and scope
 - Help staff mix and spray plant protection products at the correct dose, safely for themselves, guests and the resort environment.
-- Applies to every pesticide and foliar fertiliser spray with the 16-litre electric sprayer across the resort.
+- Applies to every pesticide and foliar fertiliser spray with the 20-litre electric sprayer across the resort.
 - Done by: the Fertilising + spraying crew (Mobile Team). Checked by: the team leader. New products approved by: the Landscape Manager.
 
 ## 2. The 4 RIGHTS
 - Right product: only products in the app's Product catalogue. Anything new must be proposed and approved by the Landscape Manager.
-- Right dose: the 16-litre tank dose shown in the app. Never add "a bit more to be sure".
+- Right dose: the 20-litre tank dose shown in the app. Never add "a bit more to be sure".
 - Right time: when pests first appear, early morning (before 9:00) or late afternoon (after 16:00), no rain, light wind.
 - Right way: wet the whole canopy evenly, including leaf undersides, without dripping onto the ground.
 
@@ -78,7 +78,7 @@
 - Then liquids and oils (SC, OD, EC).
 - Then foliar fertiliser (if in the formula).
 - Sticker/spreader (Than Ho) goes in last.
-- Top up to 16 litres and stir. Use a dedicated measuring cup, never shared with food or drinks.
+- Top up to 20 litres and stir. Use a dedicated measuring cup, never shared with food or drinks.
 - Never mix products the app flags as incompatible, e.g. Movento must not be mixed with foliar fertiliser or chlorothalonil.
 
 ## 5. While spraying
@@ -107,8 +107,8 @@
 - 7 days after the class, the team leader scores the site against this SOP.`;
 
   const CH = [
-    ['Trước khi pha thuốc, việc đầu tiên phải làm là gì?', 'Đọc nhãn chai/gói thuốc', 'Đổ đầy 16 lít nước', 'Cho chất bám dính vào trước', 'Lắc mạnh chai thuốc'],
-    ['Liều pha cho bình 16 lít lấy ở đâu?', 'Theo liều ghi trong app (từ nhãn thuốc)', 'Ước lượng bằng mắt', 'Pha gấp đôi cho chắc', 'Hỏi người đi ngang qua'],
+    ['Trước khi pha thuốc, việc đầu tiên phải làm là gì?', 'Đọc nhãn chai/gói thuốc', 'Đổ đầy 20 lít nước', 'Cho chất bám dính vào trước', 'Lắc mạnh chai thuốc'],
+    ['Liều pha cho bình 20 lít lấy ở đâu?', 'Theo liều ghi trong app (từ nhãn thuốc)', 'Ước lượng bằng mắt', 'Pha gấp đôi cho chắc', 'Hỏi người đi ngang qua'],
     ['Thời điểm phun tốt nhất trong ngày là khi nào?', 'Sáng sớm trước 9h hoặc chiều mát sau 16h', 'Giữa trưa nắng gắt', 'Ngay trước khi trời mưa', 'Lúc khách đông nhất'],
     ['Thuốc dạng bột, hạt (WG, WP) cho vào bình lúc nào?', 'Đầu tiên, sau khi đổ nửa bình nước', 'Sau cùng', 'Trước khi đổ nước', 'Cùng lúc với chất bám dính'],
     ['Chất bám dính Thần Hổ cho vào lúc nào?', 'Sau cùng', 'Đầu tiên', 'Không bao giờ dùng', 'Trước thuốc dạng bột'],
@@ -124,8 +124,8 @@
     ['Phun xong thì trời mưa, cần làm gì trên app?', 'Bấm "☔ Bị mưa rửa trôi" để tạo phiếu phun lại', 'Không làm gì', 'Xóa lần phun đã ghi', 'Phun lại ngay trong mưa'],
   ];
   const CH_EN = [
-    ['What is the first thing to do before mixing?', 'Read the product label', 'Fill the tank with 16 litres', 'Add the sticker first', 'Shake the bottle hard'],
-    ['Where does the 16-litre dose come from?', 'The dose shown in the app (taken from the label)', 'Guess by eye', 'Double it to be sure', 'Ask a passer-by'],
+    ['What is the first thing to do before mixing?', 'Read the product label', 'Fill the tank with 20 litres', 'Add the sticker first', 'Shake the bottle hard'],
+    ['Where does the 20-litre dose come from?', 'The dose shown in the app (taken from the label)', 'Guess by eye', 'Double it to be sure', 'Ask a passer-by'],
     ['When is the best time of day to spray?', 'Early morning before 9:00 or late afternoon after 16:00', 'At midday in full sun', 'Just before it rains', 'When most guests are around'],
     ['When do powders and granules (WG, WP) go into the tank?', 'First, after filling the tank half way', 'Last', 'Before adding any water', 'Together with the sticker'],
     ['When does the Than Ho sticker go in?', 'Last', 'First', 'Never', 'Before the powders'],
@@ -150,7 +150,7 @@
     const tb = (k) => LS.get('tb_' + k, []); const luu = (k, v) => LS.set('tb_' + k, v);
     const hn = API.ngay(); const mai = API.ngay(new Date(Date.now() + 864e5)); const gio = API.bayGio();
     luu('ThuVienSOP', tb('ThuVienSOP').filter((x) => x['Mã SOP'] !== MA).concat([{
-      'Mã SOP': MA, 'Tên tài liệu': 'Pha và phun thuốc BVTV an toàn bằng bình điện 16 lít', 'Chủ đề': 'Phun thuốc, an toàn', 'Phiên bản': '1', 'Ngày hiệu lực': hn, 'Trạng thái': 'Hiệu lực',
+      'Mã SOP': MA, 'Tên tài liệu': 'Pha và phun thuốc BVTV an toàn bằng bình điện 20 lít', 'Chủ đề': 'Phun thuốc, an toàn', 'Phiên bản': '2', 'Ngày hiệu lực': hn, 'Trạng thái': 'Hiệu lực',
       'Buổi': BUOI, 'Buổi EN': BUOI_EN, 'Nội dung': ND, 'Nội dung EN': ND_EN, 'Slide': new URL('slides/sop-phun-01.html', location.href).href.split('#')[0], 'Video giải thích': '', 'Video tóm tắt': '',
       'Câu hỏi': ch(CH), 'Câu hỏi EN': ch(CH_EN), 'Link': '', 'Người thêm': 'Lê Vũ', 'Giờ thêm': gio,
     }]));

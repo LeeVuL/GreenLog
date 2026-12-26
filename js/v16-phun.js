@@ -43,7 +43,7 @@
     const co = ds.filter((r) => /newco|mcpa|2,4-d|glyphosate|paraquat|thuốc trừ cỏ/i.test(chuoi(r) + ' ' + (r.t.nhom || '')));
     if (co.length) cb.push(`${co.map(ten).join(', ')} là thuốc trừ cỏ: ${ds.length > 1 ? 'không pha chung với thuốc khác, ' : ''}dùng bình riêng, tạt sang cây cảnh sẽ chết cây`);
     ds.filter((r) => laRai(r.t)).forEach((r) => cb.push(`${ten(r)} là thuốc rải (hạt, bả), không pha nước phun`));
-    ds.filter((r) => r.t.tt === 'Ngưng dùng' || (r.t.dc && r.t.dc.tt === 'Hết hiệu lực')).forEach((r) => cb.push(`${ten(r)} đã hết hạn đăng ký`));
+    ds.filter((r) => !r.t.choPhep && (r.t.tt === 'Ngưng dùng' || (r.t.dc && r.t.dc.tt === 'Hết hiệu lực'))).forEach((r) => cb.push(`${ten(r)} đã hết hạn đăng ký`));
     ds.forEach((r) => { const k = String(r.t.khongPha || ''); if (!k) return; ds.filter((o) => o !== r).forEach((o) => { const w = ten(o).split(/\s+/)[0]; if (w && w.length > 2 && k.toLowerCase().includes(w.toLowerCase())) cb.push(`Nhãn ${ten(r)} ghi không pha với ${ten(o)}`); }); });
     ds.forEach((r) => { if (r.goc && num(r.dl) > r.goc * 1.5) cb.push(`${ten(r)} ${so(r.dl)} ${r.dv}/bình, cao hơn công thức (${so(r.goc)} ${r.dv}) quá 50%`); });
     return [...new Set(cb)]; };

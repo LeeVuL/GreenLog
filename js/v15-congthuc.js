@@ -85,6 +85,7 @@
   let vtRows = null; let ctRows = null;
   /* đọc mới nhất từ máy chủ (không dùng bản lưu trên máy) khi cần kiểm tra trùng hoặc sau khi sửa */
   const docMoi = async (bang, gioiHan, moi) => { try { const r = await API.goi('docNhieu', { ds: [{ bang, gioiHan, moi: moi || undefined }] }); return r[bang] || []; } catch (e) { return []; } };
+  const GOP_TT = { 'ĐX261212-LRRK': 'VTM-T08', 'TPX-abamectin': 'VTM-T03', 'VTM-T17': 'TP15' }; const TEN_DUNG = { TP15: 'Tocbait 60AB (trừ ốc)' }; G.GOP_TT = GOP_TT;
   G.vtNap = async (ep) => {
     if (!vtRows || ep) vtRows = await docMoi('VatTuDanhMuc', 2000, !!ep);
     const ds = S.dm.thuoc = S.dm.thuoc || [];
@@ -96,11 +97,15 @@
       t.ttXM = r['Trạng thái'] || 'Đang dùng'; if (t.moi) t.tt = t.ttXM === 'Đang dùng' ? 'Đang dùng' : 'Chờ xác minh'; t.loaiVT = r['Loại']; });
     /* tên chỉ có trong thư viện (TPX-…) nằm trong dòng nguồn đang chờ xác minh (VD "Reasgant 3.6EC") → cũng chờ xác minh, không thành sản phẩm hoạt động thứ hai */
     vtRows.filter((r) => r['Trạng thái'] === 'Chờ xác minh').forEach((r) => ds.forEach((t) => { if (String(t.ma).startsWith('TPX-') && chuan(r['Tên nguồn']).includes(chuan(t.ten))) { t.tt = 'Chờ xác minh'; t.choXM = r['Mã vật tư']; } }));
-    /* bỏ dòng tự sinh từ thư viện (TPX-…) nếu đã có mã thật cùng tên */
-    S.dm.thuoc = ds.filter((t) => !(String(t.ma).startsWith('TPX-') && ds.some((y) => y !== t && !String(y.ma).startsWith('TPX-') && chuan(y.ten) === chuan(t.ten))));
+    /* 26/12/2026 (Trưởng bộ phận): Tox Bait = Tocbait 60AB → giữ TP15, đổi tên đúng; bỏ dòng trùng Vitarko 40WG (gõ sai, trùng Virtako 40WG), Reasgant 3.6EC (trùng Reasgant 5WG), Tocbait mã mới */
+    ds.forEach((t) => { const ten = TEN_DUNG[t.ma]; if (ten && t.ten !== ten) { t.tenKhac = [t.ten, t.tenNgan].filter(Boolean); t.ten = ten; t.tenNgan = ten; } });
+    const gop = GOP_TT; const den = (ma) => ds.find((y) => y.ma === gop[ma]);
+    ds.forEach((t) => { const y = gop[t.ma] && den(t.ma); if (y) { (y.quyCach = y.quyCach || []).push(...(t.quyCach || [])); if (t.kho === 'Có trong kho' && !y.kho) y.kho = t.kho; } });
+    /* bỏ dòng tự sinh từ thư viện (TPX-…) nếu đã có mã thật cùng tên (hoặc tên thật chứa tên thư viện, tên cũ) */
+    S.dm.thuoc = ds.filter((t) => !(gop[t.ma] && den(t.ma)) && !(String(t.ma).startsWith('TPX-') && ds.some((y) => y !== t && !String(y.ma).startsWith('TPX-') && !gop[y.ma] && (chuan(y.ten) === chuan(t.ten) || chuan(y.ten).includes(chuan(t.ten)) || (y.tenKhac || []).some((a) => chuan(a) === chuan(t.ten))))));
     return vtRows; };
   G.ctNap = async (ep) => { if (!ctRows || ep) ctRows = await docMoi('CongThucPha', 3000, !!ep); return ctRows; };
-  const thuocMa = (ma) => (S.dm.thuoc || []).find((t) => t.ma === ma);
+  const thuocMa = (ma) => (S.dm.thuoc || []).find((t) => t.ma === (GOP_TT[ma] || ma));
   const conDung = (t) => t && t.tt !== 'Ngưng dùng' && t.tt !== 'Chờ xác minh';
   /* gom thành phần thành công thức, chỉ phiên bản mới nhất của mỗi mã */
   G.ctDS = () => { const o = {}; (ctRows || []).forEach((r) => { const ma = r['Mã CT']; if (!ma) return; const pb = +r['Phiên bản'] || 1;
@@ -164,7 +169,7 @@
           ${loai === 'Phun thuốc' ? (() => { const co = vds.filter((v) => G.ctPhuongAn(loai, st.nhom, v).length); const khac = vds.filter((v) => !co.includes(v)); const hien = st.vdKhac ? co.concat(khac) : co.concat(khac.filter((v) => v === st.vd));
             return `<div class="mo" style="margin-top:8px">Vấn đề</div><div class="chon boc" style="margin:4px 0">${hien.map((v) => `<button type="button" data-vd="${esc(v)}" class="${st.vd === v ? 'dang' : ''}">${esc(v)}</button>`).join('')}${khac.length && !st.vdKhac ? '<button type="button" data-vdk="1">＋ Vấn đề khác</button>' : ''}</div>`; })() : ''}
           ${st.vd || loai !== 'Phun thuốc' ? (pa.length ? `<div class="mo" style="margin-top:6px">Phương án đã duyệt · chọn 1</div>${pa.map((p, i) => `<button type="button" class="nut rong ${c && c.ma === p.ma ? 'chinh' : ''}" data-pa="${i}" style="text-align:left;margin-top:6px;display:block">
-              <b>Phương án ${i + 1}: ${esc(p.ten)}</b><div class="mo" style="${c && c.ma === p.ma ? 'color:inherit' : ''}">${p.tp.map((x) => `${esc((thuocMa(x.ma) || {}).tenNgan || x.ten)} ${so(x.dl)} ${esc(x.dv)}`).join(' + ')} / ${p.coso === 'Theo bình' ? 'bình ' + so(p.V0) + ' L' : so(p.A0) + ' m²'} · ${esc(p.pt)}${p.ghi && !/^ĐC \d/.test(p.ghi) ? ' · ' + esc(p.ghi) : ''}</div></button>`).join('')}`
+              <b>Phương án ${i + 1}: ${esc(p.ten)}</b><div class="mo" style="${c && c.ma === p.ma ? 'color:inherit' : ''}">${p.tp.map((x) => `${esc((thuocMa(x.ma) || {}).tenNgan || x.ten)} ${so(p.coso === 'Theo bình' && p.V0 > 0 ? Math.round(x.dl * 20 / p.V0 * 100) / 100 : x.dl)} ${esc(x.dv)}`).join(' + ')} / ${p.coso === 'Theo bình' ? 'bình ' + (p.V0 > 0 ? '20' : so(p.V0)) + ' L' : so(p.A0) + ' m²'} · ${esc(p.pt)}${p.ghi && !/^ĐC \d/.test(p.ghi) ? ' · ' + esc(p.ghi) : ''}</div></button>`).join('')}`
             : `<div class="canh-bao" style="margin-top:6px">Chưa có gợi ý đã xác minh${g && g.ghi ? ' · ' + esc(g.ghi) : ''}.</div>`) : '<p class="mo">Chọn vấn đề để xem phương án.</p>'}
           <button type="button" class="nut nho rong" data-tu="1" style="margin-top:6px">${st.tu ? '↩ Dùng phương án đã duyệt' : '✍️ Không theo công thức (tự chọn vật tư)'}</button>
           ${st.tu ? `<div style="margin-top:6px">${st.tp.map((x, i) => `<div class="dong-sp"><b style="font-size:13px">${esc(x.t.tenNgan || x.t.ten)}</b><input type="number" step="any" inputmode="decimal" data-tl="${i}" value="${esc(x.dl)}" placeholder="lượng/bình"><button type="button" class="xx" data-tx="${i}">✕</button></div>
@@ -245,7 +250,7 @@
 
   /* ================= MÀN QUẢN TRỊ: VẬT TƯ 20 DÒNG + CÔNG THỨC PHA ================= */
   const MAU = { 'Đã duyệt': 'xanh', 'Chờ duyệt': 'cam', 'Thiếu căn cứ': 'do', 'Ngưng': '', 'Thay thế': '' };
-  const moTaCT = (c) => c.tp.map((x) => `${(thuocMa(x.ma) || {}).tenNgan || x.ten} ${x.dl > 0 ? so(x.dl) : '?'} ${x.dv}`).join(' + ') + (c.coso === 'Theo bình' ? ` / bình ${c.V0 ? so(c.V0) : '?'} L` : c.coso === 'Theo diện tích' ? ` / ${c.A0 ? so(c.A0) : '?'} m²` : '');
+  const moTaCT = (c) => c.tp.map((x) => `${(thuocMa(x.ma) || {}).tenNgan || x.ten} ${x.dl > 0 ? so(c.coso === 'Theo bình' && c.V0 > 0 ? Math.round(x.dl * 20 / c.V0 * 100) / 100 : x.dl) : '?'} ${x.dv}`).join(' + ') + (c.coso === 'Theo bình' ? ` / bình ${c.V0 ? '20' : '?'} L` : c.coso === 'Theo diện tích' ? ` / ${c.A0 ? so(c.A0) : '?'} m²` : '');
   G.man.congthuc = { ten: 'Công thức pha & vật tư', ic: 'phun_bui', nhom: 'Cây xanh', ph: 'phunbon', cap: 1, fn: async () => {
     const m = G.khung('Công thức pha & vật tư', 'Duyệt một lần · tổ trưởng chỉ thấy công thức đã duyệt', '#/thuoc');
     await G.vtNap(true); await G.ctNap(true);
