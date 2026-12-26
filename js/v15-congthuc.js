@@ -85,7 +85,7 @@
   let vtRows = null; let ctRows = null;
   /* đọc mới nhất từ máy chủ (không dùng bản lưu trên máy) khi cần kiểm tra trùng hoặc sau khi sửa */
   const docMoi = async (bang, gioiHan, moi) => { try { const r = await API.goi('docNhieu', { ds: [{ bang, gioiHan, moi: moi || undefined }] }); return r[bang] || []; } catch (e) { return []; } };
-  const GOP_TT = { 'ĐX261212-LRRK': 'VTM-T08', 'TPX-abamectin': 'VTM-T03', 'VTM-T17': 'TP15' }; const TEN_DUNG = { TP15: 'Tocbait 60AB (trừ ốc)' }; G.GOP_TT = GOP_TT;
+  const GOP_TT = { 'ĐX261212-LRRK': 'VTM-T08', 'TPX-abamectin': 'VTM-T03', 'VTM-T17': 'TP15', 'TPX-toxbait': 'TP15' }; const TEN_DUNG = { TP15: 'Tocbait 60AB (trừ ốc)' }; G.GOP_TT = GOP_TT;
   G.vtNap = async (ep) => {
     if (!vtRows || ep) vtRows = await docMoi('VatTuDanhMuc', 2000, !!ep);
     const ds = S.dm.thuoc = S.dm.thuoc || [];
