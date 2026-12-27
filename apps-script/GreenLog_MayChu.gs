@@ -2576,14 +2576,19 @@ function aiPhieuAnh_(u, r) {
   const p = PropertiesService.getScriptProperties();
   const mau = [prop_('PHIEU_ANH_MODEL', true), 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite', prop_('GEMINI_MODEL', true) || 'gemini-3.5-flash', 'gemini-3.5-flash', 'gemini-flash-latest'].filter(function (x, i, a) { return x && a.indexOf(x) === i; });
   let res = null; let dung = '';
-  for (let i = 0; i < mau.length; i++) { res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + mau[i] + ':generateContent?key=' + key, { method: 'post', contentType: 'application/json', payload: body, muteHttpExceptions: true }); if (res.getResponseCode() < 400) { dung = mau[i]; break; } }
-  if (res.getResponseCode() >= 400) throw new Error(res.getResponseCode() === 503 || res.getResponseCode() === 429 ? 'Gemini đang quá tải, thử lại sau ít phút.' : 'Gemini lỗi ' + res.getResponseCode());
+  const vet = []; // 0.27.2: ghi lại từng lần thử (mẫu, mã trả về, thời gian, lỗi ngắn) để biết vì sao chậm
+  for (let i = 0; i < mau.length; i++) { const t0 = Date.now();
+    res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + mau[i] + ':generateContent?key=' + key, { method: 'post', contentType: 'application/json', payload: body, muteHttpExceptions: true });
+    const ma = res.getResponseCode(); let ly = ''; if (ma >= 400) { try { ly = String(((JSON.parse(res.getContentText()) || {}).error || {}).message || '').slice(0, 120); } catch (e) { ly = ''; } }
+    vet.push({ mau: mau[i], ma: ma, ms: Date.now() - t0, ly: ly });
+    if (ma < 400) { dung = mau[i]; break; } }
+  if (res.getResponseCode() >= 400) { console.log('ai.phieuAnh ' + JSON.stringify(vet)); throw new Error((res.getResponseCode() === 503 || res.getResponseCode() === 429 ? 'Gemini đang quá tải, thử lại sau ít phút.' : 'Gemini lỗi ' + res.getResponseCode()) + ' [' + vet.map(function (v) { return v.mau + ':' + v.ma + ':' + Math.round(v.ms / 1000) + 's'; }).join(', ') + ']'); }
   if (dung && dung !== prop_('PHIEU_ANH_MODEL', true)) p.setProperty('PHIEU_ANH_MODEL', dung);
   const t = ((((JSON.parse(res.getContentText()).candidates || [])[0] || {}).content || {}).parts || []).map(function (x) { return x.text || ''; }).join('');
   let j = {}; try { j = JSON.parse(t.replace(/^```json|```$/g, '').trim()); } catch (e) { throw new Error('AI trả kết quả không đọc được. Chụp lại rõ hơn.'); }
   if (Array.isArray(j)) j = j[0] || {};
   const s = function (k) { return String(j[k] == null ? '' : j[k]).slice(0, 600); };
-  return { tieuDe: s('tieuDe'), tieuDeVi: s('tieuDeVi'), viTri: s('viTri'), maVT: s('maVT'), loi: s('loi'), nhom: s('nhom'), moTa: s('moTa'), nguoiYC: s('nguoiYC'), boPhan: s('boPhan'), thoiGian: s('thoiGian'), maYC: s('maYC'), vip: j.vip === true, khan: j.khan === true, chac: j.chac !== false, mau: dung };
+  return { tieuDe: s('tieuDe'), tieuDeVi: s('tieuDeVi'), viTri: s('viTri'), maVT: s('maVT'), loi: s('loi'), nhom: s('nhom'), moTa: s('moTa'), nguoiYC: s('nguoiYC'), boPhan: s('boPhan'), thoiGian: s('thoiGian'), maYC: s('maYC'), vip: j.vip === true, khan: j.khan === true, chac: j.chac !== false, mau: dung, vet: vet };
 }
 
 /* ====== TỔNG HỢP NGÀY DÙNG CHUNG — chép nguyên văn từ js/tonghop-ngay.js (giữ hai bản giống hệt) ====== */
