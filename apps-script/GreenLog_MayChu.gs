@@ -2568,19 +2568,22 @@ function aiPhieuAnh_(u, r) {
     + 'Đọc đúng chữ trong ảnh, không bịa. Trả về MỘT đối tượng JSON: {"tieuDe":"tiêu đề yêu cầu như trong ảnh","tieuDeVi":"tiêu đề bằng tiếng Việt, ngắn","viTri":"vị trí như trong ảnh","maVT":"mã vị trí chọn từ danh sách","loi":"loại lỗi chọn đúng nguyên văn từ danh sách, hoặc rỗng","nhom":"nhóm của loại lỗi đó","moTa":"nội dung, ghi chú thêm của yêu cầu (không lặp tiêu đề, không lặp vị trí)","nguoiYC":"tên người tạo yêu cầu","boPhan":"bộ phận của người tạo, ví dụ HSK RA","thoiGian":"ngày giờ tạo yêu cầu dạng dd/mm HH:MM nếu có","maYC":"số / mã yêu cầu nếu ảnh có","vip":true/false,"khan":true/false,"chac":true/false}. '
     + 'vip=true nếu có chữ VIP/Vip (ví dụ Vip4). khan=true nếu ảnh ghi Urgent, Khẩn, Gấp, High priority. chac=false nếu ảnh mờ, không phải phiếu yêu cầu, hoặc thiếu vị trí. '
     + 'Chọn maVT: tìm dòng có Khu vực trùng vị trí trong ảnh (ví dụ "Villa 3" là Khu vực Villa 3; "Villa 03" cũng là Villa 3). Nếu là villa: nội dung nói phía trước / hồ trước / cổng thì chọn "Phía trước villa", nói hông / bên hông thì "Hông villa", nói phía sau / sân sau thì "Phía sau villa", không rõ thì chọn "Phía trước villa". Không tìm thấy thì để maVT rỗng. '
-    + 'Danh sách vị trí (Mã|Khu vực|Vị trí):\n' + dsVT + '\nDanh sách loại lỗi (Nhóm|Loại lỗi):\n' + dsLoi }];
+    + (dsVT ? 'Danh sách vị trí (Mã|Khu vực|Vị trí):\n' + dsVT + '\n' : 'Không có danh sách vị trí: để maVT rỗng. ') + (dsLoi ? 'Danh sách loại lỗi (Nhóm|Loại lỗi):\n' + dsLoi : 'Không có danh sách loại lỗi: để loi, nhom rỗng.') }];
   (r.anh || []).slice(0, 2).forEach(function (a) { const m = String(a).match(/^data:(image\/\w+);base64,(.+)$/); if (m) parts.push({ inline_data: { mime_type: m[1], data: m[2] } }); });
   if (parts.length < 2) throw new Error('Chưa có ảnh');
   const body = JSON.stringify({ contents: [{ parts: parts }], generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 2000, thinkingConfig: { thinkingBudget: 0 } } });
-  const mau = [prop_('GEMINI_MODEL', true) || 'gemini-3.5-flash', 'gemini-3.5-flash', 'gemini-flash-latest'].filter(function (x, i, a) { return a.indexOf(x) === i; });
-  let res = null;
-  for (let i = 0; i < mau.length; i++) { res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + mau[i] + ':generateContent?key=' + key, { method: 'post', contentType: 'application/json', payload: body, muteHttpExceptions: true }); if (res.getResponseCode() < 400) break; }
+  /* 0.27.1: mẫu nhanh (Flash-Lite) trước; mẫu nào dùng được thì nhớ lại cho lần sau */
+  const p = PropertiesService.getScriptProperties();
+  const mau = [prop_('PHIEU_ANH_MODEL', true), 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite', prop_('GEMINI_MODEL', true) || 'gemini-3.5-flash', 'gemini-3.5-flash', 'gemini-flash-latest'].filter(function (x, i, a) { return x && a.indexOf(x) === i; });
+  let res = null; let dung = '';
+  for (let i = 0; i < mau.length; i++) { res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + mau[i] + ':generateContent?key=' + key, { method: 'post', contentType: 'application/json', payload: body, muteHttpExceptions: true }); if (res.getResponseCode() < 400) { dung = mau[i]; break; } }
   if (res.getResponseCode() >= 400) throw new Error(res.getResponseCode() === 503 || res.getResponseCode() === 429 ? 'Gemini đang quá tải, thử lại sau ít phút.' : 'Gemini lỗi ' + res.getResponseCode());
+  if (dung && dung !== prop_('PHIEU_ANH_MODEL', true)) p.setProperty('PHIEU_ANH_MODEL', dung);
   const t = ((((JSON.parse(res.getContentText()).candidates || [])[0] || {}).content || {}).parts || []).map(function (x) { return x.text || ''; }).join('');
   let j = {}; try { j = JSON.parse(t.replace(/^```json|```$/g, '').trim()); } catch (e) { throw new Error('AI trả kết quả không đọc được. Chụp lại rõ hơn.'); }
   if (Array.isArray(j)) j = j[0] || {};
   const s = function (k) { return String(j[k] == null ? '' : j[k]).slice(0, 600); };
-  return { tieuDe: s('tieuDe'), tieuDeVi: s('tieuDeVi'), viTri: s('viTri'), maVT: s('maVT'), loi: s('loi'), nhom: s('nhom'), moTa: s('moTa'), nguoiYC: s('nguoiYC'), boPhan: s('boPhan'), thoiGian: s('thoiGian'), maYC: s('maYC'), vip: j.vip === true, khan: j.khan === true, chac: j.chac !== false };
+  return { tieuDe: s('tieuDe'), tieuDeVi: s('tieuDeVi'), viTri: s('viTri'), maVT: s('maVT'), loi: s('loi'), nhom: s('nhom'), moTa: s('moTa'), nguoiYC: s('nguoiYC'), boPhan: s('boPhan'), thoiGian: s('thoiGian'), maYC: s('maYC'), vip: j.vip === true, khan: j.khan === true, chac: j.chac !== false, mau: dung };
 }
 
 /* ====== TỔNG HỢP NGÀY DÙNG CHUNG — chép nguyên văn từ js/tonghop-ngay.js (giữ hai bản giống hệt) ====== */

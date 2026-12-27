@@ -1,4 +1,4 @@
-/* GreenLog 0.27.0 · Tạo phiếu giao việc từ ảnh chụp màn hình phiếu yêu cầu của hệ thống khách sạn (chỉ Trưởng bộ phận)
+/* GreenLog 0.27.0–0.27.1 · Tạo phiếu giao việc từ ảnh chụp màn hình phiếu yêu cầu của hệ thống khách sạn (chỉ Trưởng bộ phận)
    - Chọn / dán ảnh, hoặc từ thư viện ảnh bấm Chia sẻ → GreenLog (Android, app đã cài).
    - Máy chủ dùng Gemini đọc ảnh → app điền sẵn form "Tạo phiếu giao việc". Anh xem lại, bấm Tạo phiếu thì mới tạo.
    - Chống trùng: dòng "🏨 Yêu cầu hệ thống khách sạn" cuối mô tả; trùng người yêu cầu + giờ + tiêu đề (hoặc mã yêu cầu) thì báo phiếu đã có. */
@@ -36,31 +36,38 @@
   const dongNguon = (k) => '🏨 Yêu cầu hệ thống khách sạn: ' + [k.tieuDe, [k.nguoiYC, k.boPhan ? `(${k.boPhan})` : ''].filter(Boolean).join(' '), k.thoiGian, k.maYC ? 'mã ' + k.maYC : ''].filter(Boolean).join(' · ');
 
   /* phiếu đã tạo từ cùng yêu cầu */
-  const timTrung = async (k, vt) => {
-    const ds = ((await API.goi('docNhieu', { ds: [{ bang: 'Phieu', gioiHan: 800 }] })) || {}).Phieu || [];
+  const timTrungDS = (ds, k, vt) => {
     const coYC = ds.filter((p) => /🏨 Yêu cầu hệ thống khách sạn/.test(p['Mô tả'] || ''));
     if (k.maYC) { const p = coYC.find((x) => kd(x['Mô tả']).includes(kd('mã ' + k.maYC))); if (p) return p; }
     if (!k.thoiGian || !k.nguoiYC) return null;
     return coYC.find((p) => { const m = kd(p['Mô tả']); return m.includes(kd(k.thoiGian)) && m.includes(kd(k.nguoiYC)) && (!k.tieuDe || m.includes(kd(k.tieuDe))) && (!vt || !vt.ma || p['Mã vị trí'] === vt.ma); }) || null;
   };
 
+  /* 0.27.1: mở form ngay (ảnh đã đính kèm), AI đọc chữ trong ảnh song song với tải phiếu cũ để kiểm tra trùng; đọc xong tự điền các ô còn trống */
   async function docVaTao(file, opt) {
-    const lop = G.h('<div class="lop-phu" style="align-items:center;justify-content:center"><div class="the" style="max-width:320px;text-align:center"><b>Đang đọc ảnh phiếu…</b><div class="mo" style="margin-top:6px">Mất khoảng 5–20 giây</div></div></div>');
-    document.body.appendChild(lop);
-    let k; let anhPhieu;
-    try {
-      const [anhAI, anhNho] = await Promise.all([nen(file, 1800, 0.85), nen(file, 1280, 0.75)]); anhPhieu = anhNho;
-      const dsVT = (S.dm.vitri || []).map((v) => `${v.ma}|${v.kv}|${v.ten}`).join('\n');
-      const dsLoi = (S.dm.loi || []).map((l) => `${l.nhom}|${l.ten}`).join('\n');
-      k = await API.goi('ai.phieuAnh', { anh: [anhAI], dsVT, dsLoi });
-    } finally { lop.remove(); }
-    const vt = khopVT(k); const loi = khopLoi(k);
-    const trung = await timTrung(k, vt).catch(() => null);
-    if (trung && !(await G.xacNhan(`Phiếu này đã tạo rồi: ${trung['Mã phiếu']} · ${trung['Loại lỗi']} (${trung['Trạng thái']}). Vẫn tạo phiếu mới?`, 'Vẫn tạo mới'))) { location.hash = '#/phieu/' + encodeURIComponent(trung['Mã phiếu']); return; }
-    const moTa = [k.moTa, dongNguon(k)].filter(Boolean).join('\n');
-    const thieu = [!vt || vt.khac ? 'vị trí' : '', !loi || loi.khac ? 'loại lỗi (đang để theo tiêu đề)' : ''].filter(Boolean);
-    G.bao(!k.chac ? 'Ảnh chưa rõ hoặc không giống phiếu yêu cầu. Kiểm tra kỹ trước khi tạo.' : thieu.length ? 'Đã đọc ảnh · kiểm tra lại ' + thieu.join(', ') : 'Đã đọc ảnh · kiểm tra lại rồi bấm Tạo phiếu', !k.chac || !!thieu.length);
-    G.taoPhieu({ tieuDe: '📷 Phiếu từ ảnh · kiểm tra lại', loi: loi || undefined, vt: vt || undefined, muc: k.vip || k.khan ? 'Cao' : 'Trung bình', nguon: NGUON, moTa, anh: anhPhieu ? [anhPhieu] : [], sau: opt.sau });
+    const anh = await nen(file, 1280, 0.8); const t0 = Date.now();
+    const pAI = API.goi('ai.phieuAnh', { anh: [anh], dsLoi: (S.dm.loi || []).map((l) => `${l.nhom}|${l.ten}`).join('\n') }); // danh sách loại lỗi ngắn (80 dòng); vị trí app tự khớp
+    const pPhieu = API.goi('docNhieu', { ds: [{ bang: 'Phieu', gioiHan: 800 }] }).then((x) => (x || {}).Phieu || []).catch(() => []);
+    pAI.catch(() => {}); // lỗi xử lý ở dưới
+    G.taoPhieu({ tieuDe: '📷 Phiếu từ ảnh', muc: 'Trung bình', nguon: NGUON, anh: [anh], sau: opt.sau, khiMo: (f) => {
+      const tt = G.h('<div class="the" id="pa_tt" style="padding:8px 10px;margin:0 0 10px;background:var(--xanh-nhat)">⏳ Đang đọc ảnh… các ô sẽ tự điền. Anh có thể chọn trước người giao.</div>');
+      f.o.querySelector('.o').before(tt);
+      (async () => {
+        let k; try { k = await pAI; } catch (e) { if (tt.isConnected) { tt.style.background = '#FDEDEC'; tt.textContent = '⚠ Không đọc được ảnh: ' + e.message + ' Anh tự điền các ô.'; } return; }
+        if (!tt.isConnected) return;
+        const vt = khopVT(k); const loi = khopLoi(k);
+        if (loi && !f.coLoi()) f.datLoi(loi); if (vt && !f.coVT()) f.datVT(vt);
+        if (k.vip || k.khan) f.datMuc('Cao'); else if (loi && loi.muc && f.muc() === 'Trung bình') f.datMuc(loi.muc);
+        const mt = f.o.querySelector('#mt'); const them = [k.moTa, dongNguon(k)].filter(Boolean).join('\n'); if (mt) mt.value = mt.value.trim() ? mt.value.trim() + '\n' + them : them;
+        const thieu = [!vt || vt.khac ? 'vị trí' : '', !loi || loi.khac ? 'loại lỗi (đang để theo tiêu đề)' : ''].filter(Boolean);
+        const giay = Math.round((Date.now() - t0) / 1000);
+        tt.style.background = !k.chac || thieu.length ? '#FEF5E7' : 'var(--xanh-nhat)';
+        tt.textContent = (!k.chac ? '⚠ Ảnh chưa rõ hoặc không giống phiếu yêu cầu, kiểm tra kỹ. ' : '✅ Đã đọc ảnh (' + giay + ' giây). ') + (thieu.length ? 'Kiểm tra lại ' + thieu.join(', ') + '.' : 'Kiểm tra lại rồi bấm Tạo phiếu.');
+        const ds = await pPhieu; if (!tt.isConnected) return;
+        const trung = timTrungDS(ds, k, vt);
+        if (trung) { const c = G.h(`<div class="the" style="padding:8px 10px;margin:0 0 10px;background:#FDEDEC">⚠ Phiếu này có vẻ đã tạo: <b>${esc(trung['Mã phiếu'])}</b> · ${esc(trung['Loại lỗi'])} (${esc(trung['Trạng thái'])}). <a href="#/phieu/${encodeURIComponent(trung['Mã phiếu'])}">Mở phiếu đó</a></div>`); tt.after(c); }
+      })();
+    } });
   }
 
   /* chọn ảnh: chọn từ máy hoặc dán (Ctrl+V / giữ → Dán) */

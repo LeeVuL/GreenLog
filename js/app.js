@@ -565,6 +565,9 @@
       const vt = G.oChon(o.querySelector('#oVT'), 'Bấm để chọn vị trí', () => G.chonViTri(), opt.vt);
       const giao = G.chips(o.querySelector('#giao'), G.GIAO_CHO(), opt.giao || '');
       const anh = G.oAnh(o.querySelector('#anh'), { toiDa: 4, ban: opt.anh }); G.ganMic(o); if (opt.moTa) o.querySelector('#mt').value = opt.moTa;
+      if (opt.khiMo) { /* 0.27.1: điền form sau khi đã mở (phiếu từ ảnh: AI đọc xong mới điền) */
+        const datO = (sel, st, x) => { st.gt = x; const g = o.querySelector(sel + ' .gt'); if (g) { g.textContent = x.phu && !x.khac && !/ · /.test(x.ten) ? `${x.ten} · ${x.phu}` : x.ten; g.classList.remove('mo'); } };
+        try { opt.khiMo({ o, coLoi: () => !!loi.gt, coVT: () => !!vt.gt, datLoi: (x) => datO('#oLoi', loi, x), datVT: (x) => datO('#oVT', vt, x), datMuc, muc: () => muc }); } catch (e) { console.warn(e); } }
       o.querySelector('#luu').onclick = (e) => chay(async () => {
         if (!loi.gt) throw new Error('Chọn lỗi / việc cần làm'); if (!vt.gt) throw new Error('Chọn vị trí');
         const r = await API.goi('phieu.tao', { loai: loi.gt.ten, nhom: loi.gt.nhom || 'Khác', muc, vt: vt.gt.ma || '', vtKhac: vt.gt.ma ? '' : vt.gt.ten, giao: giao.gt, nguon: o.querySelector('#nguon').value,
