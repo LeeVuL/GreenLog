@@ -8,6 +8,18 @@
      - Vận chuyển: số chuyến theo loại · Đồng hồ nước: m³ · Vườn ươm: số cây ươm, xuất
      - Phiếu: trạng thái · Việc khác, phát sinh: số người, số giờ
    D: các bảng (có thể chưa lọc ngày) · C: { vitri, tongDK, tenViec, congHD, boNoiBo, laNoiBo(row), tenVT(ma, khac) } */
+/* 0.26.9: đồng hồ đang hỏng — từ ngày báo hỏng đến khi lắp lại / thay mới (hoặc có lần đọc số bình thường sau đó) thì không cần đọc hằng ngày.
+   Trả về ngày bắt đầu hỏng (yyyy-mm-dd) nếu ngày `ngay` đồng hồ `ma` đang hỏng, ngược lại ''. */
+function dhHongTu_(rows, ma, ngay) {
+  var r = (rows || []).filter(function (x) { return x['Mã đồng hồ'] === ma && String(x['Ngày']).slice(0, 10) <= ngay; })
+    .sort(function (a, b) { return (String(a['Ngày']).slice(0, 10) + (a['Giờ ghi'] || '')).localeCompare(String(b['Ngày']).slice(0, 10) + (b['Giờ ghi'] || '')); });
+  var hong = '';
+  r.forEach(function (x) { var tt = x['Trạng thái'] || ''; var n = String(x['Ngày']).slice(0, 10); var s = x['Chỉ số'];
+    if (tt === 'Hỏng') { if (!hong) hong = n; return; }
+    if (tt === 'Thay mới') { hong = ''; return; }
+    if (hong && n > hong && s !== '' && s != null && (tt === '' || tt === 'Không bơm')) hong = ''; });
+  return hong;
+}
 function tongHopNgay_(D, ngay, C) {
   C = C || {};
   var num = function (x) { var v = +String(x == null ? '' : x).replace(',', '.'); return isFinite(v) ? v : 0; };
@@ -93,7 +105,7 @@ function tongHopNgay_(D, ngay, C) {
       if (truoc != null) o[n] = tt === 'Không bơm' ? (o[n] || 0) : r2((o[n] || 0) + Math.max(0, v - truoc)); truoc = v; });
     return o; };
   var homTruoc = (function () { var x = new Date(ngay + 'T12:00:00'); x.setDate(x.getDate() - 1); return x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2); })();
-  F.nuoc = {}; ['DH01', 'DH02'].forEach(function (ma) { var t = dungNuoc(ma); F.nuoc[ma] = { dung: t[ngay] != null ? t[ngay] : null, truoc: t[homTruoc] != null ? t[homTruoc] : null }; });
+  F.nuoc = {}; ['DH01', 'DH02'].forEach(function (ma) { var t = dungNuoc(ma); F.nuoc[ma] = { dung: t[ngay] != null ? t[ngay] : null, truoc: t[homTruoc] != null ? t[homTruoc] : null, hong: dhHongTu_(D.DongHoNuocTT || D.DongHoNuoc, ma, ngay) }; });
   var vu = cua('VuonUom').filter(function (r) { return r['Vườn ươm'] !== 'Vườn ươm cây nội thất'; });
   F.vuonUom = { uom: vu.filter(function (r) { return r['Loại ghi'] === 'Ươm vào'; }).reduce(function (a, r) { return a + num(r['Số lượng']); }, 0),
     xuat: vu.filter(function (r) { return r['Loại ghi'] === 'Xuất vườn'; }).reduce(function (a, r) { return a + num(r['Số lượng']); }, 0), ghi: vu.length, cham: [] };
@@ -142,7 +154,7 @@ function tongHopNgay_(D, ngay, C) {
       if (ma === 'DV11') return { chu: KV.nc.soVT ? KV.nc.soVT + ' vị trí: ' + KV.nc.ds.slice(0, 6).join(', ') + (KV.nc.ds.length > 6 ? ' và ' + (KV.nc.ds.length - 6) + ' nơi khác' : '') : 'chưa ghi vị trí', so: KV.nc.soVT, dv: 'vị trí', tuDong: KV.nc.soVT ? 'Xong' : 'Chưa làm' };
       if (ma === 'DV10') { var k = KV.vs; return { chu: k.xong + '/' + k.tong + ' cụm xong (' + k.pt + '%)' + (k.mot ? ' · ' + k.mot + ' cụm một phần' : ''), so: k.pt, dv: '%', tuDong: k.tong ? (k.xong >= k.tong ? 'Xong' : k.coLam ? 'Làm một phần' : 'Chưa làm') : '' }; }
       if (ma === 'DV09') return { chu: (KV.tuoi.da + KV.tuoi.mua) + '/' + KV.tuoi.tong + ' vị trí (' + KV.tuoi.pt + '%)' + (KV.tuoi.mua ? ' · ' + KV.tuoi.mua + ' mưa không cần tưới' : ''), so: KV.tuoi.pt, dv: '%', tuDong: KV.tuoi.tong ? (KV.tuoi.pt >= 100 ? 'Xong' : KV.tuoi.coLam ? 'Làm một phần' : 'Chưa làm') : '' };
-      if (ma === 'DV12') { var mo = function (k, t) { var x = F.nuoc[k]; return t + ' ' + (x.dung == null ? 'chưa có số' : x.dung + ' m³') + (x.truoc != null ? ' (hôm trước ' + x.truoc + ')' : ''); };
+      if (ma === 'DV12') { var mo = function (k, t) { var x = F.nuoc[k]; if (x.hong && x.dung == null) return t + ' đang hỏng từ ' + x.hong.slice(8, 10) + '/' + x.hong.slice(5, 7) + ', chờ sửa'; return t + ' ' + (x.dung == null ? 'chưa có số' : x.dung + ' m³') + (x.truoc != null ? ' (hôm trước ' + x.truoc + ')' : ''); };
         return { chu: mo('DH01', 'ĐH1') + ' · ' + mo('DH02', 'ĐH2'), so: (F.nuoc.DH01.dung || 0) + (F.nuoc.DH02.dung || 0), dv: 'm³' }; }
       if (ma === 'DV17') { var VU = F.vuonUom; var t = [VU.cham.length ? VU.cham.join(', ') : '', VU.uom ? 'ươm ' + VU.uom + ' cây' : '', VU.xuat ? 'xuất ' + VU.xuat + ' cây' : ''].filter(String);
         return { chu: t.length ? t.join(' · ') : 'chưa ghi', so: VU.uom + VU.xuat, dv: 'cây', tuDong: VU.ghi ? 'Xong' : '' }; }

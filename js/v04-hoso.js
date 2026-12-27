@@ -61,7 +61,7 @@ table{width:100%;border-collapse:collapse}th{background:#E7EFE3;color:${DK};font
   /* 0.23: mọi số trong nhật ký lấy từ tongHopNgay_ (js/tonghop-ngay.js), cùng cách tính với báo cáo 8h và báo cáo tuần/kỳ */
   G.ngucanhTH = (ngay) => { const tongDK = {}; const tenViec = {}; (S.dm.dauviec || []).forEach((v) => { tenViec[v.ma] = v.ten; try { tongDK[v.ma] = G.dsVT(v.ma).length; } catch (e) { tongDK[v.ma] = 0; } });
     return { vitri: S.dm.vitri || [], tongDK, tenViec, congHD: G.congHD(ngay), tenVT: (ma, khac) => (G.tenVT ? G.tenVT(ma, khac) : khac || ma || '') }; };
-  G.thNgay = (d, ngay) => window.tongHopNgay_(d, ngay, G.ngucanhTH(ngay));
+  G.thNgay = (d, ngay) => { if (d && !d.DongHoNuocTT && G._nuoc && G._nuoc.rows) d.DongHoNuocTT = G._nuoc.rows; return window.tongHopNgay_(d, ngay, G.ngucanhTH(ngay)); };
   function trangNK(d, ngay, k, stt) {
     d = boNoiBo(d);
     const F = G.thNgay(d, ngay); const NL = F.nhanLuc; const KV = F.khuVuc;

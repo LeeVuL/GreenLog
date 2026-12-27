@@ -22,6 +22,13 @@
       truoc = v; });
     return o;
   };
+  /* 0.26.9: đồng hồ đang hỏng (từ lúc báo hỏng đến khi lắp lại / thay mới) không cần đọc hằng ngày */
+  G.DH_MA = ['DH01', 'DH02'];
+  G.dhHong = (ma, ngay, rows) => (window.dhHongTu_ ? window.dhHongTu_(rows || (G._nuoc && G._nuoc.rows) || [], ma, ngay || hn()) : '');
+  G.dhCanDoc = (ngay, rows) => G.DH_MA.filter((ma) => !G.dhHong(ma, ngay, rows));
+  G.dhTienDo = (dsHom, ngay) => { const hong = G.DH_MA.filter((ma) => G.dhHong(ma, ngay)); const can = G.DH_MA.filter((ma) => !hong.includes(ma));
+    const da = new Set(dsHom.map((r) => r['Mã đồng hồ']).filter((ma) => can.includes(ma))).size;
+    return { xong: da >= can.length, chu: (can.length ? `${da}/${can.length} đồng hồ` : 'không cần đọc') + (hong.length ? ' · ' + hong.map((ma) => ma + ' đang hỏng').join(', ') : '') }; };
   G.ngayHongNuoc = (rows) => rows.filter((x) => x['Trạng thái'] === 'Hỏng').map((x) => x['Ngày']);
   const diem = (l) => (S.dm.diemkhac || []).filter((x) => x.loai === l);
   G.man.donghonuoc.fn = async () => {
@@ -31,13 +38,14 @@
     const cuoi = (ma) => ds.filter((x) => x['Mã đồng hồ'] === ma && x['Chỉ số'] !== '' && x['Trạng thái'] !== 'Hỏng').sort((a, b) => (a['Ngày'] < b['Ngày'] ? 1 : -1))[0];
     m.innerHTML = diem('Đồng hồ nước').map((d) => {
       const r = ds.filter((x) => x['Mã đồng hồ'] === d.ma).sort((a, b) => (a['Ngày'] < b['Ngày'] ? 1 : -1)); const dung = G.dungNuoc(r);
-      const hom = r.find((x) => x['Ngày'] === hn()); const hong = r.find((x) => x['Trạng thái'] === 'Hỏng') && !r.some((x) => x['Trạng thái'] === 'Thay mới' && x['Ngày'] >= r.find((y) => y['Trạng thái'] === 'Hỏng')['Ngày']);
-      const chip = !hom ? '<span class="chip cam">Chưa đọc</span>' : hom['Trạng thái'] === 'Không bơm' ? '<span class="chip">Hôm nay không bơm</span>' : hom['Trạng thái'] === 'Hỏng' ? '<span class="chip do">Đồng hồ hỏng</span>' : '<span class="chip xanh">Đã đọc hôm nay</span>';
+      const hom = r.find((x) => x['Ngày'] === hn()); const hong = G.dhHong(d.ma, hn(), (G._nuoc && G._nuoc.rows) || ds);
+      const chip = hong ? '<span class="chip do">Đang hỏng · chờ sửa</span>' : !hom ? '<span class="chip cam">Chưa đọc</span>' : hom['Trạng thái'] === 'Không bơm' ? '<span class="chip">Hôm nay không bơm</span>' : hom['Trạng thái'] === 'Hỏng' ? '<span class="chip do">Đồng hồ hỏng</span>' : '<span class="chip xanh">Đã đọc hôm nay</span>';
       const o = (x) => (x['Trạng thái'] === 'Hỏng' ? '<span style="color:var(--do)">hỏng · không có số liệu</span>' : x['Trạng thái'] === 'Thay mới' ? 'lắp mới, bắt đầu' : x['Trạng thái'] === 'Không bơm' ? '0 (không bơm)' : dung[x['Ngày']] != null ? G.so(dung[x['Ngày']], 2) : '');
       return `<div class="the"><div class="hang"><h3 class="gian">${esc(d.ten)}</h3>${chip}</div>
         <table class="bang" style="margin:8px 0"><tr><th>Ngày</th><th>Chỉ số</th><th>Dùng (m³)</th></tr>${r.slice(0, 7).map((x) => `<tr><td>${G.ngayVN(x['Ngày'])}</td><td>${x['Chỉ số'] !== '' && x['Chỉ số'] != null ? G.so(x['Chỉ số'], 2) : '—'}</td><td>${o(x)}</td></tr>`).join('')}</table>
-        ${ghi ? `<div class="nhom-nut"><button class="nut chinh" data-d="${d.ma}">Ghi chỉ số hôm nay</button><button class="nut" data-kb="${d.ma}">⛔ Hôm nay không bơm</button></div>
-          <div class="nhom-nut" style="margin-top:6px"><button class="nut nho" data-hong="${d.ma}">⚠ Đồng hồ hỏng</button><button class="nut nho" data-moi="${d.ma}">🔧 Lắp lại / thay mới</button></div>${hong ? '<div class="mo" style="margin-top:6px;color:var(--do)">Đồng hồ đang báo hỏng. Sửa xong bấm Lắp lại / thay mới.</div>' : ''}` : ''}</div>`;
+        ${ghi && hong ? `<div class="mo" style="margin-bottom:6px;color:var(--do)">⚠ Đồng hồ đang hỏng từ ${G.ngayVN(hong)}. Không cần ghi chỉ số hằng ngày. Sửa xong bấm Lắp lại / thay mới.</div><div class="nhom-nut"><button class="nut chinh" data-moi="${d.ma}">🔧 Lắp lại / thay mới</button></div>` : ''}
+        ${ghi && !hong ? `<div class="nhom-nut"><button class="nut chinh" data-d="${d.ma}">Ghi chỉ số hôm nay</button><button class="nut" data-kb="${d.ma}">⛔ Hôm nay không bơm</button></div>
+          <div class="nhom-nut" style="margin-top:6px"><button class="nut nho" data-hong="${d.ma}">⚠ Đồng hồ hỏng</button><button class="nut nho" data-moi="${d.ma}">🔧 Lắp lại / thay mới</button></div>` : ''}</div>`;
     }).join('');
     const ten = (ma) => diem('Đồng hồ nước').find((x) => x.ma === ma).ten;
     const luu = (ma, dong) => API.goi('ghiNhieu', { bang: 'DongHoNuoc', thay: ['Ngày', 'Mã đồng hồ'], dong: [Object.assign({ 'Ngày': hn(), 'Mã đồng hồ': ma, 'Người đọc': '', 'Trạng thái': '' }, dong)] });
@@ -76,7 +84,7 @@
           if (ma === 'DV11') { const n = new Set(ds.flatMap((r) => String(r['Mã vị trí'] || '').split('|').map((t) => t.trim()).filter(Boolean))).size || new Set(ds.map((r) => r['Cụm'])).size; tien = `${n} vị trí đã nhổ`; suy = n > 0 ? 'xong' : ''; } /* 03/12: nhổ cỏ là việc duy trì — có làm trong ngày là Xong */
           else if (ma === 'DV10') { const n = new Set(ds.map((r) => r['Cụm'])).size; tien = `${n}/${cumAll.size} cụm`; suy = n >= cumAll.size ? 'xong' : 'dang'; }
           else if (ma === 'DV09') { const n = new Set(ds.map((r) => r['Mã vị trí'])).size; tien = `${n}/${vtAll} vị trí`; suy = n >= vtAll ? 'xong' : 'dang'; }
-          else if (ma === 'DV12') { const n = new Set(ds.map((r) => r['Mã đồng hồ'])).size; tien = `${n}/2 đồng hồ`; suy = n >= 2 ? 'xong' : 'dang'; }
+          else if (ma === 'DV12') { const td = G.dhTienDo(ds, hn()); tien = td.chu; suy = td.xong ? 'xong' : 'dang'; }
           else if (ma === 'DV17') { tien = (G.klViec ? G.klViec(link, ds) : '') || 'đã ghi'; suy = 'xong'; }
           else { tien = (G.klViec ? G.klViec(link, ds) : '') || ds.length + ' lần ghi'; suy = 'dang'; }
           const na = G.anhCua ? G.anhCua(ds).length : 0; if (na) tien += ' · 📷 ' + na; } }

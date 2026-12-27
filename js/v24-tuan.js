@@ -103,8 +103,9 @@
         const caiTao = vu.reduce((a, r) => a + num(r['Chất cải tạo đất hữu cơ (bao)']), 0);
         const uom = theoCay('Ươm vào'); const xuat = theoCay('Xuất vườn');
         them({ viec: 'Vườn ươm', noi: [...new Set(vu.map((r) => r['Vườn ươm']).filter(Boolean))].join(', ') || 'Vườn ươm cây bụi', kq: [`Chăm sóc ${cham.length}/7 ngày`, uom ? 'Ươm vào: ' + esc(uom) : '', xuat ? 'Xuất vườn: ' + esc(xuat) : ''].filter(Boolean).join('<br>'), gc: caiTao ? `Dùng ${so(caiTao)} bao chất cải tạo đất hữu cơ` : '' }); }
-      if (lam('DV12')) { const t = { DH01: 0, DH02: 0 }; const co = { DH01: 0, DH02: 0 }; ngs.forEach((n) => ['DH01', 'DH02'].forEach((k) => { const x = Fall[n].nuoc[k]; if (x && x.dung != null) { t[k] += x.dung; co[k]++; } }));
-        them({ viec: 'Đồng hồ nước', noi: 'ĐH1, ĐH2', kq: `ĐH1: ${so(t.DH01)} m³${co.DH01 < 7 ? ` (${co.DH01}/7 ngày có số)` : ''}<br>ĐH2: ${so(t.DH02)} m³${co.DH02 < 7 ? ` (${co.DH02}/7 ngày có số)` : ''}`, gc: '' }); }
+      if (lam('DV12')) { const t = { DH01: 0, DH02: 0 }; const co = { DH01: 0, DH02: 0 }; const hg = { DH01: 0, DH02: 0 }; ngs.forEach((n) => ['DH01', 'DH02'].forEach((k) => { const x = Fall[n].nuoc[k]; if (x && x.dung != null) { t[k] += x.dung; co[k]++; } else if (x && x.hong) hg[k]++; }));
+        const dongDH = (k, ten) => `${ten}: ${so(t[k])} m³${co[k] < 7 ? ` (${co[k]}/7 ngày có số${hg[k] ? `, ${hg[k]} ngày đồng hồ hỏng` : ''})` : ''}`;
+        them({ viec: 'Đồng hồ nước', noi: 'ĐH1, ĐH2', kq: `${dongDH('DH01', 'ĐH1')}<br>${dongDH('DH02', 'ĐH2')}`, gc: '' }); }
       /* 0.26: villa khách đến (Đội khu vực kiểm tra trước giờ khách đến) */
       if (doi === 'Đội khu vực' && (d.KhachDen || []).length) {
         const theoN = {}; d.KhachDen.forEach((r) => { const n = r['Ngày đến']; if (ngs.includes(n) && (!theoN[n] || String(r['Giờ nhập'] || '') > String(theoN[n]['Giờ nhập'] || ''))) theoN[n] = r; });
