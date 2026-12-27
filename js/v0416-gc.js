@@ -43,13 +43,24 @@
         el.querySelectorAll('.gc-muc input').forEach((cb) => { cb.onclick = (e) => { e.stopPropagation(); const i = +cb.closest('.gc-muc').dataset.i; const l = doc(g['Danh sách']); l[i].x = true; g['Danh sách'] = JSON.stringify(l);
           chay(async () => { await luu(g); bao('✓ ' + l[i].t); ve(); }); }; }); }); };
     ve();
+    const nh = layNhap(); if (nh && nh.g && !document.querySelector('.gc-sua')) { const t = nh.g['Tiêu đề'] || String(nh.g['Nội dung'] || '').split('\n')[0] || (doc(nh.g['Danh sách'])[0] || {}).t || 'Ghi chú';
+      const b = G.h(`<div class="the gc-nhap" style="padding:8px 10px;margin:0 0 10px;background:#FFF6C9;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="gian">✏️ Có ghi chú đang soạn dở: <b>${esc(String(t).slice(0, 60))}</b></span><button class="nut nho chinh" data-k="tiep">Tiếp tục</button><button class="nut nho" data-k="bo">Bỏ</button></div>`);
+      m.prepend(b); b.querySelector('[data-k=tiep]').onclick = () => { b.remove(); sua(null, false, nh); };
+      b.querySelector('[data-k=bo]').onclick = async () => { if (await G.xacNhan('Bỏ ghi chú đang soạn dở này?', 'Bỏ')) { boNhap(); b.remove(); } }; }
     if (ma && ma !== 'moi') { const g = ds.find((x) => x['Mã GC'] === decodeURIComponent(ma)); if (g) sua(g); } else if (ma === 'moi') sua(null, false);
   } };
   /* ---------- soạn, sửa ghi chú ---------- */
-  function sua(g0, laDS) {
-    const g = g0 ? Object.assign({}, g0) : { 'Mã GC': 'GC' + Date.now().toString(36).toUpperCase(), 'Tiêu đề': '', 'Nội dung': '', 'Danh sách': laDS ? '[{"t":"","x":false}]' : '[]', 'Nhãn': '', 'Màu': '', 'Ghim': '', 'Hạn': '', 'Giờ nhắc': '', 'Trạng thái': '' };
+  /* 0.27.2: chống mất ghi chú đang soạn — nháp lưu trên máy mỗi lần gõ; thoát giữa chừng thì tự lưu */
+  const KN = () => 'gl_gc_nhap_' + ((S.u && S.u.ten) || '');
+  const layNhap = () => { try { return JSON.parse(localStorage.getItem(KN()) || 'null'); } catch (e) { return null; } };
+  const boNhap = () => { try { localStorage.removeItem(KN()); } catch (e) { /* */ } };
+  const ghiNhapMay = (v) => { try { localStorage.setItem(KN(), JSON.stringify(v)); } catch (e) { /* bộ nhớ đầy */ } };
+  G.gcNhap = layNhap;
+  function sua(g0, laDS, nhap) {
+    if (nhap) { g0 = nhap.cu ? nhap.g : null; }
+    const g = nhap ? Object.assign({}, nhap.g) : g0 ? Object.assign({}, g0) : { 'Mã GC': 'GC' + Date.now().toString(36).toUpperCase(), 'Tiêu đề': '', 'Nội dung': '', 'Danh sách': laDS ? '[{"t":"","x":false}]' : '[]', 'Nhãn': '', 'Màu': '', 'Ghim': '', 'Hạn': '', 'Giờ nhắc': '', 'Trạng thái': '' };
     let ds = doc(g['Danh sách']); let mau = g['Màu'] || ''; let ghim = !!g['Ghim'];
-    G.hop(g0 ? 'Sửa ghi chú' : laDS ? 'Danh sách mới' : 'Ghi chú mới', `<div class="gc-sua"><input type="text" id="td" placeholder="Tiêu đề" value="${esc(g['Tiêu đề'])}" style="width:100%;font-weight:700;font-size:16px;margin-bottom:6px">
+    G.hop(nhap ? '✏️ Ghi chú đang soạn dở' : g0 ? 'Sửa ghi chú' : laDS ? 'Danh sách mới' : 'Ghi chú mới', `<div class="gc-sua"><input type="text" id="td" placeholder="Tiêu đề" value="${esc(g['Tiêu đề'])}" style="width:100%;font-weight:700;font-size:16px;margin-bottom:6px">
       <textarea id="nd" placeholder="Ghi chú…" rows="${ds.length ? 2 : 6}" style="width:100%">${esc(g['Nội dung'])}</textarea><div id="dsM"></div><button class="nut nho" id="themM">＋ Thêm mục</button>
       <div class="o"><span class="nhan-o">⏰ Hạn (hiện trên Lịch, chuông nhắc khi đến hạn)</span><div class="hang" style="gap:6px"><input type="date" id="han" value="${esc(g['Hạn'])}" style="flex:1"><input type="time" id="gio" value="${esc(g['Giờ nhắc'])}" style="width:120px"></div></div>
       <div class="o"><span class="nhan-o">🏷 Nhãn (cách nhau dấu phẩy)</span><input type="text" id="nhan" value="${esc(g['Nhãn'])}" placeholder="vd: Đề xuất, Nhân sự, Cần giải quyết" style="width:100%"></div>
@@ -61,13 +72,28 @@
       veDS(); o.querySelector('#themM').onclick = () => { ds.push({ t: '', x: false }); veDS(); const n = o.querySelector(`[data-t="${ds.length - 1}"]`); if (n) n.focus(); };
       o.querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => { mau = b.dataset.m; o.querySelectorAll('[data-m]').forEach((x) => x.classList.toggle('dang', x === b)); o.querySelector('.gc-sua').closest('.hop, .lop-phu > div') && (o.querySelector('#td').style.background = MAU[mau]); }; });
       o.querySelector('#ghim').onclick = (e) => { ghim = !ghim; e.target.textContent = ghim ? '📌 Bỏ ghim' : '📌 Ghim'; };
-      const gom = () => Object.assign(g, { 'Tiêu đề': o.querySelector('#td').value.trim(), 'Nội dung': o.querySelector('#nd').value.trim(), 'Danh sách': JSON.stringify(ds.filter((i) => i.t.trim())), 'Nhãn': o.querySelector('#nhan').value.split(',').map((x) => x.trim()).filter(Boolean).join(', '), 'Màu': mau, 'Ghim': ghim ? '1' : '', 'Hạn': o.querySelector('#han').value, 'Giờ nhắc': o.querySelector('#gio').value });
-      o.querySelector('#l').onclick = (e) => chay(async () => { gom(); if (!g['Tiêu đề'] && !g['Nội dung'] && g['Danh sách'] === '[]') throw new Error('Ghi chú đang trống'); await luu(g); dong(); bao('Đã lưu'); if (/^#\/ghichu/.test(location.hash)) G.taiLai(); }, e.target);
-      const lt = o.querySelector('#luuTru'); if (lt) lt.onclick = (e) => chay(async () => { gom(); g['Trạng thái'] = g['Trạng thái'] === 'Lưu trữ' ? '' : 'Lưu trữ'; await luu(g); dong(); bao(g['Trạng thái'] ? 'Đã lưu trữ' : 'Đã đưa ra'); G.taiLai(); }, e.target);
-      const xo = o.querySelector('#xoa'); if (xo) xo.onclick = (e) => chay(async () => { if (!(await G.xacNhan('Xóa ghi chú này?', 'Xóa'))) return; g['Trạng thái'] = 'Đã xóa'; await luu(g); dong(); bao('Đã xóa'); G.taiLai(); }, e.target);
+      const layGT = () => ({ 'Tiêu đề': o.querySelector('#td').value.trim(), 'Nội dung': o.querySelector('#nd').value.trim(), 'Danh sách': JSON.stringify(ds.filter((i) => i.t.trim())), 'Nhãn': o.querySelector('#nhan').value.split(',').map((x) => x.trim()).filter(Boolean).join(', '), 'Màu': mau, 'Ghim': ghim ? '1' : '', 'Hạn': o.querySelector('#han').value, 'Giờ nhắc': o.querySelector('#gio').value });
+      const gom = () => Object.assign(g, layGT());
+      const trong = (v) => !v['Tiêu đề'] && !v['Nội dung'] && v['Danh sách'] === '[]';
+      const dau = nhap ? '' : JSON.stringify(layGT()); let xong = false;
+      const ghiNhap = () => { if (xong || !o.isConnected) return; const v = layGT(); if (JSON.stringify(v) === dau || trong(v)) { if (!nhap) boNhap(); return; } ghiNhapMay({ g: Object.assign({}, g, v), cu: !!g0, luc: Date.now() }); };
+      const ket = () => { xong = true; boNhap(); };
+      o.addEventListener('input', ghiNhap); o.addEventListener('change', ghiNhap); o.addEventListener('click', () => setTimeout(ghiNhap, 0));
+      const an = () => { if (document.visibilityState === 'hidden') ghiNhap(); }; document.addEventListener('visibilitychange', an); window.addEventListener('pagehide', ghiNhap);
+      /* hộp bị đóng mà chưa bấm Lưu (bấm ra ngoài, nút quay lại, chuyển màn): tự lưu nếu có thay đổi */
+      const theo = new MutationObserver(() => { if (o.isConnected) return; theo.disconnect(); document.removeEventListener('visibilitychange', an); window.removeEventListener('pagehide', ghiNhap); if (xong) return;
+        xong = true; let v; try { v = layGT(); } catch (e) { return; }
+        if (trong(v) || JSON.stringify(v) === dau) { boNhap(); return; }
+        Object.assign(g, v); ghiNhapMay({ g: Object.assign({}, g), cu: !!g0, luc: Date.now() });
+        luu(g).then(() => { boNhap(); bao('📝 Đã lưu ghi chú đang soạn'); if (/^#\/ghichu/.test(location.hash)) G.taiLai(); }).catch(() => bao('Chưa lưu được ghi chú, bản nháp vẫn giữ trên máy. Mở Ghi chú để tiếp tục.', true)); });
+      theo.observe(document.body, { childList: true, subtree: true });
+      o.querySelector('#l').onclick = (e) => chay(async () => { gom(); if (!g['Tiêu đề'] && !g['Nội dung'] && g['Danh sách'] === '[]') throw new Error('Ghi chú đang trống'); await luu(g); ket(); dong(); bao('Đã lưu'); if (/^#\/ghichu/.test(location.hash)) G.taiLai(); }, e.target);
+      const lt = o.querySelector('#luuTru'); if (lt) lt.onclick = (e) => chay(async () => { gom(); g['Trạng thái'] = g['Trạng thái'] === 'Lưu trữ' ? '' : 'Lưu trữ'; await luu(g); ket(); dong(); bao(g['Trạng thái'] ? 'Đã lưu trữ' : 'Đã đưa ra'); G.taiLai(); }, e.target);
+      const xo = o.querySelector('#xoa'); if (xo) xo.onclick = (e) => chay(async () => { if (!(await G.xacNhan('Xóa ghi chú này?', 'Xóa'))) return; g['Trạng thái'] = 'Đã xóa'; await luu(g); ket(); dong(); bao('Đã xóa'); G.taiLai(); }, e.target);
     });
   }
   G.moGhiChu = (laDS) => sua(null, laDS);
+  setTimeout(function nhacNhap() { if (!S.u) return setTimeout(nhacNhap, 3000); const nh = layNhap(); if (nh && nh.g && !/^#\/ghichu/.test(location.hash)) bao('✏️ Có ghi chú đang soạn dở · mở Ghi chú để tiếp tục'); }, 4000);
   /* ---------- nhắc: chuông + Hôm nay ---------- */
   const ch = G.dsChuong; if (ch) G.dsChuong = async (...a) => { const out = (await ch(...a)) || []; try { (await cuaToi()).filter(denHan).forEach((g) => out.unshift({ ten: `📝 ${g['Tiêu đề'] || String(g['Nội dung']).slice(0, 40) || 'Ghi chú'}`, phu: (g['Hạn'] < hn() ? 'Quá hạn ' : 'Đến hạn hôm nay ') + G.ngayVN(g['Hạn']).slice(0, 5) + (g['Giờ nhắc'] ? ' ' + g['Giờ nhắc'] : ''), link: 'ghichu/' + g['Mã GC'] })); } catch (e) { /* bỏ qua */ } return out; };
   const hnm = G.manHomNayMoi; if (hnm) G.manHomNayMoi = async (...a) => { const r = await hnm(...a); try { const nd = document.getElementById('noiDung'); const ds = (await cuaToi()).filter(denHan); if (nd && ds.length && !nd.querySelector('.gc-hn')) { const b = document.createElement('a'); b.className = 'the gc-hn'; b.href = '#/ghichu'; b.style.cssText = 'display:block;color:inherit;text-decoration:none';
