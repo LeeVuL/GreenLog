@@ -69,6 +69,7 @@
       maDS.forEach((ma) => {
         let xong = 0; let dang = 0; const nNgay = []; const noi = [];
         ngs.forEach((n) => { const x = FX[n].dinhKy.find((y) => y.ma === ma); if (!x) return; xong += x.xN; if (x.dN) dang = x.dN; nNgay.push(n);
+          if (x.vt || x.vtDang) { noi.push(`${n5(n)}: ${esc(x.vt || '')}${x.vtDang ? `${x.vt ? ' · ' : ''}đang làm: ${esc(x.vtDang)}` : ''}`); return; } /* 27/12: vị trí đã tick thực tế */
           const vv = Fall[n].viec.filter((v) => v.maNguon === 'DK:' + ma && (!doi || v.doi === doi) && v.viTri).map((v) => v.viTri); if (vv.length) noi.push(`${n5(n)}: ${[...new Set(vv)].join(' · ')}`); });
         const cuoi = ngs.slice().reverse().map((n) => Fall[n].dinhKy.find((y) => y.ma === ma)).find(Boolean);
         let kq = `${xong} vị trí xong${dang ? ` · ${dang} đang làm` : ''}${cuoi && cuoi.tong ? ` · lũy kế ${cuoi.lk}/${cuoi.tong}` : ''}`;
@@ -89,7 +90,7 @@
         them({ viec: 'Vệ sinh, thu gom rác', noi: `Toàn bộ khu vực (${tong} cụm)`, kq: du === 7 ? '<span class="ok">100%</span> · đủ 7/7 ngày' : `Đạt 100%: ${du}/7 ngày${ds.length ? ` · thấp nhất ${Math.min(...ds.map((x) => x.pt))}%` : ''}`, gc: '', canh: du < 7 }); }
       if (lam('DV09')) { const ds = ngs.map((n) => Fall[n].khuVuc.tuoi); const du = ds.filter((x) => x.pt >= 100).length; const mua = ngs.filter((n) => Fall[n].khuVuc.tuoi.mua > 0);
         them({ viec: 'Tưới nước', noi: `Toàn bộ khu vực (${(ds[0] || {}).tong || 0} vị trí)`, kq: du === 7 ? '<span class="ok">100%</span> · đủ 7/7 ngày' : `Đạt 100%: ${du}/7 ngày`, gc: mua.length ? `Mưa: ${gopNgay(mua)}` : 'Không có ngày mưa', canh: du < 7 }); }
-      if (lam('DV11')) { const theo = {}; ngs.forEach((n) => { const x = Fall[n].khuVuc.nc; if (!x.coLam) return; const k = x.ds.length >= 9 && x.ds.every((y) => /^cả cụm/.test(y)) ? 'cả ' + x.ds.length + ' cụm' : x.ds.join(', '); (theo[k] = theo[k] || []).push(n); });
+      if (lam('DV11')) { const theo = {}; ngs.forEach((n) => { const x = Fall[n].khuVuc.nc; if (!x.coLam) return; const k = x.ds.length >= 9 && x.ds.every((y) => /^cả cụm/.test(y)) ? 'cả ' + x.ds.length + ' cụm' : x.ds.join(' · '); (theo[k] = theo[k] || []).push(n); });
         const nNgay = ngs.filter((n) => Fall[n].khuVuc.nc.coLam); const luot = nNgay.length;
         them({ viec: 'Nhổ cỏ dại', noi: Object.keys(theo).map((k) => `${gopNgay(theo[k])}: ${esc(k)}`).join('<br>') || '—', kq: nNgay.length ? `${nNgay.length}/7 ngày có ghi vị trí` : '<span class="no">Không ghi nhận</span>', gc: luot ? 'Ghi theo vị trí thực làm' : '', canh: nNgay.length < 7 }); }
       /* 2. định kỳ + vật tư (tách theo người tích, người phun) */

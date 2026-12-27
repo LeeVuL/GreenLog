@@ -2667,7 +2667,7 @@ function tongHopNgay_(D, ngay, C) {
     if (ds.length) ds.forEach(function (m) { ncVT[m] = 1; });
     else if (x['Trạng thái'] === 'Xong') { if (ncCa.indexOf(x['Cụm']) < 0) ncCa.push(x['Cụm']); vtAp.filter(function (v) { return v.cum === x['Cụm']; }).forEach(function (v) { ncVT[v.ma] = 1; }); } });
   var tenV = function (m) { var v = (C.vitri || []).filter(function (y) { return y.ma === m; })[0]; return v ? v.ten : m; };
-  var ncDs = ncCa.map(function (c) { return 'cả cụm ' + c; }).concat(Object.keys(ncVT).filter(function (m) { var v = vtAp.filter(function (y) { return y.ma === m; })[0]; return !v || ncCa.indexOf(v.cum) < 0; }).map(tenV));
+  var ncDs = ncCa.map(function (c) { return 'cả cụm ' + tenCum_(c); }).concat(chiTietVT_(Object.keys(ncVT).filter(function (m) { var v = vtAp.filter(function (y) { return y.ma === m; })[0]; return !v || ncCa.indexOf(v.cum) < 0; }), C.vitri, tenV));
   ['vs'].forEach(function (k) { var x = KV.cum.filter(function (c) { return c[k] === 'xong'; }).length, m = KV.cum.filter(function (c) { return c[k] === 'mot'; }).length;
     KV[k] = { xong: x, mot: m, tong: cums.length, pt: pt(x, cums.length), coLam: x + m > 0 }; });
   KV.nc = { soVT: Object.keys(ncVT).length, ds: ncDs, coLam: Object.keys(ncVT).length > 0 };
@@ -2684,7 +2684,9 @@ function tongHopNgay_(D, ngay, C) {
     var tong = (C.tongDK || {})[ma] || 0; var lk = demVT(tk.filter(function (r) { return r['Mã việc'] === ma && ttTick(r) === 'Xong' && ngTick(r) <= ngay; }));
     var ng = []; r1.forEach(function (r) { if (r['Người tick'] && ng.indexOf(r['Người tick']) < 0) ng.push(r['Người tick']); });
     return { ma: ma, ten: (C.tenViec || {})[ma] || ma, xN: demVT(r1.filter(function (r) { return ttTick(r) === 'Xong'; })), dN: demVT(r1.filter(function (r) { return ttTick(r) === 'Đang làm'; })),
-      lk: tong ? Math.min(lk, tong) : lk, tong: tong, pt: tong ? pt(Math.min(lk, tong), tong) : null, nguoi: ng }; }).filter(function (x) { return x.xN || x.dN; })
+      lk: tong ? Math.min(lk, tong) : lk, tong: tong, pt: tong ? pt(Math.min(lk, tong), tong) : null, nguoi: ng,
+      vt: chiTietVT_(r1.filter(function (r) { return ttTick(r) === 'Xong'; }).map(function (r) { return r['Mã vị trí']; }), C.vitri, function (m) { return tenVT(m); }).join(' · '),
+      vtDang: chiTietVT_(r1.filter(function (r) { return ttTick(r) === 'Đang làm'; }).map(function (r) { return r['Mã vị trí']; }), C.vitri, function (m) { return tenVT(m); }).join(' · ') }; }).filter(function (x) { return x.xN || x.dN; })
     .sort(function (a, b) { return b.xN - a.xN; });
   F.dinhKyTong = F.dinhKy.reduce(function (a, x) { return a + x.xN; }, 0);
 
@@ -2747,7 +2749,7 @@ function tongHopNgay_(D, ngay, C) {
       if (x) return { chu: x.xN + ' vị trí xong' + (x.dN ? ' · ' + x.dN + ' đang làm' : '') + (x.tong ? ' · lũy kế ' + x.lk + '/' + x.tong : ''), so: x.xN, dv: 'vị trí' };
       return { chu: r['Tiến độ'] ? 'đang làm ~' + num(r['Tiến độ']) + '%' : 'chưa ghi vị trí', so: 0, dv: 'vị trí' }; }
     if (loai === 'HN') {
-      if (ma === 'DV11') return { chu: KV.nc.soVT ? KV.nc.soVT + ' vị trí: ' + KV.nc.ds.slice(0, 6).join(', ') + (KV.nc.ds.length > 6 ? ' và ' + (KV.nc.ds.length - 6) + ' nơi khác' : '') : 'chưa ghi vị trí', so: KV.nc.soVT, dv: 'vị trí', tuDong: KV.nc.soVT ? 'Xong' : 'Chưa làm' };
+      if (ma === 'DV11') return { chu: KV.nc.soVT ? KV.nc.soVT + ' vị trí: ' + KV.nc.ds.join(' · ') : 'chưa ghi vị trí', so: KV.nc.soVT, dv: 'vị trí', tuDong: KV.nc.soVT ? 'Xong' : 'Chưa làm' };
       if (ma === 'DV10') { var k = KV.vs; return { chu: k.xong + '/' + k.tong + ' cụm xong (' + k.pt + '%)' + (k.mot ? ' · ' + k.mot + ' cụm một phần' : ''), so: k.pt, dv: '%', tuDong: k.tong ? (k.xong >= k.tong ? 'Xong' : k.coLam ? 'Làm một phần' : 'Chưa làm') : '' }; }
       if (ma === 'DV09') return { chu: (KV.tuoi.da + KV.tuoi.mua) + '/' + KV.tuoi.tong + ' vị trí (' + KV.tuoi.pt + '%)' + (KV.tuoi.mua ? ' · ' + KV.tuoi.mua + ' mưa không cần tưới' : ''), so: KV.tuoi.pt, dv: '%', tuDong: KV.tuoi.tong ? (KV.tuoi.pt >= 100 ? 'Xong' : KV.tuoi.coLam ? 'Làm một phần' : 'Chưa làm') : '' };
       if (ma === 'DV12') { var mo = function (k, t) { var x = F.nuoc[k]; if (x.hong && x.dung == null) return t + ' đang hỏng từ ' + x.hong.slice(8, 10) + '/' + x.hong.slice(5, 7) + ', chờ sửa'; return t + ' ' + (x.dung == null ? 'chưa có số' : x.dung + ' m³') + (x.truoc != null ? ' (hôm trước ' + x.truoc + ')' : ''); };
@@ -2768,6 +2770,20 @@ function tongHopNgay_(D, ngay, C) {
 }
 if (typeof window !== 'undefined') window.tongHopNgay_ = tongHopNgay_;
 
+/* 27/12: ghi CỤ THỂ nơi đã làm (nhổ cỏ, việc định kỳ đã tick): gom theo khu; villa ghi đúng số villa theo từng mặt; Khu công cộng ghi tên từng vị trí */
+function chiTietVT_(ma, goc, tenKhac) {
+  goc = goc || []; var seen = {}; ma = (ma || []).filter(function (m) { if (!m || seen[m]) return false; seen[m] = 1; return true; });
+  var vil = {}, vilT = [], kv = {}, kvT = [], khac = [];
+  ma.forEach(function (m) { var v = goc.filter(function (y) { return y.ma === m; })[0]; if (!v) { khac.push(tenKhac ? tenKhac(m) : m); return; }
+    var mv = String(v.kv || '').match(/^villa\s*0*(\d+)$/i);
+    if (mv) { var mat = String(v.ten || '').replace(/\s*villa\s*$/i, '').trim().toLowerCase() || 'villa'; if (!vil[mat]) { vil[mat] = []; vilT.push(mat); } if (vil[mat].indexOf(+mv[1]) < 0) vil[mat].push(+mv[1]); return; }
+    var k = laPublic_(v.cum) || laPublic_(v.kv) ? 'Khu công cộng' : tenHien_(v.kv || v.cum || ''); if (!kv[k]) { kv[k] = []; kvT.push(k); }
+    var t = String(v.ten || ''); if (k === 'Hotel' && t.length > k.length + 1 && t.slice(-k.length - 1).toLowerCase() === ' ' + k.toLowerCase()) t = t.slice(0, -k.length - 1);
+    if (kv[k].indexOf(t) < 0) kv[k].push(t); });
+  var out = kvT.map(function (k) { var ds = kv[k]; return ds.length === 1 && ds[0] === k ? k : k + ': ' + ds.join(', '); });
+  if (vilT.length) out.push('Villa: ' + vilT.map(function (mat) { return mat + ' villa ' + vil[mat].sort(function (a, b) { return a - b; }).join(', '); }).join('; '));
+  return out.concat(khac);
+}
 /* 25/12: tóm tắt nơi làm từ mã vị trí (dùng chung app + máy chủ): Khu công cộng liệt kê tên từng vị trí đã chọn; cụm khác giữ cách cũ (≤3 khu ghi tên, nhiều hơn ghi số khu) */
 function laPublic_(c) { return /^public$/i.test(String(c || '').trim()); }
 function tenCum_(c) { return laPublic_(c) ? 'Khu công cộng' : c; }
