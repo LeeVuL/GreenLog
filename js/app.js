@@ -526,7 +526,7 @@
     const cua = (p) => !st.cuaToi || !p['Giao cho'] || p['Giao cho'] === S.u.doi || p['Giao cho'] === S.u.ten || p['Người nhận'] === S.u.ten;
     const loc = ds.filter((p) => TAB[st.tab].includes(p['Trạng thái']) && cua(p));
     const tre = (p) => p['Hạn'] && p['Hạn'] < API.bayGio() && p['Trạng thái'] !== 'Đã duyệt' && p['Trạng thái'] !== 'Báo xong';
-    m.innerHTML = `${q('phieu') >= 2 ? `<div class="nhom-nut" style="margin-bottom:12px"><button class="nut chinh" id="tao">＋ Phiếu giao việc</button>${G.taoPhieuTrong ? '<button class="nut" id="taoTrong">🌱 Phiếu trồng dặm, cải tạo</button>' : ''}</div>` : ''}
+    m.innerHTML = `${q('phieu') >= 2 ? `<div class="nhom-nut" style="margin-bottom:12px"><button class="nut chinh" id="tao">＋ Phiếu giao việc</button>${G.phieuTuAnh && G.laAnhVu() ? '<button class="nut" id="taoAnh">📷 Tạo phiếu từ ảnh</button>' : ''}${G.taoPhieuTrong ? '<button class="nut" id="taoTrong">🌱 Phiếu trồng dặm, cải tạo</button>' : ''}</div>` : ''}
       <div class="chon">${[['mo', 'Đang mở'], ['cho', 'Chờ duyệt'], ['xong', 'Đã xong']].map((t) => `<button data-t="${t[0]}" class="${st.tab === t[0] ? 'dang' : ''}">${t[1]} (${ds.filter((p) => TAB[t[0]].includes(p['Trạng thái']) && cua(p)).length})</button>`).join('')}</div>
       ${S.u.nhom === 'Tổ trưởng' ? `<label class="mo" style="display:flex;gap:6px;align-items:center;margin-bottom:8px"><input type="checkbox" id="cuaToi" ${st.cuaToi ? 'checked' : ''}> Chỉ phiếu giao cho ${esc(S.u.doi)} / tôi</label>` : ''}
       ${q('phieu') >= 3 && st.tab === 'cho' && loc.length > 1 ? `<button class="nut rong" id="duyetHet" style="margin-bottom:10px">Duyệt hết ${loc.length} phiếu đã xem ảnh</button>` : ''}
@@ -538,6 +538,7 @@
     const ct = m.querySelector('#cuaToi'); if (ct) ct.onchange = () => { st.cuaToi = ct.checked; manPhieu(); };
     m.querySelectorAll('[data-ma]').forEach((r) => { r.onclick = () => chiTietPhieu(ds.find((p) => p['Mã phiếu'] === r.dataset.ma)); });
     const t = m.querySelector('#tao'); if (t) t.onclick = () => G.taoPhieu({ sau: (r) => { manPhieu(); hoiGuiZalo(r.ma); } });
+    const ta_ = m.querySelector('#taoAnh'); if (ta_) ta_.onclick = () => G.phieuTuAnh({ sau: (r) => { manPhieu(); hoiGuiZalo(r.ma); } });
     const tt_ = m.querySelector('#taoTrong'); if (tt_) tt_.onclick = () => G.taoPhieuTrong({ sau: (r) => { manPhieu(); hoiGuiZalo(r.ma); } });
     if (moMa) { const p = ds.find((x) => x['Mã phiếu'] === moMa); if (p) chiTietPhieu(p); else bao('Không thấy phiếu ' + moMa + ' (đã xóa hoặc chưa đồng bộ)', true); history.replaceState(null, '', '#/phieu'); }
     const dh = m.querySelector('#duyetHet'); if (dh) dh.onclick = () => chay(async () => { if (!(await G.xacNhan(`Duyệt ${loc.length} phiếu?`, 'Duyệt hết'))) return; for (const p of loc) await API.goi('phieu.chuyen', { ma: p['Mã phiếu'], hd: 'duyet' }); bao('Đã duyệt ' + loc.length + ' phiếu'); manPhieu(); }, dh);
@@ -555,7 +556,7 @@
       <label class="o"><span>4. Giao cho</span><div id="giao"></div></label>
       <div class="o" style="margin-bottom:12px"><span style="display:block;font-size:13px;font-weight:600;margin-bottom:6px">5. Ảnh hiện trạng</span><div id="anh"></div></div>
       ${G.oMoTa('mt')}
-      <label class="o"><span>Nguồn</span><select id="nguon">${S.dm.nguonPhieu.map((x) => `<option ${x === (opt.nguon || '') ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
+      <label class="o"><span>Nguồn</span><select id="nguon">${(opt.nguon && !S.dm.nguonPhieu.includes(opt.nguon) ? [opt.nguon] : []).concat(S.dm.nguonPhieu).map((x) => `<option ${x === (opt.nguon || '') ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
       <button class="nut chinh rong" id="luu">Tạo phiếu</button>`, (o, dong) => {
       const datMuc = (x) => { muc = x; o.querySelectorAll('#muc [data-v]').forEach((b) => b.classList.toggle('dang', b.dataset.v === x)); o.querySelector('#hanMo').textContent = HAN[x]; };
       G.chips(o.querySelector('#muc'), MUC, muc, datMuc); datMuc(muc);
@@ -563,7 +564,7 @@
       loi.doi = (l) => { if (l.muc && MUC.includes(l.muc)) datMuc(l.muc); };
       const vt = G.oChon(o.querySelector('#oVT'), 'Bấm để chọn vị trí', () => G.chonViTri(), opt.vt);
       const giao = G.chips(o.querySelector('#giao'), G.GIAO_CHO(), opt.giao || '');
-      const anh = G.oAnh(o.querySelector('#anh'), { toiDa: 4 }); G.ganMic(o);
+      const anh = G.oAnh(o.querySelector('#anh'), { toiDa: 4, ban: opt.anh }); G.ganMic(o); if (opt.moTa) o.querySelector('#mt').value = opt.moTa;
       o.querySelector('#luu').onclick = (e) => chay(async () => {
         if (!loi.gt) throw new Error('Chọn lỗi / việc cần làm'); if (!vt.gt) throw new Error('Chọn vị trí');
         const r = await API.goi('phieu.tao', { loai: loi.gt.ten, nhom: loi.gt.nhom || 'Khác', muc, vt: vt.gt.ma || '', vtKhac: vt.gt.ma ? '' : vt.gt.ten, giao: giao.gt, nguon: o.querySelector('#nguon').value,

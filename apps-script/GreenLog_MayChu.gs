@@ -548,7 +548,7 @@ const API = {
   'diemDanh.gui': function (u, r) { if (u.nhom === 'Quản lý nhà thầu') throw new Error('Anh Pháp chỉ tự điểm danh cho mình'); return ghiDD_(u, r); },
   'diemDanh.tuDiem': ddTuDiem_, 'diemDanh.huyTuDiem': ddHuyTuDiem_, 'diemDanh.duyet': ddDuyet_,
   'dinhKy.luu': dkLuu_, 'phieu.tao': phieuTao_, 'phieu.chuyen': phieuChuyen_,
-  'congNhan.duyet': cnDuyet_, 'congNhan.sua': cnSua_, 'danhMuc.lamMoi': dmLamMoi_, 'anh.boTrung': anhBoTrung_, 'ai.khachDen': aiKhachDen_, 'baoCao.ngay': baoCaoNgayAPI_, 'baoCao.giong': baoCaoGiongAPI_, 'baoCao.giongTai': bcGiongTaiAPI_, 'vanChuyen.gui': vcGui_, 'hoanTac': hoanTac_, 'thoiTiet': function () { return thoiTiet_(); },
+  'congNhan.duyet': cnDuyet_, 'congNhan.sua': cnSua_, 'danhMuc.lamMoi': dmLamMoi_, 'anh.boTrung': anhBoTrung_, 'ai.khachDen': aiKhachDen_, 'ai.phieuAnh': aiPhieuAnh_, 'baoCao.ngay': baoCaoNgayAPI_, 'baoCao.giong': baoCaoGiongAPI_, 'baoCao.giongTai': bcGiongTaiAPI_, 'vanChuyen.gui': vcGui_, 'hoanTac': hoanTac_, 'thoiTiet': function () { return thoiTiet_(); },
   'lienKet.tt': lkTrangThai_, 'lienKet.ma': lkMa_, 'lienKet.cho': lkCho_, 'ai.cay': aiCay_, 'ai.trieuChung': aiTrieuChung_, 'ai.troLy': aiTroLy_, 'ai.suKien': aiSuKien_, 'thuNghiem.tt': function (u) { return thuNghiemTT_(); }, 'sb.phien': sbPhien_, 'anh.luu': anhLuu_, 'push.dangKy': dangKyDay_, 'push.huy': huyDay_, 'push.caiDat': caiDatDay_, 'push.lichSu': lichSuDay_, 'push.thu': thuDay_, 'thuNghiem.chot': chotThuNghiem_, 'thuNghiem.dauKy': dauKyKho_,
 };
 
@@ -2557,6 +2557,30 @@ function aiKhachDen_(u, r) {
   const t = ((((JSON.parse(res.getContentText()).candidates || [])[0] || {}).content || {}).parts || []).map(function (x) { return x.text || ''; }).join('');
   let ds = []; try { ds = JSON.parse(t.replace(/^```json|```$/g, '').trim()); } catch (e) { throw new Error('AI trả kết quả không đọc được. Chụp lại rõ hơn hoặc dùng file PDF.'); }
   return { dong: (Array.isArray(ds) ? ds : []).map(function (x) { return { phong: String(x.phong || ''), den: String(x.den || ''), di: String(x.di || ''), gio: String(x.gio || ''), vip: String(x.vip || ''), chac: x.chac !== false }; }) };
+}
+
+/* 0.27.0: đọc ảnh chụp màn hình phiếu yêu cầu từ hệ thống của khách sạn → gợi ý phiếu giao việc (chỉ Trưởng bộ phận; app chỉ điền sẵn, anh bấm Tạo phiếu mới tạo) */
+function aiPhieuAnh_(u, r) {
+  can_(u, 'homnay', 3);
+  const key = prop_('GEMINI_KEY', true); if (!key) throw new Error('Chưa có mã Gemini để đọc ảnh.');
+  const dsVT = String(r.dsVT || '').slice(0, 20000); const dsLoi = String(r.dsLoi || '').slice(0, 8000);
+  const parts = [{ text: 'Ảnh là ảnh chụp màn hình một yêu cầu công việc (ticket) trong hệ thống quản lý của khách sạn, gửi cho bộ phận Cảnh quan (cây xanh). '
+    + 'Đọc đúng chữ trong ảnh, không bịa. Trả về MỘT đối tượng JSON: {"tieuDe":"tiêu đề yêu cầu như trong ảnh","tieuDeVi":"tiêu đề bằng tiếng Việt, ngắn","viTri":"vị trí như trong ảnh","maVT":"mã vị trí chọn từ danh sách","loi":"loại lỗi chọn đúng nguyên văn từ danh sách, hoặc rỗng","nhom":"nhóm của loại lỗi đó","moTa":"nội dung, ghi chú thêm của yêu cầu (không lặp tiêu đề, không lặp vị trí)","nguoiYC":"tên người tạo yêu cầu","boPhan":"bộ phận của người tạo, ví dụ HSK RA","thoiGian":"ngày giờ tạo yêu cầu dạng dd/mm HH:MM nếu có","maYC":"số / mã yêu cầu nếu ảnh có","vip":true/false,"khan":true/false,"chac":true/false}. '
+    + 'vip=true nếu có chữ VIP/Vip (ví dụ Vip4). khan=true nếu ảnh ghi Urgent, Khẩn, Gấp, High priority. chac=false nếu ảnh mờ, không phải phiếu yêu cầu, hoặc thiếu vị trí. '
+    + 'Chọn maVT: tìm dòng có Khu vực trùng vị trí trong ảnh (ví dụ "Villa 3" là Khu vực Villa 3; "Villa 03" cũng là Villa 3). Nếu là villa: nội dung nói phía trước / hồ trước / cổng thì chọn "Phía trước villa", nói hông / bên hông thì "Hông villa", nói phía sau / sân sau thì "Phía sau villa", không rõ thì chọn "Phía trước villa". Không tìm thấy thì để maVT rỗng. '
+    + 'Danh sách vị trí (Mã|Khu vực|Vị trí):\n' + dsVT + '\nDanh sách loại lỗi (Nhóm|Loại lỗi):\n' + dsLoi }];
+  (r.anh || []).slice(0, 2).forEach(function (a) { const m = String(a).match(/^data:(image\/\w+);base64,(.+)$/); if (m) parts.push({ inline_data: { mime_type: m[1], data: m[2] } }); });
+  if (parts.length < 2) throw new Error('Chưa có ảnh');
+  const body = JSON.stringify({ contents: [{ parts: parts }], generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 2000, thinkingConfig: { thinkingBudget: 0 } } });
+  const mau = [prop_('GEMINI_MODEL', true) || 'gemini-3.5-flash', 'gemini-3.5-flash', 'gemini-flash-latest'].filter(function (x, i, a) { return a.indexOf(x) === i; });
+  let res = null;
+  for (let i = 0; i < mau.length; i++) { res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + mau[i] + ':generateContent?key=' + key, { method: 'post', contentType: 'application/json', payload: body, muteHttpExceptions: true }); if (res.getResponseCode() < 400) break; }
+  if (res.getResponseCode() >= 400) throw new Error(res.getResponseCode() === 503 || res.getResponseCode() === 429 ? 'Gemini đang quá tải, thử lại sau ít phút.' : 'Gemini lỗi ' + res.getResponseCode());
+  const t = ((((JSON.parse(res.getContentText()).candidates || [])[0] || {}).content || {}).parts || []).map(function (x) { return x.text || ''; }).join('');
+  let j = {}; try { j = JSON.parse(t.replace(/^```json|```$/g, '').trim()); } catch (e) { throw new Error('AI trả kết quả không đọc được. Chụp lại rõ hơn.'); }
+  if (Array.isArray(j)) j = j[0] || {};
+  const s = function (k) { return String(j[k] == null ? '' : j[k]).slice(0, 600); };
+  return { tieuDe: s('tieuDe'), tieuDeVi: s('tieuDeVi'), viTri: s('viTri'), maVT: s('maVT'), loi: s('loi'), nhom: s('nhom'), moTa: s('moTa'), nguoiYC: s('nguoiYC'), boPhan: s('boPhan'), thoiGian: s('thoiGian'), maYC: s('maYC'), vip: j.vip === true, khan: j.khan === true, chac: j.chac !== false };
 }
 
 /* ====== TỔNG HỢP NGÀY DÙNG CHUNG — chép nguyên văn từ js/tonghop-ngay.js (giữ hai bản giống hệt) ====== */

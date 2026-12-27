@@ -409,6 +409,7 @@
     /* ---- thời tiết, AI: cần mã ở chế độ thật ---- */
     async thoiTiet() { return null; },
     async 'ai.cay'() { throw new Error('AI nhận diện cây chỉ chạy khi đã nối dữ liệu thật và có mã Pl@ntNet.'); },
+    async 'ai.phieuAnh'() { throw new Error('Đọc ảnh phiếu chỉ chạy khi đã nối dữ liệu thật và có mã Gemini.'); },
     async 'ai.trieuChung'() { throw new Error('AI phân tích triệu chứng chỉ chạy khi đã nối dữ liệu thật và có mã Gemini.'); },
   };
   function ghiTrong(u, p) { // phiếu trồng dặm được duyệt → Sổ trồng cây + tiến độ dự án

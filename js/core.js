@@ -158,6 +158,7 @@
       ve();
       if (mo) G.bao(mo + ' ảnh có vẻ bị mờ. Nên chụp lại cho rõ.', true);
     };
+    if (Array.isArray(opt.ban) && opt.ban.length) { opt.ban.slice(0, toiDa).forEach((a) => ds.push(a)); ve(); } // 0.27.0: ảnh có sẵn (phiếu từ ảnh)
     goc.querySelectorAll('input[type=file]').forEach((i) => { i.onchange = () => { G.chay(() => them([...i.files])); i.value = ''; }; });
     goc.querySelector('[data-a=chup]').onclick = () => goc.querySelector('[data-i=chup]').click();
     goc.querySelector('[data-a=thu]').onclick = () => goc.querySelector('[data-i=thu]').click();
