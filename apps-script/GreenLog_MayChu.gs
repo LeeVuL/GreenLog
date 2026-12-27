@@ -2572,13 +2572,15 @@ function aiPhieuAnh_(u, r) {
   (r.anh || []).slice(0, 2).forEach(function (a) { const m = String(a).match(/^data:(image\/\w+);base64,(.+)$/); if (m) parts.push({ inline_data: { mime_type: m[1], data: m[2] } }); });
   if (parts.length < 2) throw new Error('Chưa có ảnh');
   const body = JSON.stringify({ contents: [{ parts: parts }], generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 2000, thinkingConfig: { thinkingBudget: 0 } } });
+  const body2 = JSON.stringify({ contents: [{ parts: parts }], generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 2000 } });
   /* 0.27.1: mẫu nhanh (Flash-Lite) trước; mẫu nào dùng được thì nhớ lại cho lần sau */
   const p = PropertiesService.getScriptProperties();
-  const mau = [prop_('PHIEU_ANH_MODEL', true), 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite', prop_('GEMINI_MODEL', true) || 'gemini-3.5-flash', 'gemini-3.5-flash', 'gemini-flash-latest'].filter(function (x, i, a) { return x && a.indexOf(x) === i; });
+  const mau = [/lite/.test(prop_('PHIEU_ANH_MODEL', true)) ? prop_('PHIEU_ANH_MODEL', true) : '', 'gemini-flash-lite-latest', prop_('PHIEU_ANH_MODEL', true), 'gemini-2.5-flash-lite', prop_('GEMINI_MODEL', true) || 'gemini-3.5-flash', 'gemini-3.5-flash', 'gemini-flash-latest'].filter(function (x, i, a) { return x && a.indexOf(x) === i; });
   let res = null; let dung = '';
   const vet = []; // 0.27.2: ghi lại từng lần thử (mẫu, mã trả về, thời gian, lỗi ngắn) để biết vì sao chậm
   for (let i = 0; i < mau.length; i++) { const t0 = Date.now();
     res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + mau[i] + ':generateContent?key=' + key, { method: 'post', contentType: 'application/json', payload: body, muteHttpExceptions: true });
+    if (res.getResponseCode() === 400) res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + mau[i] + ':generateContent?key=' + key, { method: 'post', contentType: 'application/json', payload: body2, muteHttpExceptions: true }); // mẫu không nhận cấu hình "suy nghĩ" → gửi lại không có
     const ma = res.getResponseCode(); let ly = ''; if (ma >= 400) { try { ly = String(((JSON.parse(res.getContentText()) || {}).error || {}).message || '').slice(0, 120); } catch (e) { ly = ''; } }
     vet.push({ mau: mau[i], ma: ma, ms: Date.now() - t0, ly: ly });
     if (ma < 400) { dung = mau[i]; break; } }
