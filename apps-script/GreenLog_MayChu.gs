@@ -881,7 +881,7 @@ function dkLuu_(u, r) {
       if (mo) {
         if (tt === 'Đang làm') return;
         const soNgay = Math.round((new Date(hn) - new Date(mo['Bắt đầu'])) / 864e5) + 1;
-        capNhat_(sh, function (y) { return y['Mã việc'] === r.viec && y['Mã vị trí'] === x.vt && y['Trạng thái'] === 'Đang làm'; }, { 'Trạng thái': 'Xong', 'Ngày xong': hn, 'Kỳ': k, 'Số ngày': soNgay, 'Người tick': u.ten, 'Giờ tick': gio, 'Ghi chú': [mo['Ghi chú'], r.ghiChu].filter(String).join(' · ') });
+        capNhat_(sh, function (y) { return y['Mã việc'] === r.viec && y['Mã vị trí'] === x.vt && y['Trạng thái'] === 'Đang làm'; }, Object.assign({ 'Trạng thái': 'Xong', 'Ngày xong': hn, 'Kỳ': k, 'Số ngày': soNgay, 'Người tick': u.ten, 'Giờ tick': gio, 'Ghi chú': [mo['Ghi chú'], r.ghiChu].filter(String).join(' · ') }, x.md || r.mucDich ? { 'Mục đích phun': x.md || r.mucDich } : {}));
         hoan.khoi.push({ bang: 'TickDinhKy', khoa: { 'Mã việc': r.viec, 'Mã vị trí': x.vt, 'Bắt đầu': mo['Bắt đầu'], 'Ngày xong': hn }, cu: { 'Trạng thái': 'Đang làm', 'Ngày xong': '', 'Số ngày': '', 'Kỳ': mo['Kỳ'], 'Người tick': mo['Người tick'], 'Giờ tick': mo['Giờ tick'] } });
         return;
       }
@@ -889,7 +889,7 @@ function dkLuu_(u, r) {
       const kx = r.kyBu && (r.kyBu.ds || []).indexOf(x.vt) >= 0 && !tat.some(function (y) { return xong(y, r.kyBu.ten); }) ? r.kyBu.ten : k; // làm dồn: tính cho kỳ cũ trước
       const truoc = tat.filter(function (y) { return xong(y, kx); }).length;
       if (truoc && !x.lyDo) throw new Error('Vị trí ' + x.vt + ' đã làm trong kỳ. Chọn lý do làm thêm.');
-      rows.push({ 'Ngày': hn, 'Kỳ': kx, 'Làm dồn': kx !== k ? 'Có' : '', 'Mã việc': r.viec, 'Mã vị trí': x.vt, 'Lần': truoc + 1, 'Lý do làm thêm': x.lyDo || '', 'Mã dịch hại': r.maDH || '', 'Người tick': u.ten, 'Giờ tick': gio, 'Ghi chú': r.ghiChu || '',
+      rows.push({ 'Ngày': hn, 'Kỳ': kx, 'Làm dồn': kx !== k ? 'Có' : '', 'Mã việc': r.viec, 'Mã vị trí': x.vt, 'Lần': truoc + 1, 'Lý do làm thêm': x.lyDo || '', 'Mục đích phun': x.md || r.mucDich || '', 'Mã dịch hại': r.maDH || '', 'Người tick': u.ten, 'Giờ tick': gio, 'Ghi chú': r.ghiChu || '',
         'Trạng thái': tt, 'Bắt đầu': hn, 'Ngày xong': tt === 'Xong' ? hn : '', 'Số ngày': tt === 'Xong' ? 1 : '', 'Mã NK': r.maNK || '' });
     });
     if (rows.length) { ghiLo_(vh, 'TickDinhKy', rows); hoan.xoa.push({ bang: 'TickDinhKy', khoa: { 'Mã việc': r.viec, 'Giờ tick': gio, 'Người tick': u.ten, 'Bắt đầu': hn, 'Trạng thái': tt } }); }
@@ -1584,7 +1584,7 @@ function baoCaoNgay_(hq, opt) {
     khac('Đội khu vực').forEach(function (v) { L.push(dongV(v)); });
     lay(function () { kdBaoCao_(hq).forEach(function (x) { L.push(x); }); }); // 0.25.0
     L.push('Đội cơ động'); const cd = khac('Đội cơ động'); if (!cd.length) L.push('• Không có kế hoạch ngày'); cd.forEach(function (v) { L.push(dongV(v)); });
-    if (F.dinhKy.length) { L.push('Khối lượng định kỳ trong ngày'); F.dinhKy.forEach(function (x) { L.push('• ' + x.ten + ': ' + x.xN + ' vị trí' + (x.dN ? ' (+' + x.dN + ' đang làm)' : '') + (x.tong ? ' · lũy kế kỳ ' + x.lk + '/' + x.tong + ' (' + x.pt + '%)' : '')); }); }
+    if (F.dinhKy.length) { L.push('Khối lượng định kỳ trong ngày'); F.dinhKy.forEach(function (x) { L.push('• ' + x.ten + (x.mdChu ? ' (' + x.mdChu + ')' : '') + ': ' + x.xN + ' vị trí' + (x.dN ? ' (+' + x.dN + ' đang làm)' : '') + (x.tong ? ' · lũy kế kỳ ' + x.lk + '/' + x.tong + ' (' + x.pt + '%)' : '')); }); }
     if (F.vanChuyen.tong) L.push('Vận chuyển: ' + F.vanChuyen.tong + ' chuyến (' + Object.keys(F.vanChuyen.theoLoai).map(function (k) { return F.vanChuyen.theoLoai[k] + ' ' + k.toLowerCase(); }).join(', ') + ')');
     const V = F.vatTu; if (V.phun.length || V.bon.length) { L.push('Vật tư');
       if (V.phun.length) L.push('• Phun ' + (V.binhChu || so(V.soBinh) + ' bình') + ': ' + V.phun.map(function (x) { return x.sp + ' ' + so(x.tong) + ' ' + x.dvt; }).join(', '));
@@ -2686,8 +2686,10 @@ function tongHopNgay_(D, ngay, C) {
     return { ma: ma, ten: (C.tenViec || {})[ma] || ma, xN: demVT(r1.filter(function (r) { return ttTick(r) === 'Xong'; })), dN: demVT(r1.filter(function (r) { return ttTick(r) === 'Đang làm'; })),
       lk: tong ? Math.min(lk, tong) : lk, tong: tong, pt: tong ? pt(Math.min(lk, tong), tong) : null, nguoi: ng,
       vt: chiTietVT_(r1.filter(function (r) { return ttTick(r) === 'Xong'; }).map(function (r) { return r['Mã vị trí']; }), C.vitri, function (m) { return tenVT(m); }).join(' · '),
+      md: (function () { var o = {}; r1.filter(function (r) { return ttTick(r) === 'Xong'; }).forEach(function (r) { mdTick_(r).forEach(function (m) { (o[m] = o[m] || {})[r['Mã vị trí']] = 1; }); }); Object.keys(o).forEach(function (m) { o[m] = Object.keys(o[m]).length; }); return o; })(),
       vtDang: chiTietVT_(r1.filter(function (r) { return ttTick(r) === 'Đang làm'; }).map(function (r) { return r['Mã vị trí']; }), C.vitri, function (m) { return tenVT(m); }).join(' · ') }; }).filter(function (x) { return x.xN || x.dN; })
     .sort(function (a, b) { return b.xN - a.xN; });
+  F.dinhKy.forEach(function (x) { x.mdChu = Object.keys(x.md || {}).map(function (m) { return m.toLowerCase() + ' ' + x.md[m]; }).join(', '); });
   F.dinhKyTong = F.dinhKy.reduce(function (a, x) { return a + x.xN; }, 0);
 
   /* ---------- 4. VẬN CHUYỂN, NƯỚC, VƯỜN ƯƠM ---------- */
@@ -2770,6 +2772,10 @@ function tongHopNgay_(D, ngay, C) {
 }
 if (typeof window !== 'undefined') window.tongHopNgay_ = tongHopNgay_;
 
+/* 28/12: mục đích phun của một lần tick (DV04/05/06). Lượt phun cây bóng mát kỳ T01.2027 ghi trước 28/12 chưa có mục đích → Phòng bệnh (anh đã xác nhận) */
+function mdTick_(r) { var s = String(r['Mục đích phun'] || '').trim(); if (s) return s.split(/\s*[,|]\s*/).filter(String);
+  if (r['Mã việc'] === 'DV06' && r['Kỳ'] === 'T01.2027' && String(r['Ngày xong'] || r['Ngày'] || '').slice(0, 10) <= '2026-12-27') return ['Phòng bệnh']; return []; }
+if (typeof window !== 'undefined') window.mdTick_ = mdTick_;
 /* 27/12: ghi CỤ THỂ nơi đã làm (nhổ cỏ, việc định kỳ đã tick): gom theo khu; villa ghi đúng số villa theo từng mặt; Khu công cộng ghi tên từng vị trí */
 function chiTietVT_(ma, goc, tenKhac) {
   goc = goc || []; var seen = {}; ma = (ma || []).filter(function (m) { if (!m || seen[m]) return false; seen[m] = 1; return true; });

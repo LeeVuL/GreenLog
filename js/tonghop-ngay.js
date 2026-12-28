@@ -90,8 +90,10 @@ function tongHopNgay_(D, ngay, C) {
     return { ma: ma, ten: (C.tenViec || {})[ma] || ma, xN: demVT(r1.filter(function (r) { return ttTick(r) === 'Xong'; })), dN: demVT(r1.filter(function (r) { return ttTick(r) === 'Đang làm'; })),
       lk: tong ? Math.min(lk, tong) : lk, tong: tong, pt: tong ? pt(Math.min(lk, tong), tong) : null, nguoi: ng,
       vt: chiTietVT_(r1.filter(function (r) { return ttTick(r) === 'Xong'; }).map(function (r) { return r['Mã vị trí']; }), C.vitri, function (m) { return tenVT(m); }).join(' · '),
+      md: (function () { var o = {}; r1.filter(function (r) { return ttTick(r) === 'Xong'; }).forEach(function (r) { mdTick_(r).forEach(function (m) { (o[m] = o[m] || {})[r['Mã vị trí']] = 1; }); }); Object.keys(o).forEach(function (m) { o[m] = Object.keys(o[m]).length; }); return o; })(),
       vtDang: chiTietVT_(r1.filter(function (r) { return ttTick(r) === 'Đang làm'; }).map(function (r) { return r['Mã vị trí']; }), C.vitri, function (m) { return tenVT(m); }).join(' · ') }; }).filter(function (x) { return x.xN || x.dN; })
     .sort(function (a, b) { return b.xN - a.xN; });
+  F.dinhKy.forEach(function (x) { x.mdChu = Object.keys(x.md || {}).map(function (m) { return m.toLowerCase() + ' ' + x.md[m]; }).join(', '); });
   F.dinhKyTong = F.dinhKy.reduce(function (a, x) { return a + x.xN; }, 0);
 
   /* ---------- 4. VẬN CHUYỂN, NƯỚC, VƯỜN ƯƠM ---------- */
@@ -174,6 +176,10 @@ function tongHopNgay_(D, ngay, C) {
 }
 if (typeof window !== 'undefined') window.tongHopNgay_ = tongHopNgay_;
 
+/* 28/12: mục đích phun của một lần tick (DV04/05/06). Lượt phun cây bóng mát kỳ T01.2027 ghi trước 28/12 chưa có mục đích → Phòng bệnh (anh đã xác nhận) */
+function mdTick_(r) { var s = String(r['Mục đích phun'] || '').trim(); if (s) return s.split(/\s*[,|]\s*/).filter(String);
+  if (r['Mã việc'] === 'DV06' && r['Kỳ'] === 'T01.2027' && String(r['Ngày xong'] || r['Ngày'] || '').slice(0, 10) <= '2026-12-27') return ['Phòng bệnh']; return []; }
+if (typeof window !== 'undefined') window.mdTick_ = mdTick_;
 /* 27/12: ghi CỤ THỂ nơi đã làm (nhổ cỏ, việc định kỳ đã tick): gom theo khu; villa ghi đúng số villa theo từng mặt; Khu công cộng ghi tên từng vị trí */
 function chiTietVT_(ma, goc, tenKhac) {
   goc = goc || []; var seen = {}; ma = (ma || []).filter(function (m) { if (!m || seen[m]) return false; seen[m] = 1; return true; });

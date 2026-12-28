@@ -73,6 +73,8 @@
           const vv = Fall[n].viec.filter((v) => v.maNguon === 'DK:' + ma && (!doi || v.doi === doi) && v.viTri).map((v) => v.viTri); if (vv.length) noi.push(`${n5(n)}: ${[...new Set(vv)].join(' · ')}`); });
         const cuoi = ngs.slice().reverse().map((n) => Fall[n].dinhKy.find((y) => y.ma === ma)).find(Boolean);
         let kq = `${xong} vị trí xong${dang ? ` · ${dang} đang làm` : ''}${cuoi && cuoi.tong ? ` · lũy kế ${cuoi.lk}/${cuoi.tong}` : ''}`;
+        const mdT = {}; ngs.forEach((n) => { const x = FX[n].dinhKy.find((y) => y.ma === ma); Object.keys((x && x.md) || {}).forEach((k) => { mdT[k] = (mdT[k] || 0) + x.md[k]; }); });
+        if (Object.keys(mdT).length) kq += `<br>Mục đích: ${Object.keys(mdT).map((k) => `${esc(k.toLowerCase())} ${mdT[k]}`).join(', ')}`;
         if (BON[ma]) Object.keys(bon).filter((k) => BON[ma].test(k)).forEach((k) => { kq += `<br><b>${esc(spChu(bon[k].sp))}</b>`; dungBon.add(k); });
         if (PHUN[ma]) Object.keys(phun).filter((k) => PHUN[ma].test(k)).forEach((k) => { kq += `<br>${so(phun[k].binh)} bình${phun[k].V.size ? ' ' + [...phun[k].V].join('/') + ' L' : ''}: ${esc(spChu(phun[k].sp))}`; dungPhun.add(k); });
         rows.push({ ma, viec: tenViec(ma), noi: noi.length ? noi.join('<br>') : `Ngày ${gopNgay(nNgay)}`, kq, gc: '', loai: 'dk', xong });
