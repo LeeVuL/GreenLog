@@ -31,6 +31,9 @@
     ['cay', 'Cây đẹp', 'không cành khô, lá vàng, hoa héo'], ['gon', 'Gọn gàng', 'không còn dụng cụ, vòi tưới, không đọng nước'],
     ['ho', 'Hồ thủy sinh', 'không rác, không lá nổi, cây thủy sinh gọn']];
   const mucCua = (p) => MUC.filter((m) => m[0] !== 'ho' || coHo(p));
+  /* 28/12: ghi chú riêng cho mục không đạt — nút chọn nhanh theo mục (chọn nhiều) + nói / gõ thêm */
+  const GOIY = { sach: ['Có rác', 'Lá rụng', 'Lối đi bẩn'], co: ['Cỏ dại', 'Viền chưa cắt', 'Bồn cây lộn xộn'], cay: ['Cành khô', 'Lá vàng', 'Hoa héo', 'Cây sâu bệnh'],
+    gon: ['Còn dụng cụ', 'Vòi tưới', 'Đọng nước', 'Rác lá'], ho: ['Có rác', 'Lá nổi', 'Cây thủy sinh rậm', 'Nước đục'] };
 
   /* ---------- đọc dữ liệu (nhớ ngắn) ---------- */
   const NHO = {};
@@ -151,11 +154,17 @@
       <p class="mo">Bấm <b>Đạt</b> hoặc <b>Không đạt</b> cho từng mục. Mục không đạt: chụp 1 ảnh, app tự tạo phiếu giao Đội khu vực.</p>
       ${ds.map((m) => `<div class="kd-muc" data-m="${esc(m[0])}"><div><b>${esc(m[1])}</b><div class="mo" style="font-size:13px">${esc(m[2])}</div></div>
         <div class="kd-chon"><button type="button" class="kd-ok" data-v="dat">✅ Đạt</button><button type="button" class="kd-ko" data-v="khong">❌ Không đạt</button></div>
-        <div class="kd-anh" hidden><div class="buoc-nho" style="margin-top:8px">Ảnh chỗ chưa đạt (bắt buộc)</div><div class="kd-anhO"></div></div></div>`).join('')}
+        <div class="kd-anh" hidden><div class="buoc-nho" style="margin-top:8px">Ảnh chỗ chưa đạt (bắt buộc)</div><div class="kd-anhO"></div>
+          <div class="buoc-nho" style="margin-top:8px">Ghi chú chỗ chưa đạt (không bắt buộc)</div><div class="chon boc kd-goiy">${(GOIY[m[0]] || []).map((g) => `<button type="button" data-g="${esc(g)}">${esc(g)}</button>`).join('')}</div>
+          <textarea id="kdGC_${esc(m[0])}" class="kd-gcm" rows="2" placeholder="Ví dụ: cành khô cây đại góc hồ"></textarea><button type="button" class="nut nho mic" data-mic="kdGC_${esc(m[0])}">🎤 Nói</button></div></div>`).join('')}
       <div class="buoc-nho">Ảnh chung villa (không bắt buộc, tối đa 3)</div><div id="kdAnhChung"></div>
       <div class="buoc-nho">Ghi chú (không bắt buộc)</div><textarea id="kdGC" rows="2" placeholder="Ví dụ: cỏ dại phía sau villa"></textarea>
       <button class="nut chinh rong" id="kdLuuKT" style="margin-top:12px" disabled></button>`, (o, dong) => {
-      const nut = o.querySelector('#kdLuuKT'); const anhChung = G.oAnh(o.querySelector('#kdAnhChung'), { toiDa: 3 });
+      const nut = o.querySelector('#kdLuuKT'); const anhChung = G.oAnh(o.querySelector('#kdAnhChung'), { toiDa: 3 }); G.ganMic(o);
+      o.querySelectorAll('.kd-goiy [data-g]').forEach((b) => { b.onclick = () => { const ta = b.closest('.kd-anh').querySelector('textarea'); const g = b.dataset.g;
+        const ds0 = ta.value.split(/\s*,\s*/).map((x) => x.trim()).filter(Boolean); const co = ds0.some((x) => x.toLowerCase() === g.toLowerCase());
+        ta.value = (co ? ds0.filter((x) => x.toLowerCase() !== g.toLowerCase()) : ds0.concat([g])).join(', '); b.classList.toggle('dang', !co); }; });
+      const gcMuc = (k) => { const t = o.querySelector('#kdGC_' + k); return t ? t.value.trim() : ''; };
       const capNhat = () => { const chon = ds.filter((m) => st[m[0]]).length; const ko = ds.filter((m) => st[m[0]] === 'khong').length;
         nut.disabled = chon < ds.length; nut.textContent = chon < ds.length ? `Còn ${ds.length - chon} mục chưa chọn` : ko ? `Lưu · tạo ${ko} phiếu` : '✅ Lưu: villa đạt'; };
       o.querySelectorAll('.kd-muc').forEach((el) => { const k = el.dataset.m;
@@ -170,10 +179,10 @@
         for (const m of ko) if (!anhO[m[0]] || !anhO[m[0]].ds().length) throw new Error('Chụp 1 ảnh cho mục chưa đạt: ' + m[1]);
         const gc = o.querySelector('#kdGC').value.trim(); const maVT = maVTCua(x.p)[0] || ''; const phieu = []; const han = hanPhieu(ngay, x);
         for (const m of ko) { const r = await API.goi('phieu.tao', { loai: 'Chưa đạt: ' + m[1], nhom: 'Villa khách đến', muc: x.vip ? 'Khẩn cấp' : 'Cao', vt: maVT, vtKhac: maVT ? '' : tenP(x.p) + ' (Residences)',
-          giao: 'Đội khu vực', nguon: 'Villa khách đến', han, moTa: `${tenP(x.p)} có khách đến ${vn(ngay)}${x.gio ? ' lúc ' + x.gio : ''}${x.vip ? ' (VIP)' : ''}. Chưa đạt: ${m[1]} (${m[2]}).${gc ? ' ' + gc : ''}`, anh: anhO[m[0]].ds() });
+          giao: 'Đội khu vực', nguon: 'Villa khách đến', han, moTa: `${tenP(x.p)} có khách đến ${vn(ngay)}${x.gio ? ' lúc ' + x.gio : ''}${x.vip ? ' (VIP)' : ''}. Chưa đạt: ${m[1]} (${m[2]}).${gcMuc(m[0]) ? ' Ghi chú: ' + gcMuc(m[0]) + '.' : ''}${gc ? ' ' + gc : ''}`, anh: anhO[m[0]].ds() });
           if (r && r.ma) phieu.push(r.ma); }
         await API.goi('ghi', { bang: 'KhachDenKT', dong: { 'Mã': 'KT' + bayGio().replace(/\D/g, '').slice(2, 14) + x.p, 'Ngày': ngay, 'Phòng': x.p, 'Kết quả': ko.length ? 'Có lỗi' : 'Đạt',
-          'Lỗi': ko.map((m) => m[1]).join(' | '), 'Ghi chú': gc, 'Ảnh': anhChung.ds(), 'Phiếu': phieu.join(' | '), 'Chi tiết': JSON.stringify(ds.map((m) => ({ m: m[0], ten: m[1], kq: st[m[0]] === 'khong' ? 'Không đạt' : 'Đạt' }))), 'Người ghi': S.u.ten, 'Giờ ghi': bayGio() } });
+          'Lỗi': ko.map((m) => m[1]).join(' | '), 'Ghi chú': gc, 'Ảnh': anhChung.ds(), 'Phiếu': phieu.join(' | '), 'Chi tiết': JSON.stringify(ds.map((m) => ({ m: m[0], ten: m[1], kq: st[m[0]] === 'khong' ? 'Không đạt' : 'Đạt', ...(st[m[0]] === 'khong' && gcMuc(m[0]) ? { gc: gcMuc(m[0]) } : {}) }))), 'Người ghi': S.u.ten, 'Giờ ghi': bayGio() } });
         delete NHO['kt' + ngay]; delete NHO['ph' + ngay]; dong(); bao(ko.length ? `${ngan(x.p)}: đã tạo ${phieu.length} phiếu cho Đội khu vực` : ngan(x.p) + ': đạt'); G.taiLai(); }, nut);
     }, true);
   }
@@ -207,7 +216,7 @@
       const tt = r ? `<span class="chip do">🔒 riêng tư</span>` : k ? (k['Kết quả'] === 'Đạt' ? '<span class="chip xanh">✓ Đạt</span>' : daXL ? '<span class="chip xanh">✓ Đã xử lý</span>' : `<span class="chip do">⚠️ Không đạt${pp.length ? ' · ' + pp.length + ' phiếu' : ''}</span>`) : `<span class="chip ${quaHan ? 'do' : 'cam'}">${quaHan ? 'Quá hạn' : 'Chưa kiểm'}</span>`;
       const phu = [x.gio ? 'đến ' + x.gio : '', x.di ? 'đi ' + vn(x.di) : '', x.vip ? 'VIP ' + x.vip : ''].filter(Boolean).join(' · ');
       const ct = r ? `<div class="mo" style="color:#c62828">Không làm việc, không đi ngang đến ${esc(vn(r['Đến ngày']))} ${esc(r['Đến giờ'] || '12:00')}</div>`
-        : k ? `<div class="mo" style="font-size:12.5px">${esc(String(k['Người ghi'] || '').split(' ').pop())} · ${esc(String(k['Giờ ghi'] || '').slice(11, 16))}${k['Lỗi'] ? ' · ' + esc(String(k['Lỗi']).split(' | ').join(', ')) : ''}${k['Ghi chú'] ? ' · ' + esc(k['Ghi chú']) : ''}</div>${pp.map((p) => `<a class="mo" style="display:block;font-size:12.5px" href="#/phieu/${encodeURIComponent(p['Mã phiếu'])}">🎫 ${esc(p['Mã phiếu'])}${p['Loại lỗi'] ? ' · ' + esc(String(p['Loại lỗi']).replace(/^Chưa đạt: /, '')) : ''}${p['Trạng thái'] ? ' · ' + esc(p['Trạng thái']) : ''}</a>`).join('')}` : '';
+        : k ? `<div class="mo" style="font-size:12.5px">${esc(String(k['Người ghi'] || '').split(' ').pop())} · ${esc(String(k['Giờ ghi'] || '').slice(11, 16))}${k['Lỗi'] ? ' · ' + esc((() => { let c = []; try { c = JSON.parse(k['Chi tiết'] || '[]'); } catch (e) { c = []; } const g = {}; c.forEach((y) => { if (y.gc) g[y.ten] = y.gc; }); return String(k['Lỗi']).split(' | ').map((t) => g[t] ? `${t} (${g[t]})` : t).join(', '); })()) : ''}${k['Ghi chú'] ? ' · ' + esc(k['Ghi chú']) : ''}</div>${pp.map((p) => `<a class="mo" style="display:block;font-size:12.5px" href="#/phieu/${encodeURIComponent(p['Mã phiếu'])}">🎫 ${esc(p['Mã phiếu'])}${p['Loại lỗi'] ? ' · ' + esc(String(p['Loại lỗi']).replace(/^Chưa đạt: /, '')) : ''}${p['Trạng thái'] ? ' · ' + esc(p['Trạng thái']) : ''}</a>`).join('')}` : '';
       return `<div class="the kd-the${x.vip ? ' kd-vip' : ''}${r ? ' kd-rt' : ''}" data-xem="${esc(x.p)}" style="margin-bottom:8px;cursor:pointer"><div class="hang" style="gap:8px"><b style="font-size:17px">${x.vip ? '⭐ ' : ''}${esc(ngan(x.p))}</b><span class="gian mo" style="font-size:13px">${esc(phu)}</span>${tt}</div>${ct}
         <div class="nhom-nut" style="margin-top:6px">${!r && duocKT() && ngay <= congNgay(hn(), 1) ? `<button class="nut nho${k ? '' : ' chinh'}" data-kt="${esc(x.p)}">${k ? 'Kiểm lại' : 'Kiểm tra'}</button>` : ''}${laTBP() && !r ? `<button class="nut nho" data-rt="${esc(x.p)}">🔒 Riêng tư</button>` : ''}</div></div>`; };
     const loai = (x) => { if (rtM[x.p]) return 'rt'; const k = kt[x.p]; return !k ? 'chua' : k['Kết quả'] === 'Đạt' ? 'dat' : 'khong'; };
@@ -233,7 +242,7 @@
     const tt = r ? '🔒 Riêng tư' : !k ? 'Chưa kiểm' : k['Kết quả'] === 'Đạt' ? '✅ Đạt' : pp.length && pp.every(xongPhieu) ? '✅ Đã xử lý' : '⚠️ Không đạt';
     G.hop(`${x.vip ? '⭐ ' : ''}${tenP(x.p)}`, `<p class="mo" style="margin-top:0">${[x.gio ? 'Khách đến ' + esc(x.gio) + ' ' + esc(vn(ngay)) : 'Khách đến ' + esc(vn(ngay)), x.di ? 'đi ' + esc(vn(x.di)) : '', x.vip ? '<b>VIP ' + esc(x.vip) + '</b>' : ''].filter(Boolean).join(' · ')}</p>
       <div class="the" style="margin:0 0 8px"><b>${tt}</b>${k ? `<div class="mo" style="font-size:13px">${esc(k['Người ghi'] || '')} · ${esc(String(k['Giờ ghi'] || '').slice(11, 16))} ${esc(vn(k['Giờ ghi']))}</div>` : ''}${r ? `<div class="mo" style="color:#c62828">Không làm việc, không đi ngang đến ${esc(vn(r['Đến ngày']))} ${esc(r['Đến giờ'] || '12:00')}</div>` : ''}</div>
-      ${k ? ds.map((m) => { const q = kqMuc(m); const ps = phMuc(m); return `<div class="kd-muc ${q === 'Đạt' ? 'ok' : q ? 'loi' : ''}" style="display:block"><div class="hang" style="gap:8px"><b class="gian">${esc(m[1])}</b><span class="chip ${q === 'Đạt' ? 'xanh' : 'do'}">${q === 'Đạt' ? '✅ Đạt' : '❌ Không đạt'}</span></div>
+      ${k ? ds.map((m) => { const q = kqMuc(m); const ps = phMuc(m); return `<div class="kd-muc ${q === 'Đạt' ? 'ok' : q ? 'loi' : ''}" style="display:block"><div class="hang" style="gap:8px"><b class="gian">${esc(m[1])}</b><span class="chip ${q === 'Đạt' ? 'xanh' : 'do'}">${q === 'Đạt' ? '✅ Đạt' : '❌ Không đạt'}</span></div>${(() => { const c = ct.find((y) => y.m === m[0]); return c && c.gc ? `<div class="mo" style="font-size:13px;margin-top:2px">📝 ${esc(c.gc)}</div>` : ''; })()}
         ${ps.map((p) => `<a class="mo" style="display:block;font-size:13px;margin-top:4px" href="#/phieu/${encodeURIComponent(p['Mã phiếu'])}">🎫 ${esc(p['Mã phiếu'])} · ${esc(p['Trạng thái'] || '')}</a>${p['Ảnh trước'] ? `<div class="mo" style="font-size:12px">Ảnh lúc kiểm</div>${G.xemAnh(p['Ảnh trước'])}` : ''}${p['Ảnh sau'] ? `<div class="mo" style="font-size:12px">Ảnh sau khi sửa</div>${G.xemAnh(p['Ảnh sau'])}` : ''}`).join('')}</div>`; }).join('') : '<p class="mo">Chưa có kết quả kiểm tra.</p>'}
       ${k && k['Ảnh'] ? `<div class="buoc-nho">Ảnh chung villa</div>${G.xemAnh(k['Ảnh'])}` : ''}${k && k['Ghi chú'] ? `<p><b>Ghi chú:</b> ${esc(k['Ghi chú'])}</p>` : ''}
       ${!r && duocKT() && ngay <= congNgay(hn(), 1) ? `<button class="nut chinh rong" id="kdXemKT" style="margin-top:10px">${k ? 'Kiểm lại' : 'Kiểm tra'}</button>` : ''}`, (o, dong) => {
