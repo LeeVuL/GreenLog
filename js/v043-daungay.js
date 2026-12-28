@@ -22,6 +22,8 @@
     'Đội khu vực': { DV03: ['Nhân viên khu vực'], DV08: ['Nhân viên khu vực'], DV37: ['Nhân viên khu vực'], DV38: ['Nhân viên khu vực'], DV42: ['Nhân viên khu vực'] }, // 0.4.10 mục 177: bón phân thủy sinh là việc Đội khu vực
   };
   G.DN_DINH_KY = DINH_KY;
+  const PHUN_DK = ['DV04', 'DV05', 'DV06'];
+  const mdCuaDK = (r) => (window.mdTick_ ? window.mdTick_(r) : String(r['Mục đích phun'] || '').split(/\s*[,|]\s*/).filter(Boolean));
   const NHOM = ['Việc hằng ngày của đội', 'Việc định kỳ còn lại trong kỳ', 'Kế hoạch tuần, phiếu, việc khác'];
   const nhomCua = (x) => (x.nhom != null ? x.nhom : 2);
 
@@ -42,9 +44,13 @@
         const ds = G.dsVT(ma); const tong = ds.length || S.dm.vitri.filter((v) => v.ap === 'Có').length;
         const xong = new Set(ticks.filter((r) => r['Mã việc'] === ma && (r['Trạng thái'] || 'Xong') === 'Xong').map((r) => r['Mã vị trí']));
         const dang = [...new Set(dangTat.filter((r) => r['Mã việc'] === ma).map((r) => r['Mã vị trí']))];
-        if (xong.size >= tong) return;
-        out.push({ nhom: 1, nguon: 'Định kỳ', nd: G.dvTen(ma), ma: 'DK:' + ma, maViec: ma, ds, xong, dang,
-          vt: `còn ${tong - xong.size}/${tong} vị trí${dang.length ? ' · ' + dang.length + ' đang làm' : ''}`, cd: dk[ma] });
+        const phun = PHUN_DK.includes(ma); /* 0.27.8: phun thuốc luôn hiện (đợt phun sâu sau phun bệnh), đếm theo mục đích */
+        if (xong.size >= tong && !phun) return;
+        let mdDem = '', theoMD = {};
+        if (phun) { ticks.filter((r) => r['Mã việc'] === ma && (r['Trạng thái'] || 'Xong') === 'Xong').forEach((r) => mdCuaDK(r).forEach((m) => { (theoMD[m] = theoMD[m] || new Set()).add(r['Mã vị trí']); }));
+          mdDem = (G.MD_PHUN || []).filter((m) => theoMD[m]).map((m) => `${m} ${theoMD[m].size}`).join(' · '); }
+        out.push({ nhom: 1, nguon: 'Định kỳ', nd: G.dvTen(ma), ma: 'DK:' + ma, maViec: ma, ds, xong, dang, phun, theoMD,
+          vt: `${phun && xong.size >= tong ? `đủ ${tong}/${tong} vị trí` : `còn ${tong - xong.size}/${tong} vị trí`}${mdDem ? ' · ' + mdDem : ''}${dang.length ? ' · ' + dang.length + ' đang làm' : ''}`, cd: dk[ma] });
       });
     }
     const coDK = new Set(out.filter((x) => x.nhom === 1).map((x) => x.ma));
@@ -60,8 +66,10 @@
   const ngan = (t) => String(t).split(' ').slice(-2).join(' ');
 
   /* chọn khu vực cho việc định kỳ: mở sẵn vị trí "đang làm" để làm tiếp */
-  const chonKhu = (x, cu) => G.chonViTri({ ds: x.ds, chon: cu && cu.length ? cu : x.dang, coMat: true,
-    trangThai: (ma) => (x.xong.has(ma) ? { cls: 'xong' } : x.dang.includes(ma) ? { cls: 'dang', sub: 'đang làm' } : { cls: '' }) });
+  const chonKhu = (x, cu, md) => { const xongMD = x.phun && md ? new Set(md.flatMap((m) => [...((x.theoMD || {})[m] || [])])) : x.xong;
+    return G.chonViTri({ ds: x.ds, chon: cu && cu.length ? cu : x.dang, coMat: true, chonCaXong: !!x.phun,
+      trangThai: (ma) => (xongMD.has(ma) ? { cls: 'xong', sub: x.phun && md ? 'đã ' + md.join(', ').toLowerCase() : '' } : x.dang.includes(ma) ? { cls: 'dang', sub: 'đang làm' } : { cls: '' }) }); };
+  const ndCua = (x, st) => (x.phun && st.md && st.md[x.ma] ? `${x.nd} · ${st.md[x.ma].join(', ').toLowerCase()}` : x.nd);
   const layVT = (r) => (r && r.nhieu ? r.nhieu : r && r.ma ? String(r.ma).split(' | ') : null);
 
   G.man.batdaungay = { an: true, fn: async () => {
@@ -70,13 +78,14 @@
       G.doc('DiemDanh', { 'Ngày': hn(), 'Buổi': 'Sáng' }).then((r) => r.filter((x) => x['Đội'] === doi && /Có mặt/.test(x[TT_DD]))),
       G.doc('DuyetCong', { 'Ngày': hn(), 'Buổi': 'Sáng' }), G.doc('GiaoViecNgay', { 'Ngày': hn(), 'Đội': doi }), G.goiYNgay(doi)]);
     const daDD = dc.some((x) => x['Đội'] === doi);
-    const st = G.man.batdaungay.st && G.man.batdaungay.st.ngay === hn() && G.man.batdaungay.st.doi === doi ? G.man.batdaungay.st : (G.man.batdaungay.st = { ngay: hn(), doi, chon: {}, them: [], vt: {}, mo: {} });
+    const st = G.man.batdaungay.st && G.man.batdaungay.st.ngay === hn() && G.man.batdaungay.st.doi === doi ? G.man.batdaungay.st : (G.man.batdaungay.st = { ngay: hn(), doi, chon: {}, them: [], vt: {}, mo: {}, md: {} }); st.md = st.md || {};
     const daGui = new Set(gv.map((g) => g['Mã nguồn']));
     const ds = goiY.concat(st.them).filter((x) => !daGui.has(x.ma));
 
     const dongHTML = (x, i) => { const c = st.chon[x.ma];
       let h = `<label class="hang" style="cursor:pointer"><input type="checkbox" data-tick="${i}" ${c ? 'checked' : ''}><div class="gian"><b>${esc(x.nd)}</b><div class="mo">${esc(x.nguon)}${x.vt ? ' · ' + esc(x.vt) : ''}</div></div></label>`;
       if (!c) return h;
+      if (x.phun) { const md = st.md[x.ma] || []; h += `<div class="dn-phu"><span class="gian">🎯 ${md.length ? esc(md.join(', ')) : '<span style="color:var(--do)">Chưa chọn mục đích</span>'}</span><button type="button" class="nut nho" data-mdp="${i}">${md.length ? 'Đổi' : 'Chọn mục đích'}</button></div>`; }
       if (x.maViec) { const v = st.vt[x.ma] || []; h += `<div class="dn-phu"><span class="gian">📍 ${v.length ? esc(G.tomVT(v, x.ds)) + ` <span class="mo">(${v.length} vị trí)</span>` : '<span style="color:var(--do)">Chưa chọn khu vực</span>'}</span><button type="button" class="nut nho" data-khu="${i}">${v.length ? 'Đổi' : 'Chọn khu vực'}</button></div>`; }
       const ten = [...c]; const mo = st.mo[x.ma];
       h += `<div class="dn-phu"><span class="gian">👥 ${ten.length ? `${ten.length} người <span class="mo">· ${esc(ten.slice(0, 3).map(ngan).join(', '))}${ten.length > 3 ? '…' : ''}</span>` : '<span style="color:var(--do)">Chưa chọn người</span>'}</span><button type="button" class="nut nho" data-mo="${i}">${mo ? 'Xong ▴' : 'Sửa ▾'}</button></div>`;
@@ -103,19 +112,22 @@
     const veDong = (i) => { const el = m.querySelector(`[data-row="${i}"]`); if (el) el.innerHTML = dongHTML(ds[i], i); nut.textContent = nutGui(); };
     const veNhom = (n) => { const el = m.querySelector(`[data-nhom="${n}"]`); if (el) el.outerHTML = nhomHTML(n); nut.textContent = nutGui(); };
     const capNhatNutNhom = (n) => { const b = m.querySelector(`[data-tatca="${n}"]`); if (b) b.textContent = ds.filter((y) => nhomCua(y) === n).every((y) => st.chon[y.ma]) ? 'Bỏ chọn hết' : 'Chọn hết'; };
+    const chonMD = async (x) => { const md = G.chonMucDich ? await G.chonMucDich('🎯 Mục đích phun hôm nay', { chon: st.md[x.ma] || [] }) : null; if (md && md.length) st.md[x.ma] = md; return md; };
     const bat = async (x, i) => { st.chon[x.ma] = new Set(goiYNguoi(x, cm)); veDong(i);
-      if (x.maViec && !(st.vt[x.ma] || []).length) { const v = layVT(await chonKhu(x)); if (v) st.vt[x.ma] = v; veDong(i); } };
+      if (x.phun && !(st.md[x.ma] || []).length) { if (!(await chonMD(x))) { delete st.chon[x.ma]; veDong(i); capNhatNutNhom(nhomCua(x)); return; } veDong(i); }
+      if (x.maViec && !(st.vt[x.ma] || []).length) { const v = layVT(await chonKhu(x, null, st.md[x.ma])); if (v) st.vt[x.ma] = v; veDong(i); } };
     /* một bộ bắt sự kiện cho cả màn: thay đổi chỉ vẽ lại dòng đó, trang đứng yên */
     m.addEventListener('change', (e) => { const t = e.target.closest('[data-tick]'); if (!t) return; const i = +t.dataset.tick; const x = ds[i];
       if (t.checked) bat(x, i); else { delete st.chon[x.ma]; delete st.mo[x.ma]; veDong(i); }
       capNhatNutNhom(nhomCua(x)); });
     m.addEventListener('click', async (e) => {
-      const b = e.target.closest('[data-tatca],[data-mo],[data-ng],[data-khu],[data-xem]'); if (!b) return;
+      const b = e.target.closest('[data-tatca],[data-mo],[data-ng],[data-khu],[data-xem],[data-mdp]'); if (!b) return;
+      if (b.dataset.mdp != null) { const i = +b.dataset.mdp; await chonMD(ds[i]); return veDong(i); }
       if (b.dataset.tatca != null) { const n = +b.dataset.tatca; const ds2 = ds.filter((x) => nhomCua(x) === n); const het = ds2.every((x) => st.chon[x.ma]);
         ds2.forEach((x) => { if (het) delete st.chon[x.ma]; else if (!st.chon[x.ma]) st.chon[x.ma] = new Set(goiYNguoi(x, cm)); }); veNhom(n); return; }
       if (b.dataset.mo != null) { const x = ds[+b.dataset.mo]; st.mo[x.ma] = !st.mo[x.ma]; return veDong(+b.dataset.mo); }
       if (b.dataset.ng != null) { const i = +b.dataset.ng; const s = st.chon[ds[i].ma]; if (s.has(b.dataset.ten)) s.delete(b.dataset.ten); else s.add(b.dataset.ten); return veDong(i); }
-      if (b.dataset.khu != null) { const i = +b.dataset.khu; const x = ds[i]; const v = layVT(await chonKhu(x, st.vt[x.ma])); if (v) st.vt[x.ma] = v; return veDong(i); }
+      if (b.dataset.khu != null) { const i = +b.dataset.khu; const x = ds[i]; const v = layVT(await chonKhu(x, st.vt[x.ma], st.md[x.ma])); if (v) st.vt[x.ma] = v; return veDong(i); }
       if (b.dataset.xem != null) { const g = gv.find((y) => y['Mã'] === b.dataset.xem); if (!g) return;
         const ng = String(g['Người'] || '').split(', ').filter(Boolean);
         G.hop(g['Nội dung'], `<div class="mo">${esc(g['Nguồn'] || '')} · giao ${esc(String(g['Giờ giao']).slice(11, 16))} · ${esc(g['Trạng thái'] || '')}</div>
@@ -126,19 +138,20 @@
     nut.onclick = (e) => chay(async () => {
       const chon = ds.filter((x) => st.chon[x.ma]); if (!chon.length) throw new Error('Chưa tick việc nào');
       const thieu = chon.filter((x) => !st.chon[x.ma].size); if (thieu.length) throw new Error('Chọn người cho: ' + thieu.map((x) => x.nd).join(', '));
+      const thieuMD = chon.filter((x) => x.phun && !(st.md[x.ma] || []).length); if (thieuMD.length) throw new Error('Chọn mục đích phun cho: ' + thieuMD.map((x) => x.nd).join(', '));
       const thieuVT = chon.filter((x) => x.maViec && !(st.vt[x.ma] || []).length); if (thieuVT.length) throw new Error('Chọn khu vực cho: ' + thieuVT.map((x) => x.nd).join(', '));
       const gio = API.bayGio();
       /* mục 86: vị trí định kỳ chuyển "Đang làm" ngay khi gửi */
       for (const x of chon.filter((y) => y.maViec)) {
         const moi = st.vt[x.ma].filter((v) => !x.dang.includes(v)); if (!moi.length) continue;
-        await API.goi('dinhKy.luu', { viec: x.maViec, trangThai: 'Đang làm', tuKeHoach: true, anh: [], ghiChu: 'Giao trong kế hoạch ngày',
+        await API.goi('dinhKy.luu', { viec: x.maViec, trangThai: 'Đang làm', tuKeHoach: true, anh: [], ghiChu: 'Giao trong kế hoạch ngày', mucDich: x.phun ? st.md[x.ma].join(', ') : undefined,
           ds: moi.map((v) => ({ vt: v, kv: (G.vt(v) || {}).kv || '', lyDo: x.xong.has(v) ? 'Theo kế hoạch ngày' : '' })) });
       }
-      await API.goi('ghiNhieu', { bang: 'GiaoViecNgay', dong: chon.map((x) => ({ 'Mã': G.ma('GV'), 'Ngày': hn(), 'Đội': doi, 'Nguồn': x.nguon, 'Mã nguồn': x.ma, 'Nội dung': x.nd,
+      await API.goi('ghiNhieu', { bang: 'GiaoViecNgay', dong: chon.map((x) => ({ 'Mã': G.ma('GV'), 'Ngày': hn(), 'Đội': doi, 'Nguồn': x.nguon, 'Mã nguồn': x.ma, 'Nội dung': ndCua(x, st),
         'Vị trí': x.maViec ? G.tomVT(st.vt[x.ma], x.ds) : (x.vt || ''), 'Mã vị trí': x.maViec ? st.vt[x.ma].join('|') : '', 'Người': [...st.chon[x.ma]].join(', '), 'Trạng thái': 'Chưa làm', 'Giờ giao': gio, 'Người giao': S.u.ten })) });
       if (!gv.length) await API.goi('ghiNhieu', { bang: 'NgayLamViec', thay: ['Ngày', 'Đội', 'Loại'], dong: [{ 'Ngày': hn(), 'Đội': doi, 'Loại': 'Bắt đầu ngày', 'Giờ': gio, 'Đúng hạn': gioNay() <= '07:30' ? 'Có' : 'Trễ', 'Số người': cm.length, 'Trạng thái': 'Đã gửi', 'Người ghi': S.u.ten }] });
-      const zalo = `🌅 KẾ HOẠCH ${doi.toUpperCase()} ${G.ngayVN(hn())}\nCó mặt: ${cm.length}\n${chon.map((x, i) => `${i + 1}. ${x.nd}${x.maViec ? ' (' + G.tomVT(st.vt[x.ma], x.ds) + ')' : x.vt ? ' (' + x.vt + ')' : ''} · ${st.chon[x.ma].size} người`).join('\n')}`;
-      chon.forEach((x) => { delete st.chon[x.ma]; delete st.vt[x.ma]; delete st.mo[x.ma]; }); st.them = st.them.filter((x) => !chon.includes(x));
+      const zalo = `🌅 KẾ HOẠCH ${doi.toUpperCase()} ${G.ngayVN(hn())}\nCó mặt: ${cm.length}\n${chon.map((x, i) => `${i + 1}. ${ndCua(x, st)}${x.maViec ? ' (' + G.tomVT(st.vt[x.ma], x.ds) + ')' : x.vt ? ' (' + x.vt + ')' : ''} · ${st.chon[x.ma].size} người`).join('\n')}`;
+      chon.forEach((x) => { delete st.chon[x.ma]; delete st.vt[x.ma]; delete st.mo[x.ma]; delete st.md[x.ma]; }); st.them = st.them.filter((x) => !chon.includes(x));
       bao(`Đã gửi kế hoạch · ${chon.length} việc`); await (G.guiAnhNgay ? G.guiAnhNgay('dau', doi, zalo) : G.guiZalo(zalo, '')).catch(() => {});
       G.taiLai();
     }, e.target);

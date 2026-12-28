@@ -7,6 +7,7 @@
   const MD = ['Phòng bệnh', 'Phòng sâu', 'Trị bệnh', 'Trị sâu', 'Khác'];
   const PHUN = ['DV04', 'DV05', 'DV06'];
   const mdCua = (r) => (window.mdTick_ ? window.mdTick_(r) : String(r['Mục đích phun'] || '').split(/\s*[,|]\s*/).filter(Boolean));
+  let mdGhi = null; // 0.27.8: mục đích của lần lưu vị trí vừa xong, chỉ dùng cho nhật ký thuốc đi kèm
   let nho = null; // mục đích vừa chọn (dùng lại trong 5 phút cho cùng một lần lưu: nhật ký phun rồi tick vị trí)
   G.MD_PHUN = MD;
   const hoi2 = (cau, nutOk, nutBo) => new Promise((ok) => { let da = false;
@@ -15,8 +16,8 @@
       new MutationObserver((_, ob) => { if (!o.isConnected) { ob.disconnect(); if (!da) ok(false); } }).observe(document.body, { childList: true, subtree: true }); }); });
 
   /* hộp chọn nhanh, chọn nhiều */
-  G.chonMucDich = (tieuDe) => new Promise((ok) => {
-    const chon = new Set(nho && Date.now() - nho.t < 5 * 60e3 ? nho.ds : []); let xong = false;
+  G.chonMucDich = (tieuDe, opt) => new Promise((ok) => {
+    const chon = new Set(opt && opt.chon ? opt.chon : opt && opt.trong ? [] : nho && Date.now() - nho.t < 5 * 60e3 ? nho.ds : []); let xong = false;
     G.hop(tieuDe || '🎯 Mục đích phun', `<p class="mo" style="margin-top:0">Chọn một hoặc nhiều (pha chung một bình thì chọn cả hai).</p>
       <div class="chon boc" id="mdp">${MD.map((m) => `<button type="button" data-m="${esc(m)}">${esc(m)}</button>`).join('')}</div>
       <button class="nut chinh rong" id="mdOk" style="margin-top:12px">Xong</button>`, (o, dong) => {
@@ -33,7 +34,7 @@
   const ghi0 = G.ghiPhanThuoc;
   if (ghi0) G.ghiPhanThuoc = async (pb, ...a) => {
     if (pb && !pb.ko && !pb.bon && (pb.loai || 'Phun thuốc') === 'Phun thuốc' && !pb.mucDich) {
-      const ds = await layMD(); if (!ds) throw new Error('Chưa chọn mục đích phun');
+      const ds = mdGhi && Date.now() - mdGhi.t < 2 * 60e3 ? mdGhi.ds : await layMD(); mdGhi = null; if (!ds) throw new Error('Chưa chọn mục đích phun');
       pb.mucDich = ds.join(', ');
     }
     return ghi0(pb, ...a);
@@ -43,10 +44,15 @@
   const goi0 = API.goi.bind(API);
   API.goi = async function (action, body, ...r) {
     if (action !== 'dinhKy.luu' || !body || !PHUN.includes(body.viec) || body.trangThai === 'Đang làm' || !Array.isArray(body.ds) || body._mdXong) return goi0(action, body, ...r);
-    const ds0 = body.mucDich ? String(body.mucDich).split(/\s*,\s*/) : await layMD();
+    let cu = []; try { cu = await G.doc('TickDinhKy', { 'Kỳ': S.dm.ky.ten, 'Mã việc': body.viec }); } catch (e) { cu = []; }
+    /* 0.27.8: vị trí giao từ kế hoạch sáng đã có mục đích → dùng luôn, không hỏi lại */
+    let mdSang = '';
+    if (!body.mucDich) { const vts = new Set(body.ds.map((x) => x.vt)); const dang = cu.filter((t) => t['Trạng thái'] === 'Đang làm' && vts.has(t['Mã vị trí']));
+      const cac = [...new Set(dang.map((t) => t['Mục đích phun'] || ''))]; if (dang.length && new Set(dang.map((t) => t['Mã vị trí'])).size === vts.size && cac.length === 1 && cac[0]) mdSang = cac[0]; }
+    const ds0 = body.mucDich ? String(body.mucDich).split(/\s*,\s*/) : mdSang ? mdSang.split(/\s*,\s*/) : await layMD();
     if (!ds0 || !ds0.length) throw new Error('Chưa chọn mục đích phun');
     const md = ds0.join(', ');
-    let cu = []; try { cu = await G.doc('TickDinhKy', { 'Kỳ': S.dm.ky.ten, 'Mã việc': body.viec }); } catch (e) { cu = []; }
+    mdGhi = { ds: ds0, t: Date.now() }; // nhật ký thuốc ghi ngay sau lần lưu này dùng cùng mục đích, không hỏi lại
     const xong = cu.filter((t) => (t['Trạng thái'] || 'Xong') === 'Xong');
     const trung = []; let lanCuoi = '';
     const ds = body.ds.map((x) => {
