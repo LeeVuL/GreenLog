@@ -584,6 +584,8 @@ function timNguoiDung_(email) {
   const u = { ten: r['Họ tên'], gmail: email, nhom: r['Nhóm quyền'] || r['Nhóm'], vaiTro: vaiTro,
     doi: /cơ động/i.test(vaiTro) ? 'Đội cơ động' : (/khu vực/i.test(vaiTro) ? 'Đội khu vực' : '') };
   u.quyen = tinhQuyen_(u, ds);
+  try { const hnT = ngay_(); const tcR = bang_(vh_(), 'UyQuyen').filter(function (x) { return String(x['Phân hệ']) === 'Thay ca' && String(x['Người nhận']) === String(u.ten) && String(x['Đang hiệu lực'] || 'Có') !== 'Không' && String(x['Từ ngày']) <= hnT && String(x['Đến ngày']) >= hnT; }).pop();
+    if (tcR) u.thayCa = { nguoi: String(tcR['Người được thay'] || ''), doi: String(tcR['Đội'] || ''), den: String(tcR['Đến ngày']) }; } catch (e) { /* 28/12: thay ca */ }
   cache.put(k, JSON.stringify(u), 300);
   return u;
 }
@@ -605,6 +607,15 @@ function tinhQuyen_(u, dsNguoi) {
     const nhan = String(r['Người nhận']); if (nhan !== u.ten && nhan.toLowerCase() !== u.gmail) return;
     if (String(r['Từ ngày']) > hn || String(r['Đến ngày']) < hn) return;
     const ph = khoaPH_(r['Phân hệ']); if (ph) q[ph] = Math.max(q[ph], CAP[String(r['Cấp'])] || 0);
+  });
+  /* 28/12: tổ trưởng thay ca — trong những ngày thay, có thêm đủ quyền của người được thay */
+  if (!u._thay) bang_(vh, 'UyQuyen').forEach(function (r) {
+    if (String(r['Phân hệ']) !== 'Thay ca' || String(r['Đang hiệu lực'] || 'Có') === 'Không') return;
+    const nhan = String(r['Người nhận']); if (nhan !== u.ten && nhan.toLowerCase() !== u.gmail) return;
+    if (String(r['Từ ngày']) > hn || String(r['Đến ngày']) < hn) return;
+    const g = (dsNguoi || []).filter(function (x) { return String(x['Họ tên']) === String(r['Người được thay']); })[0]; if (!g) return;
+    const vt = String(g['Vai trò']); const tq = tinhQuyen_({ _thay: true, ten: g['Họ tên'], gmail: String(g['Gmail'] || '').trim().toLowerCase(), nhom: g['Nhóm quyền'] || g['Nhóm'], vaiTro: vt }, dsNguoi);
+    Object.keys(tq).forEach(function (k) { q[k] = Math.max(q[k] || 0, tq[k] || 0); });
   });
   return q;
 }

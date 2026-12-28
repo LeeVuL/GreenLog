@@ -173,6 +173,10 @@
       if (r['Người nhận'] !== u.ten || r['Từ ngày'] > hn || r['Đến ngày'] < hn) return;
       const k = r['Phân hệ']; if (k in q) q[k] = Math.max(q[k], CAP[r['Cấp']] || 0);
     });
+    if (!u._thay) tb('UyQuyen').forEach((r) => { /* 28/12: tổ trưởng thay ca */
+      if (r['Phân hệ'] !== 'Thay ca' || r['Người nhận'] !== u.ten || r['Từ ngày'] > hn || r['Đến ngày'] < hn || r['Đang hiệu lực'] === 'Không') return;
+      const g = NGUOI_THU.find((x) => x.ten === r['Người được thay']); if (!g) return;
+      const tq = quyenThu(Object.assign({}, g, { _thay: true })); Object.keys(tq).forEach((k) => { q[k] = Math.max(q[k] || 0, tq[k] || 0); }); });
     return q;
   }
   const HAN_GIO = { 'Khẩn cấp': 2, 'Cao': 24, 'Trung bình': 72, 'Thấp': 168 };
@@ -263,6 +267,8 @@
       const sua = tb('CongNhanSua'); const cn = d.congnhan.map((x) => Object.assign({}, x, (sua.find((y) => y.ma === x.ma) || {}))).concat(sua.filter((y) => !d.congnhan.some((x) => x.ma === y.ma)));
       const dx = tb('DeXuatThuoc').filter((x) => x['Trạng thái (Chờ duyệt/Đã duyệt/Từ chối)'] !== 'Từ chối').map((x) => ({ ma: x['Mã ĐX'], ten: x['Tên thuốc/phân'], nhom: x['Loại'], dvt: '', cachLy: +x['Cách ly đề xuất (ngày)'] || 14,
         tt: x['Trạng thái (Chờ duyệt/Đã duyệt/Từ chối)'] === 'Đã duyệt' ? 'Đang dùng' : 'Chờ duyệt', khongPha: x['Không pha chung với'] || '' }));
+      const tcR = tb('UyQuyen').filter((x) => x['Phân hệ'] === 'Thay ca' && x['Người nhận'] === u.ten && x['Đang hiệu lực'] !== 'Không' && x['Từ ngày'] <= ngay() && x['Đến ngày'] >= ngay()).pop();
+      if (tcR) u = Object.assign({}, u, { thayCa: { nguoi: tcR['Người được thay'], doi: tcR['Đội'], den: tcR['Đến ngày'] } });
       return Object.assign({}, d, { user: u, ky: ky(ngay()), congnhan: (u.quyen.diemdanh || u.quyen.congnhan || u.quyen.baocao || u.quyen.homnay >= 3) ? cn : [],
         thuoc: d.thuoc.concat(dx), hangrao: d.hangrao.concat(tb('HangRaoThem')), congThuc: tb('CongThucPha'), nguoi: NGUOI_THU.map((n) => ({ ten: n.ten, nhom: n.nhom, doi: n.doi, gmail: n.gmail })), coThoiTiet: false, coAI: false });
     },
