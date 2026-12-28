@@ -68,7 +68,7 @@
 
   /* màn việc định kỳ phun: không hỏi "làm thêm vì" khi chọn vị trí đã xong (app tự xử lý theo mục đích lúc lưu) */
   const luoi0 = G.luoiVT;
-  if (luoi0) G.luoiVT = (goc, opt) => { if (opt && opt.hoiLyDo && /^#\/dinhky\/DV0[456]\b/.test(location.hash)) opt = Object.assign({}, opt, { hoiLyDo: false }); return luoi0(goc, opt); };
+  if (luoi0) G.luoiVT = (goc, opt) => { if (opt && /^#\/dinhky\/DV0[456]\b/.test(location.hash) && opt.st && opt.st.tt !== 'Đang làm') opt = Object.assign({}, opt, { hoiLyDo: false, chonCaXong: true }); return luoi0(goc, opt); };
 
   /* chi tiết hoàn thành theo mục đích ngay dưới thanh tiến độ */
   let dangTai = false;

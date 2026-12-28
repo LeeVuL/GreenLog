@@ -62,7 +62,7 @@
   G.luoiVT = function (goc, opt) {
     const st = opt.st;
     if (opt.gopMat && st && (st.mat === 'Trước' || st.mat === 'Hông')) st.mat = 'Trước + hông';
-    const daXong = (ma) => opt.trangThai(ma).cls === 'xong';
+    const daXong = (ma) => !opt.chonCaXong && opt.trangThai(ma).cls === 'xong'; // 0.27.7: phun thuốc chọn được cả vị trí đã xong
     const ve = () => {
       const ds = opt.ds; const cums = [...new Set(ds.map((v) => v.cum))];
       if (!st.cum || !cums.includes(st.cum)) st.cum = cums[0];
