@@ -94,7 +94,11 @@
       const tt = `${gv.filter((g) => st[g['Mã']] === 'Xong').length}/${gv.length} việc xong`;
       await API.goi('ghiNhieu', { bang: 'NgayLamViec', thay: ['Ngày', 'Đội', 'Loại'], dong: [{ 'Ngày': hn(), 'Đội': doi, 'Loại': 'Chốt ngày', 'Giờ': API.bayGio(), 'Đúng hạn': gioNay() <= '17:30' ? 'Có' : 'Trễ', 'Tóm tắt': tt, 'Ghi chú': v.gc, 'Trạng thái': 'Chờ anh chốt', 'Người ghi': S.u.ten }] });
       bao('Đã chốt ngày · Trưởng bộ phận duyệt lần cuối'); G._chotST = null;
-      const zc = `🌇 KẾT QUẢ ${doi.toUpperCase()} ${G.ngayVN(hn())}: ${tt}\n${gv.map((g) => `• ${g['Nội dung']}: ${st[g['Mã']]}${g._ly ? ' (' + g._ly + ')' : ''}`).join('\n')}${v.gc ? '\nGhi chú: ' + v.gc : ''}`;
+      /* 0.28.1: ghi rõ vị trí làm vượt kế hoạch */
+      const gvM = {}; (await G.doc('GiaoViecNgay', { 'Ngày': hn(), 'Đội': doi }).catch(() => [])).forEach((x) => { gvM[x['Mã']] = x; });
+      const vuotCua = (g) => { const v = String((gvM[g['Mã']] || g)['Vị trí vượt'] || '').split('|').filter(Boolean); if (!v.length) return ''; const kh = String(g['Mã vị trí'] || '').split('|').filter(Boolean).length;
+        return ` · ${kh ? kh + ' vị trí theo kế hoạch ' : ''}+ ${v.length} vượt kế hoạch (${typeof chiTietVT_ === 'function' ? chiTietVT_(v, S.dm.vitri, (m) => G.tenVT(m)).join(' · ') : G.tenVT(v.join('|'))})`; };
+      const zc = `🌇 KẾT QUẢ ${doi.toUpperCase()} ${G.ngayVN(hn())}: ${tt}\n${gv.map((g) => `• ${g['Nội dung']}: ${st[g['Mã']]}${vuotCua(g)}${g._ly ? ' (' + g._ly + ')' : ''}`).join('\n')}${v.gc ? '\nGhi chú: ' + v.gc : ''}`;
       await (G.guiAnhNgay ? G.guiAnhNgay('cuoi', doi, zc) : G.guiZalo(zc, '')).catch(() => {});
       G.taiLai();
     }, e.target);

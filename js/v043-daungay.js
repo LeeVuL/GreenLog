@@ -158,15 +158,31 @@
   } };
 
   /* đánh dấu vị trí định kỳ đã xong (dùng ở Hôm nay và Chốt ngày): con = các vị trí đang làm, sau(n) khi lưu xong */
-  G.xongViTriDK = (ma, con, sau) => G.hop('Vị trí đã xong · ' + G.dvTen(ma), `<p class="mo" style="margin-top:0">Các vị trí đang làm đã được chọn sẵn. Bỏ chọn chỗ chưa xong, chụp ảnh rồi lưu. Chỗ chưa xong mai tự hiện lại để làm tiếp.</p><div id="lv"></div><div class="buoc" style="margin-top:10px"><span>📷</span>Ảnh sau khi làm</div><div id="anh"></div><button class="nut chinh rong" id="luu" style="margin-top:10px">Lưu vị trí đã xong</button>`, (o, dong2) => {
-    const ds = con.map((v) => G.vt(v) || { ma: v, cum: 'Khác', kv: v, ten: v }); const s = { cum: '', mat: 'Cả 3', chon: new Set(con) };
-    G.luoiVT(o.querySelector('#lv'), { khongKhac: true, ds, st: s, coMat: true, trangThai: () => ({ cls: 'dang', sub: 'đang làm' }), doi: () => {} });
+  G.xongViTriDK = (ma, con, sau, opt) => G.hop('Vị trí đã xong · ' + G.dvTen(ma), `<p class="mo" style="margin-top:0">${con.length ? 'Các vị trí đang làm đã được chọn sẵn. Bỏ chọn chỗ chưa xong. Chỗ chưa xong mai tự hiện lại để làm tiếp.' : 'Các vị trí theo kế hoạch đã xong.'} Làm thêm ngoài kế hoạch thì bấm "＋ Vị trí làm vượt kế hoạch".</p><div id="lv"></div>
+    <button type="button" class="nut rong" id="vuot" style="margin-top:8px">＋ Vị trí làm vượt kế hoạch</button><div id="dsVuot" class="mo" style="margin-top:4px"></div>
+    <div class="buoc" style="margin-top:10px"><span>📷</span>Ảnh sau khi làm</div><div id="anh"></div><button class="nut chinh rong" id="luu" style="margin-top:10px">Lưu vị trí đã xong</button>`, (o, dong2) => {
+    /* 0.28.1 (29/12): thêm vị trí làm vượt kế hoạch — lưới đầy đủ vị trí của việc, chỗ đã xong trong kỳ vẫn hiện Hoàn thành */
+    const ds = con.map((v) => G.vt(v) || { ma: v, cum: 'Khác', kv: v, ten: v }); const s = { cum: '', mat: 'Cả 3', chon: new Set(con) }; let vuot = [];
+    if (con.length) G.luoiVT(o.querySelector('#lv'), { khongKhac: true, ds, st: s, coMat: true, trangThai: () => ({ cls: 'dang', sub: 'đang làm' }), doi: () => {} });
+    const veVuot = () => { o.querySelector('#dsVuot').innerHTML = vuot.length ? `Vượt kế hoạch <b>${vuot.length}</b> vị trí: ${esc(typeof chiTietVT_ === 'function' ? chiTietVT_(vuot, S.dm.vitri, (m) => G.tenVT(m)).join(' · ') : G.tenVT(vuot.join('|')))}` : ''; o.querySelector('#vuot').textContent = vuot.length ? `＋ Vị trí làm vượt kế hoạch (${vuot.length}) · sửa` : '＋ Vị trí làm vượt kế hoạch'; };
+    o.querySelector('#vuot').onclick = () => chay(async () => {
+      const phun = PHUN_DK.includes(ma); const tk = await G.doc('TickDinhKy', { 'Kỳ': S.dm.ky.ten, 'Mã việc': ma }).catch(() => []);
+      const xong = new Set(tk.filter((r) => (r['Trạng thái'] || 'Xong') === 'Xong').map((r) => r['Mã vị trí'])); const dang = new Set(tk.filter((r) => r['Trạng thái'] === 'Đang làm').map((r) => r['Mã vị trí']));
+      const dsAll = (G.dsVT ? G.dsVT(ma) : []).filter((v) => !s.chon.has(v.ma) && !con.includes(v.ma));
+      const r = await G.chonViTri({ ds: dsAll, chon: vuot, coMat: true, chonCaXong: phun,
+        trangThai: (m) => (xong.has(m) ? { cls: 'xong' } : dang.has(m) ? { cls: 'dang', sub: 'đang làm' } : { cls: '' }) });
+      let v = layVT(r); if (r && r.caNhom) v = dsAll.filter((x) => x.cum === r.cum).map((x) => x.ma);
+      if (v) { vuot = [...new Set(v)].filter((m) => phun || !xong.has(m)); veVuot(); } });
     const anh = G.oAnh(o.querySelector('#anh'), { toiDa: 6 });
     o.querySelector('#luu').onclick = (e) => chay(async () => {
-      if (!s.chon.size) throw new Error('Chưa chọn vị trí nào');
+      if (!s.chon.size && !vuot.length) throw new Error('Chưa chọn vị trí nào');
       const a = anh.ds(); if (!a.length) throw new Error('Cần ít nhất 1 ảnh');
-      await API.goi('dinhKy.luu', { viec: ma, trangThai: 'Xong', anh: a, ds: [...s.chon].map((v) => ({ vt: v, kv: (G.vt(v) || {}).kv || '' })), ghiChu: 'Hoàn thành ' + G.ngayVN(hn()) });
-      dong2(); bao(`Đã xong ${s.chon.size} vị trí`); if (sau) sau(s.chon.size);
+      const kv = (v) => ({ vt: v, kv: (G.vt(v) || {}).kv || '' });
+      if (s.chon.size) await API.goi('dinhKy.luu', { viec: ma, trangThai: 'Xong', anh: a, ds: [...s.chon].map(kv), ghiChu: 'Hoàn thành ' + G.ngayVN(hn()) });
+      if (vuot.length) { await API.goi('dinhKy.luu', { viec: ma, trangThai: 'Xong', anh: a, ds: vuot.map(kv), ghiChu: 'Làm vượt kế hoạch ' + G.ngayVN(hn()) });
+        if (opt && opt.gv) { const cu = String(opt.gv['Vị trí vượt'] || '').split('|').filter(Boolean); const moi = [...new Set(cu.concat(vuot))];
+          await API.goi('sua', { bang: 'GiaoViecNgay', khoa: { 'Mã': opt.gv['Mã'] }, doi: { 'Vị trí vượt': moi.join('|'), 'Giờ cập nhật': API.bayGio() } }).catch(() => {}); opt.gv['Vị trí vượt'] = moi.join('|'); } }
+      dong2(); bao(`Đã xong ${s.chon.size} vị trí${vuot.length ? ` + ${vuot.length} vượt kế hoạch` : ''}`); if (sau) sau(s.chon.size, vuot);
     }, e.target);
   });
 
@@ -181,17 +197,19 @@
     const dang = await G.doc('TickDinhKy', { 'Trạng thái': 'Đang làm' });
     gv.forEach((g) => {
       const ma = String(g['Mã nguồn']).slice(3); const vt = String(g['Mã vị trí']).split('|').filter(Boolean);
-      const con = vt.filter((v) => dang.some((r) => r['Mã việc'] === ma && r['Mã vị trí'] === v));
+      let con = vt.filter((v) => dang.some((r) => r['Mã việc'] === ma && r['Mã vị trí'] === v));
+      const chuVuot = () => { const v = String(g['Vị trí vượt'] || '').split('|').filter(Boolean); return v.length ? ` · <b>+${v.length}</b> vượt kế hoạch` : ''; };
       const nutX = m.querySelector(`[data-kq="${g['Mã']}"][data-k="Xong"]`); if (!nutX) return;
       const dong = nutX.closest('.dong-cham'); if (!dong || dong.querySelector('.dn-xongvt')) return;
-      dong.insertAdjacentHTML('beforeend', `<div class="dn-phu dn-xongvt"><span class="gian">📍 ${con.length ? `Còn <b>${con.length}</b>/${vt.length} vị trí đang làm` : `✓ Đã xong cả ${vt.length} vị trí`}</span>${con.length ? `<button type="button" class="nut nho chinh" data-xvt="${esc(g['Mã'])}">Đánh dấu vị trí xong</button>` : ''}</div>`);
+      dong.insertAdjacentHTML('beforeend', `<div class="dn-phu dn-xongvt"><span class="gian">📍 ${con.length ? `Còn <b>${con.length}</b>/${vt.length} vị trí đang làm` : `✓ Đã xong cả ${vt.length} vị trí`}${chuVuot()}</span><button type="button" class="nut nho ${con.length ? 'chinh' : ''}" data-xvt="${esc(g['Mã'])}">${con.length ? 'Đánh dấu vị trí xong' : '＋ Vị trí vượt kế hoạch'}</button></div>`);
       if (!con.length && !dong.querySelector('[data-kq].dang')) nutX.click(); // 10/12: không đè lựa chọn "Làm tiếp mai" của tổ trưởng
       const b = dong.querySelector('[data-xvt]'); if (!b) return;
       b.onclick = () => G.xongViTriDK(ma, con, (n) => {
         const conLai = con.length - n; const k = conLai ? 'Làm một phần' : 'Xong';
         const nk = m.querySelector(`[data-kq="${g['Mã']}"][data-k="${k}"]`); if (nk) nk.click();
-        b.closest('.dn-xongvt').querySelector('.gian').innerHTML = conLai ? `📍 Còn <b>${conLai}</b>/${vt.length} vị trí đang làm · mai làm tiếp` : `✓ Đã xong cả ${vt.length} vị trí`;
-        if (!conLai) b.remove(); });
+        if (!conLai) con = [];
+        b.closest('.dn-xongvt').querySelector('.gian').innerHTML = (conLai ? `📍 Còn <b>${conLai}</b>/${vt.length} vị trí đang làm · mai làm tiếp` : `✓ Đã xong cả ${vt.length} vị trí`) + chuVuot();
+        if (!conLai) { b.textContent = '＋ Vị trí vượt kế hoạch'; b.classList.remove('chinh'); } }, { gv: g });
     });
   };
 })();

@@ -97,13 +97,13 @@
       const luu = g['Trạng thái'] === 'Xong' ? 'xong' : g['Trạng thái'] === 'Đang làm' ? 'dang' : 'chua';
       const t = luu === 'xong' ? 'xong' : suy || luu;
       if (!thuCong && suy && suy !== luu) API.goi('sua', { bang: 'GiaoViecNgay', khoa: { 'Mã': g['Mã'] }, doi: { 'Trạng thái': suy === 'xong' ? 'Xong' : 'Đang làm', 'Giờ cập nhật': API.bayGio() } }).catch(() => {});
-      out.push({ tt2: true, ten: g['Nội dung'], ma: g['Mã'], tt: t, link, thuCong, maViec: ma, con: g._con || [], tien, phu: [rutGon(G.vtGV(g)), tien, nguoi ? nguoi + ' người' : ''].filter(Boolean).join(' · ') });
+      out.push({ tt2: true, ten: g['Nội dung'], ma: g['Mã'], g, tt: t, link, thuCong, maViec: ma, con: g._con || [], tien, phu: [rutGon(G.vtGV(g)), tien, nguoi ? nguoi + ' người' : ''].filter(Boolean).join(' · ') });
     }
     return out;
   };
   G.dongTT = (x) => { const ic = x.tt === 'xong' ? '✅' : x.tt === 'dang' ? '◐' : '⬜';
     const nut = x.tt === 'xong' ? '' : x.thuCong ? `<button class="nut nho ${x.tt === 'dang' ? 'chinh' : ''}" data-tt="${esc(x.ma)}">${x.tt === 'dang' ? '✓ Xong' : '▶ Bắt đầu'}</button>`
-      : x.tt === 'dang' && (x.maViec && /^DV0|DV3|DV4/.test(x.maViec) && x.con.length) ? `<button class="nut nho chinh" data-xvt2="${esc(x.ma)}">✓ Xong vị trí</button>`
+      : x.tt === 'dang' && (x.maViec && /^DV0|DV3|DV4/.test(x.maViec)) ? `<button class="nut nho ${x.con.length ? 'chinh' : ''}" data-xvt2="${esc(x.ma)}">${x.con.length ? '✓ Xong vị trí' : '＋ Vị trí vượt'}</button>`
         : x.tt === 'dang' && x.maViec === 'CN04' ? `<button class="nut nho" data-ghi="${esc(x.link)}">＋ Ghi</button><button class="nut nho chinh" data-tt="${esc(x.ma)}">✓ Xong</button>`
           : x.link ? `<button class="nut nho ${x.tt === 'chua' ? 'chinh' : ''}" data-ghi="${esc(x.link)}">Ghi ›</button>` : '';
     return `<div class="the-viec dong-tt" data-mo="${esc(x.ma)}" style="cursor:pointer"><span class="bt">${ic}</span><span class="gian"><b>${esc(x.ten)}</b><span class="mo">${esc(x.phu)}</span></span><span class="nhom-nut" style="flex:none;gap:6px">${nut}</span></div>`; };
@@ -116,7 +116,7 @@
     m.querySelectorAll('[data-ghi]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); location.hash = '#/' + b.dataset.ghi; }; });
     m.querySelectorAll('[data-tt]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); const x = viec.find((y) => y.ma === b.dataset.tt);
       chay(async () => { await API.goi('sua', { bang: 'GiaoViecNgay', khoa: { 'Mã': x.ma }, doi: { 'Trạng thái': x.tt === 'dang' ? 'Xong' : 'Đang làm', 'Giờ cập nhật': API.bayGio() } }); G.taiLai(); }, b); }; });
-    m.querySelectorAll('[data-xvt2]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); const x = viec.find((y) => y.ma === b.dataset.xvt2); G.xongViTriDK(x.maViec, x.con, () => G.taiLai()); }; });
+    m.querySelectorAll('[data-xvt2]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); const x = viec.find((y) => y.ma === b.dataset.xvt2); G.xongViTriDK(x.maViec, x.con, () => G.taiLai(), { gv: x.g }); }; });
   };
 
   /* =========================== 98: PHIẾU "CHĂM SÓC CÂY BÊN TRONG VILLA" =========================== */
