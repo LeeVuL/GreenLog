@@ -58,6 +58,30 @@
   setInterval(() => { if (S.u && S.u.ten) { ap(); veNut(); if (Date.now() - taiLuc > 10 * 60e3) chay(); } }, 1500);
   window.addEventListener('hashchange', () => setTimeout(() => { ap(); veNut(); }, 50));
 
+  /* 0.28.0 (29/12): đầu ca, cuối ca khi thay ca — thẻ tình trạng 2 đội + nút làm tiếp cho đội kia;
+     sáng chưa gửi kế hoạch thì Chốt ngày có nút lập kế hoạch bổ sung (ghi Trễ) để chiều vẫn chốt được */
+  let dangVe = false;
+  async function theHaiDoi() {
+    const h = location.hash; const laDau = /^#\/batdaungay/.test(h); const laCuoi = /^#\/chotngay/.test(h); if (!laDau && !laCuoi) return;
+    const m = document.getElementById('noiDung'); if (!m || dangVe) return;
+    if (laCuoi && !m.querySelector('.cn-bosung')) { const p = [...m.querySelectorAll('p.mo')].find((x) => /Sáng chưa gửi kế hoạch ngày/.test(x.textContent));
+      if (p) p.insertAdjacentHTML('afterend', `<div class="cn-bosung" style="margin-top:6px"><div class="mo">Sáng chưa gửi kế hoạch nên chưa có việc để chốt. Lập kế hoạch bổ sung (ghi là gửi trễ), chọn các việc đội đã làm hôm nay, rồi quay lại đây chốt.</div><a class="nut chinh rong" href="#/batdaungay" style="margin-top:6px">＋ Lập kế hoạch bổ sung cho ${esc(S.u.doi || '')}</a></div>`); }
+    if (!tc || !S.u || m.querySelector('.tc-haidoi')) return;
+    dangVe = true;
+    try {
+      const nl = await G.doc('NgayLamViec', { 'Ngày': hn() }).catch(() => []);
+      const loai = laDau ? 'Bắt đầu ngày' : 'Chốt ngày'; const ten = laDau ? 'Đầu ca' : 'Cuối ca';
+      const tt = (d) => { const r = nl.find((x) => x['Đội'] === d && x['Loại'] === loai); return r ? `✓ đã gửi ${esc(String(r['Giờ']).slice(11, 16))}` : 'chưa gửi'; };
+      const khac = S.u.doi === tc.goc ? tc.doi : tc.goc;
+      if (m.querySelector('.tc-haidoi') || !/^#\/(batdaungay|chotngay)/.test(location.hash)) return;
+      m.insertAdjacentHTML('afterbegin', `<div class="the tc-haidoi" style="background:#FFF8E6;border:1px solid #E3B341"><b>✍ ${ten} 2 đội (thay ca ${esc(tc.nguoi)})</b>
+        ${[tc.goc, tc.doi].map((d) => `<div class="hang" style="margin-top:4px"><span class="gian">${d === S.u.doi ? '▶ ' : ''}${esc(d)}</span><span class="mo">${tt(d)}</span></div>`).join('')}
+        <button type="button" class="nut rong" data-tcsang="${esc(khac)}" style="margin-top:6px">Chuyển sang làm ${ten.toLowerCase()} cho ${esc(khac)} →</button></div>`);
+      const b = m.querySelector('[data-tcsang]'); if (b) b.onclick = () => { sessionStorage.setItem(KC, JSON.stringify({ ngay: hn(), doi: b.dataset.tcsang })); ap(); veNut(); G.bao(`${ten} cho ${b.dataset.tcsang}`); G.taiLai && G.taiLai(); };
+    } finally { dangVe = false; }
+  }
+  new MutationObserver(() => { if (/^#\/(batdaungay|chotngay)/.test(location.hash)) setTimeout(theHaiDoi, 300); }).observe(document.documentElement, { childList: true, subtree: true });
+
   /* Trưởng bộ phận: đặt tổ trưởng thay ca (Thêm → Tổ trưởng thay ca) */
   G.man.thayca = { ten: 'Tổ trưởng thay ca', bt: '🔁', ic: 'vai_tro', nhom: 'Quản lý', ph: () => !!(G.laAnhVu && G.laAnhVu()), fn: async () => {
     const m = G.khung('Tổ trưởng thay ca', 'Người thay làm được mọi báo cáo trong ngày của đội được thay', '#/them');
