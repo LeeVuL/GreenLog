@@ -312,7 +312,7 @@
   const LOAI_CAY = ['Cỏ', 'Cây bụi', 'Hàng rào', 'Cây bóng mát']; const DV_PHUN = { 'Cỏ': 'DV04', 'Cây bụi': 'DV05', 'Hàng rào': 'DV05', 'Cây bóng mát': 'DV06' };
   G.ktctForm = async (loai, maDH) => {
     await G.vtNap(); await G.ctNap(); const loaiTen = loai === 'la' ? 'Phun phân bón lá' : 'Phun thuốc';
-    const m = G.khung(loaiTen, maDH ? 'Cho hồ sơ dịch hại ' + maDH : 'Chọn phương án đã duyệt · nhập số bình', '#/phunbon');
+    const m = G.khung(loaiTen, maDH ? 'Cho hồ sơ dịch hại ' + maDH : 'Vị trí → nhóm cây → dung tích bình → thuốc → số bình', '#/phunbon');
     const dh = maDH ? (await G.doc('DichHai', { 'Mã DH': maDH }))[0] : null;
     const st = { vt: { cum: '', mat: 'Cả 3', chon: new Set(dh && dh['Mã vị trí'] ? [dh['Mã vị trí']] : []) }, cay: dh ? (/cỏ/i.test(dh['Nhóm cây']) ? 'Cỏ' : /bóng mát/i.test(dh['Nhóm cây']) ? 'Cây bóng mát' : 'Cây bụi') : '' };
     const ve = () => {
@@ -322,7 +322,7 @@
         <div class="the"><div id="f2"></div></div><button class="nut chinh rong" id="luu" style="margin-bottom:30px">Lưu nhật ký</button>`;
       G.luoiVT(m.querySelector('#lv'), { ds: S.dm.vitri.filter((v) => v.ap === 'Có'), st: st.vt, trangThai: () => ({ cls: '' }), coMat: true });
       m.querySelectorAll('#cCay [data-v]').forEach((b) => { b.onclick = () => { st.cay = b.dataset.v; ve(); }; });
-      const el = m.querySelector('.ktct'); if (el) G.ktct.gan(el);
+      const el = m.querySelector('.ktct'); if (el) { el.dataset.b0 = 2; G.ktct.gan(el); }
       const lay2 = G.form(m.querySelector('#f2'), [{ k: 'bh', nhan: 'Bảo hộ đã dùng', loai: 'nhieu', ds: S.dm.baoHo || ['Khẩu trang', 'Găng tay'], gt: ['Khẩu trang', 'Găng tay'] }, { k: 'anh', nhan: 'Ảnh', loai: 'anh', toiDa: 4 }, { k: 'gc', nhan: 'Ghi chú', loai: 'mota' }]);
       m.querySelector('#luu').onclick = (e) => chay(async () => {
         const vts = [...st.vt.chon]; if (!vts.length) throw new Error('Chọn vị trí'); if (!st.cay) throw new Error('Chọn nhóm cây');

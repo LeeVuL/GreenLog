@@ -87,7 +87,7 @@
   const nho = { sau: null, cay: null, ct: 0 };
   const traSau = (ten, c, ctThu) => { const s = G.ctSau(ten, c); if (!s) return null; const ct = (s.ct || []).filter(Boolean); const i = (ctThu || 0) % ct.length; nho.sau = ten; nho.cay = c; nho.ct = i;
     const x = ct[i]; const t = G.SAU_SP ? (S.dm.thuoc || []).find((y) => bo(y.tenNgan || y.ten) === bo(x.sp)) : null;
-    return { chu: `${ten}${c ? ' trên ' + c.ten : ''}: ${s.nhan}.\nCông thức ${i + 1}/${ct.length}: ${x.sp}${x.lieu ? ` ${x.lieu} ${x.dvt}${/\//.test(x.dvt) ? '' : '/bình 16 lít'}` : ''}${x.nhom ? ` (${x.nhom})` : ''}${t ? ` · ${G.ttKho(t)}` : ''}.${s.ghi ? '\n' + s.ghi : ''}\nLần sau đổi sang công thức kế tiếp để không bị kháng thuốc.`,
+    return { chu: `${ten}${c ? ' trên ' + c.ten : ''}: ${s.nhan}.\nCông thức ${i + 1}/${ct.length}: ${x.sp}${x.lieu ? (/\//.test(x.dvt) ? ` ${x.lieu} ${x.dvt}` : ` ${G.so(G.lamTronLieu ? G.lamTronLieu(x.lieu * (G.binhV ? G.binhV() : 20) / 16) : x.lieu)} ${x.dvt}/bình ${G.binhV ? G.binhV() : 20} lít`) : ''}${x.nhom ? ` (${x.nhom})` : ''}${t ? ` · ${G.ttKho(t)}` : ''}.${s.ghi ? '\n' + s.ghi : ''}\nLần sau đổi sang công thức kế tiếp để không bị kháng thuốc.`,
       hoi: [['Công thức khác', 'công thức khác'], ['Mở danh mục thuốc', 'mở danh mục thuốc']] }; };
   const goc = G.traLoiMam;
   G.traLoiMam = async (cau, nguon) => { const t = ' ' + bo(cau) + ' '; let r = null;

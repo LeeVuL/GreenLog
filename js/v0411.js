@@ -218,7 +218,7 @@
   /* Pháp: báo đã mua · TBP: duyệt / trả lại / đánh dấu hết hàng */
   G.xuLyKhoThuoc = (t) => {
     const tt = G.ttKho(t); const anh = G.laAnhVu();
-    G.hop(t.tenNgan || t.ten, `<p class="mo" style="margin-top:0">${esc(t.nhom || '')}</p><p>Tình trạng kho: <span class="chip ${MAU[tt] || ''}">${esc(tt)}</span>${t.lieu16 ? ` · liều ${esc(t.lieu16)}` : ''} · ${esc(G.clChu(t))}</p><div id="f"></div><div class="nhom-nut" id="nn"></div>`, (o, dong) => {
+    G.hop(t.tenNgan || t.ten, `<p class="mo" style="margin-top:0">${esc(t.nhom || '')}</p><p>Tình trạng kho: <span class="chip ${MAU[tt] || ''}">${esc(tt)}</span>${t.lieu16 ? ` · liều ${esc(G.lieu20(t.lieu16))}` : ''} · ${esc(G.clChu(t))}</p><div id="f"></div><div class="nhom-nut" id="nn"></div>`, (o, dong) => {
       const nn = o.querySelector('#nn'); let lay = null;
       if (laPhap() && [TT.chua, TT.het].includes(tt)) { lay = G.form(o.querySelector('#f'), [{ k: 'sl', nhan: 'Số lượng đã mua', loai: 'so' }, { k: 'anh', nhan: 'Ảnh hàng, hóa đơn', loai: 'anh', bb: true, toiDa: 3 }, { k: 'gc', nhan: 'Ghi chú', loai: 'mota' }]);
         nn.innerHTML = '<button class="nut chinh rong" id="mua">📦 Báo đã bổ sung thuốc này</button>';

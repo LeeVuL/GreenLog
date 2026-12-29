@@ -55,9 +55,9 @@
   const thuocFn = G.man.thuoc && G.man.thuoc.fn;
   if (thuocFn) G.man.thuoc.fn = async (...a) => { await thuocFn(...a); if (a[0]) return; const m = document.getElementById('noiDung'); if (!m) return;
     nutXuat(m, async () => { const d = await G.anhDM(); const q = dangLoc(m); const ds = (S.dm.thuoc || []).filter((t) => !q || JSON.stringify(t).toLowerCase().includes(q));
-      const cot = ['Tên', 'Nhóm', 'Hoạt chất', 'ĐVT', 'Liều / bình 16 L', 'Cách ly (ngày)', 'Bảo hộ', 'Link ảnh'];
+      const cot = ['Tên', 'Nhóm', 'Hoạt chất', 'ĐVT', 'Liều / bình 20 L', 'Cách ly (ngày)', 'Bảo hộ', 'Link ảnh'];
       const anhT = (t) => (G.anhThuocDong ? G.anhThuocDong(d, t.ten) : ((d.thuoc || {})[t.ten] || {}).anh || []);
-      const dong = ds.map((t) => [t.ten, t.nhom || '', t.hoatChat || t.hc || '', t.dvt || '', t.lieu16 || '', t.cachLy || '', [].concat(t.baoHo || []).join(', '), anhT(t).map((x) => x.url).join(' | ')]);
+      const dong = ds.map((t) => [t.ten, t.nhom || '', t.hoatChat || t.hc || '', t.dvt || '', (G.lieu20 ? G.lieu20(t.lieu16 || '') : t.lieu16 || ''), t.cachLy || '', [].concat(t.baoHo || []).join(', '), anhT(t).map((x) => x.url).join(' | ')]);
       const anh = ds.flatMap((t) => anhT(t).map((x, i) => ({ ten: `${t.ten}_${i + 1}`, url: x.url })));
       G.xuatChon({ ten: 'DanhMucThuocPhan_' + API.ngay(), tieuDe: `Danh mục thuốc, phân${q ? ' (lọc: ' + q + ')' : ''}`, cot, dong, anh }); }); };
 })();

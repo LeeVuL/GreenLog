@@ -263,30 +263,36 @@
   async function manPhun(loai, maDH) {
     if (!S.dm._duAn) await G.taiDuAn();
     const ten = { thuoc: 'Phun thuốc', la: 'Phun phân bón lá', goc: 'Bón phân gốc' }[loai];
-    const m = G.khung(ten, maDH ? 'Cho hồ sơ dịch hại ' + maDH : 'Bình điện 20 lít (sửa được)', '#/phunbon/moi');
+    const m = G.khung(ten, maDH ? 'Cho hồ sơ dịch hại ' + maDH : 'Chọn vị trí → dung tích bình → thuốc → số bình', '#/phunbon/moi');
     const dh = maDH ? (await G.doc('DichHai', { 'Mã DH': maDH }))[0] : null;
     const key = loai + (maDH || '');
-    const st = manPhun.st && manPhun.st.key === key ? manPhun.st : (manPhun.st = { key, vt: { cum: '', mat: 'Cả 3', chon: new Set() }, cay: dh ? (/cỏ/i.test(dh['Nhóm cây']) ? 'Cỏ' : /bóng mát/i.test(dh['Nhóm cây']) ? 'Cây bóng mát' : 'Cây bụi') : '', dt: dh ? dh['Loại dịch hại'] : '', md: dh ? 'Điều trị' : 'Phòng', sp: [], binh: 1, dvKL: 'kg' });
+    const st = manPhun.st && manPhun.st.key === key ? manPhun.st : (manPhun.st = { key, vt: { cum: '', mat: 'Cả 3', chon: new Set() }, cay: dh ? (/cỏ/i.test(dh['Nhóm cây']) ? 'Cỏ' : /bóng mát/i.test(dh['Nhóm cây']) ? 'Cây bóng mát' : 'Cây bụi') : '', dt: dh ? dh['Loại dịch hại'] : '', md: dh ? 'Điều trị' : 'Phòng', sp: [], binh: 1, dvKL: 'kg', V: G.binhV ? G.binhV() : 20 });
+    /* 0.27.9: liều gốc theo 1 lít (g0) → liều cho bình đang chọn, làm tròn 0,5; liều sửa tay giữ nguyên khi đổi bình */
+    const lt = (x) => (G.lamTronLieu ? G.lamTronLieu(x) : Math.round(x * 10) / 10);
+    const spMoi = (t, l16, dvt) => { const g0 = +l16 > 0 ? +l16 / 16 : 0; return { t, g0, lieu: loai === 'goc' ? '' : g0 ? lt(g0 * st.V) : '', dvt, tay: false }; };
+    const doiV = (v) => { v = +String(v).replace(',', '.'); if (!(v > 0)) return; st.V = v; if (G.datBinhV) G.datBinhV(v); st.sp.forEach((x) => { if (!x.g0) return; if (x.tay) x.canhV = true; else x.lieu = lt(x.g0 * v); }); ve(); };
     const ve = () => {
       const g = loai === 'thuoc' && st.dt ? G.goiYThuoc(st.dt) : null;
-      if (g && !st.sp.length && g.spChinh) { st.sp = [Object.assign({}, g.spChinh)]; if (/Thần Hổ/i.test(g.ghi || '')) { const th = S.dm.thuoc.find((t) => /thần hổ/i.test(t.ten)); if (th) st.sp.push({ t: th, lieu: 5, dvt: 'ml' }); } st.tuGoiY = true; }
+      if (g && !st.sp.length && g.spChinh) { st.sp = [spMoi(g.spChinh.t, g.spChinh.lieu, g.spChinh.dvt)]; if (/Thần Hổ/i.test(g.ghi || '')) { const th = S.dm.thuoc.find((t) => /thần hổ/i.test(t.ten)); if (th) st.sp.push(spMoi(th, 5, 'ml')); } st.tuGoiY = true; }
       st.ky = kyNhau(st.sp); const cl = st.sp.reduce((x, y) => Math.max(x, +y.t.cachLy || 0), 0);
       const dsCayLoai = loai === 'goc' ? LOAI_CAY.concat(['Thủy sinh']) : LOAI_CAY;
       let i = 0; const buoc = (t) => `<div class="buoc"><span>${++i}</span>${t}</div>`;
       m.innerHTML = `<div class="the">${buoc(loai === 'goc' ? 'Khu vực bón' : 'Vị trí phun')}<div id="lv"></div></div>
+        ${loai === 'goc' ? '' : `<div class="the">${buoc('Dung tích bình phun')}${G.binhChonHTML ? G.binhChonHTML(st.V) : ''}<div class="mo" style="margin-top:4px">Liều thuốc bên dưới app tự tính cho bình ${G.so(st.V)} L</div></div>`}
         <div class="the">${buoc(loai === 'goc' ? 'Dùng cho' : 'Loại cây')}<div class="chon boc" id="cCay">${dsCayLoai.map((x) => `<button data-v="${x}" class="${st.cay === x ? 'dang' : ''}">${x}</button>`).join('')}</div></div>
         ${loai === 'thuoc' ? `<div class="the">${buoc('Dịch hại')}<div class="hai-nut" style="margin-bottom:8px"><button data-md="Phòng" class="${st.md === 'Phòng' ? 'dang xanh' : ''}">Phòng</button><button data-md="Điều trị" class="${st.md === 'Điều trị' ? 'dang vang' : ''}">Điều trị</button></div>
           <div class="chon boc" id="cDT">${(S.dm.dhThuoc || []).map((x) => `<button data-v="${esc(x.dh)}" class="${st.dt === x.dh ? 'dang' : ''}">${esc(x.dh)}</button>`).join('')}</div></div>` : ''}
         <div class="the">${buoc(loai === 'thuoc' ? 'Công thức an toàn app đề xuất' : loai === 'la' ? 'Phân bón lá và liều / bình' : 'Loại phân và khối lượng')}
           ${g ? `<p class="mo" style="margin-top:0">${esc(g.nhan || '')}${g.spLuan ? ` · Luân phiên lần sau: <b>${esc(g.spLuan.t.tenNgan || g.spLuan.t.ten)} ${esc(g.spLuan.lieu)} ${esc(g.spLuan.dvt)}</b>` : ''}${g.ghi ? ' · ' + esc(g.ghi) : ''}</p>` : loai === 'thuoc' ? '<p class="mo">Chọn dịch hại để app đề xuất thuốc và liều.</p>' : ''}
-          ${st.sp.map((x, j) => `<div class="dong-sp"><div><b style="font-size:13px">${esc(x.t.tenNgan || x.t.ten)}</b><div class="mo">${x.t.lieu16 ? 'Nhãn: ' + esc(x.t.lieu16) + ' · ' : ''}${G.clChu(x.t)}</div></div>
+          ${st.sp.map((x, j) => `<div class="dong-sp"><div><b style="font-size:13px">${esc(x.t.tenNgan || x.t.ten)}</b><div class="mo">${loai !== 'goc' && x.g0 ? `Bình ${G.so(st.V)} L: <b>${G.so(lt(x.g0 * st.V))} ${esc(x.dvt)}</b>${x.tay ? ' · đã sửa tay' : ''} · ` : x.t.lieu16 ? 'Nhãn: ' + esc(G.lieu20 ? G.lieu20(x.t.lieu16) : x.t.lieu16) + ' · ' : ''}${G.clChu(x.t)}</div>${x.canhV ? `<div class="mo" style="color:var(--cam,#B4621E)">⚠ Đã đổi bình: liều tự sửa giữ nguyên, kiểm tra lại <button type="button" class="nut nho" data-dgy="${j}">Dùng ${G.so(lt(x.g0 * st.V))} ${esc(x.dvt)}</button></div>` : ''}</div>
             <input type="number" step="any" inputmode="decimal" value="${esc(x.lieu)}" data-l="${j}" placeholder="${loai === 'goc' ? 'khối lượng' : 'liều'}"><button class="xx" data-x="${j}">✕</button></div>
-            ${loai === 'goc' ? '' : `<div class="chon boc" style="margin:-2px 0 8px">${['ml', 'g', 'gói'].map((u) => `<button data-u="${j}" data-v="${u}" class="${x.dvt === u ? 'dang' : ''}">${u}/bình</button>`).join('')}</div>`}`).join('')}
+            ${loai === 'goc' ? '' : `<div class="chon boc" style="margin:-2px 0 8px">${['ml', 'g', 'gói'].map((u) => `<button data-u="${j}" data-v="${u}" class="${x.dvt === u ? 'dang' : ''}">${u}/bình ${G.so(st.V)} L</button>`).join('')}</div>`}`).join('')}
           ${loai === 'goc' ? `<div class="chon boc">${['kg', 'bao'].map((u) => `<button data-kl="${u}" class="${st.dvKL === u ? 'dang' : ''}">tính theo ${u}${u === 'bao' ? ' (25 kg)' : ''}</button>`).join('')}</div>` : ''}
           <button type="button" class="nut rong" id="themSP">${loai === 'thuoc' ? '↻ Đổi / thêm thuốc (tổ trưởng)' : '＋ Thêm phân'}</button>
           ${st.ky.length ? `<div class="canh-bao do" style="margin-top:8px">⚠️ Pha kỵ: ${st.ky.map(esc).join('; ')}. Vẫn lưu được nhưng Trưởng bộ phận được báo và tự đưa vào mục nhắc trong họp.</div>` : ''}</div>
-        ${loai === 'goc' ? '' : `<div class="the">${buoc('Số bình')}<div class="hang"><div class="gian mo">${st.sp.map((x) => `${esc(x.t.tenNgan || x.t.ten)}: ${G.so((+x.lieu || 0) * st.binh, 2)} ${esc(x.dvt)}`).join(' · ') || 'Chưa chọn'}</div>
-          <button class="tron" id="tru">−</button><b class="so-vua" style="min-width:34px;text-align:center">${st.binh}</b><button class="tron chinh" id="cong">＋</button></div></div>`}
+        ${loai === 'goc' ? '' : `<div class="the">${buoc('Số bình đã phun')}<div class="hang"><div class="gian"></div>
+          <button class="tron" id="tru">−</button><b class="so-vua" style="min-width:34px;text-align:center">${st.binh}</b><button class="tron chinh" id="cong">＋</button></div>
+          <div style="margin-top:6px"><b>${st.binh} bình × ${G.so(st.V)} L = ${G.so(st.binh * st.V)} L nước</b><div class="mo">${st.sp.map((x) => `${esc(x.t.tenNgan || x.t.ten)} <b>${G.so((+x.lieu || 0) * st.binh, 2)} ${esc(x.dvt)}</b>`).join(' · ') || 'Chưa chọn thuốc'}</div></div></div>`}
         <div class="the"><div id="f2"></div></div>
         <div class="the" style="background:var(--xanh-nhat)">Cách ly: <b>${cl} ngày</b>${cl ? ` · hết cách ly ${G.ngayVN(G.congNgay(hn(), cl))}` : ''}${loai === 'thuoc' && DV_PHUN[st.cay] ? `<br>Lưu xong tự đánh dấu "${esc(G.dvTen(DV_PHUN[st.cay]))}"` : loai === 'goc' && DV_BON[st.cay] ? `<br>Lưu xong tự đánh dấu "${esc(G.dvTen(DV_BON[st.cay]))}"` : loai === 'la' ? '<br>Phun phân bón lá không gắn việc định kỳ.' : ''}</div>
         <button class="nut chinh rong" id="luu" style="margin-bottom:30px">Lưu nhật ký</button>`;
@@ -295,11 +301,14 @@
       m.querySelectorAll('#cCay [data-v]').forEach((b) => { b.onclick = () => { st.cay = b.dataset.v; ve(); }; });
       m.querySelectorAll('#cDT [data-v]').forEach((b) => { b.onclick = () => { st.dt = b.dataset.v; if (st.tuGoiY) st.sp = []; ve(); }; });
       m.querySelectorAll('[data-md]').forEach((b) => { b.onclick = () => { st.md = b.dataset.md; ve(); }; });
-      m.querySelectorAll('[data-l]').forEach((x) => { x.onchange = () => { st.sp[+x.dataset.l].lieu = x.value; ve(); }; });
+      m.querySelectorAll('[data-l]').forEach((x) => { x.onchange = () => { const s0 = st.sp[+x.dataset.l]; s0.lieu = x.value; s0.tay = !!s0.g0 && Math.abs(+x.value - lt(s0.g0 * st.V)) > 1e-6; s0.canhV = false; ve(); }; });
+      m.querySelectorAll('[data-binhv]').forEach((b) => { b.onclick = () => doiV(b.dataset.binhv); });
+      m.querySelectorAll('[data-binhkhac]').forEach((x) => { x.onchange = () => doiV(x.value); });
+      m.querySelectorAll('[data-dgy]').forEach((b) => { b.onclick = () => { const s0 = st.sp[+b.dataset.dgy]; s0.lieu = lt(s0.g0 * st.V); s0.tay = false; s0.canhV = false; ve(); }; });
       m.querySelectorAll('[data-x]').forEach((b) => { b.onclick = () => { st.sp.splice(+b.dataset.x, 1); st.tuGoiY = false; ve(); }; });
       m.querySelectorAll('[data-u]').forEach((b) => { b.onclick = () => { st.sp[+b.dataset.u].dvt = b.dataset.v; ve(); }; });
       m.querySelectorAll('[data-kl]').forEach((b) => { b.onclick = () => { st.dvKL = b.dataset.kl; ve(); }; });
-      m.querySelector('#themSP').onclick = async () => { const t = await G.chonThuoc(); if (t) { const l = docLieu(t.t.lieu16); st.sp.push({ t: t.t, lieu: loai === 'goc' ? '' : l ? l.n : '', dvt: l ? l.dvt : 'ml' }); st.tuGoiY = false; ve(); } };
+      m.querySelector('#themSP').onclick = async () => { const t = await G.chonThuoc(); if (t) { const l = docLieu(t.t.lieu16); st.sp.push(spMoi(t.t, l ? l.n : 0, l ? l.dvt : 'ml')); st.tuGoiY = false; ve(); } };
       const tr = m.querySelector('#tru'); if (tr) tr.onclick = () => { st.binh = Math.max(1, st.binh - 1); ve(); };
       const cg = m.querySelector('#cong'); if (cg) cg.onclick = () => { st.binh++; ve(); };
       const lay2 = G.form(m.querySelector('#f2'), [{ k: 'bh', nhan: 'Bảo hộ đã dùng', loai: 'nhieu', ds: S.dm.baoHo, gt: ['Khẩu trang', 'Găng tay'] }, { k: 'da', nhan: 'Thuộc dự án (tự gợi ý theo vị trí)', loai: 'chonds', ds: (S.dm._duAn || []).map((a) => a['Mã DA'] + ' · ' + a['Tên']) },
@@ -312,7 +321,7 @@
         const cl2 = st.sp.reduce((x, y) => Math.max(x, +y.t.cachLy || 0), 0); const ngay = hn();
         const da = b.da ? String(b.da.ten || b.da).split(' · ')[0] : (G.duAnGoiY((S.dm._duAn || []), vts[0])[0] || { diem: 0 }).diem === 2 ? G.duAnGoiY(S.dm._duAn, vts[0])[0].a['Mã DA'] : '';
         const nk = await API.goi('ghi', { bang: 'NhatKyPhunBon', dong: { 'Mã NK': '', 'Ngày giờ': API.bayGio().slice(0, 16), 'Loại (Phun thuốc/Phun phân bón lá/Bón gốc)': ten === 'Bón phân gốc' ? 'Bón gốc' : ten, 'Mục đích': loai === 'thuoc' ? st.md : '', 'Nhóm cây': st.cay, 'Đối tượng': st.dt || '',
-          'Cụm': [...new Set(vts.map((x) => (G.vt(x) || {}).cum))].join(', '), 'Mã vị trí': vts.join(' | '), 'Vị trí chi tiết': G.tenVT(vts.join('|')), 'Số bình': loai === 'goc' ? '' : st.binh, 'Bảo hộ': b.bh, 'Cách ly dài nhất (ngày)': cl2, 'Hết cách ly': cl2 ? G.congNgay(ngay, cl2) : '',
+          'Cụm': [...new Set(vts.map((x) => (G.vt(x) || {}).cum))].join(', '), 'Mã vị trí': vts.join(' | '), 'Vị trí chi tiết': G.tenVT(vts.join('|')), 'Số bình': loai === 'goc' ? '' : st.binh, 'Dung tích bình (L)': loai === 'goc' ? '' : st.V, 'Tổng nước (L)': loai === 'goc' ? '' : st.V * st.binh, 'Bảo hộ': b.bh, 'Cách ly dài nhất (ngày)': cl2, 'Hết cách ly': cl2 ? G.congNgay(ngay, cl2) : '',
           'Ảnh': b.anh, 'Mã dịch hại': maDH || '', 'Cảnh báo pha': st.ky.join('; '), 'Đổi thuốc': st.tuGoiY ? '' : 'Có', 'Mã DA': da, 'Ghi chú': b.gc, 'Người ghi': '' } });
         await API.goi('ghiNhieu', { bang: 'NhatKyPhunBonChiTiet', dong: st.sp.map((x, j) => ({ 'Mã NK': nk['Mã NK'], 'STT': j + 1, 'Sản phẩm': x.t.ten, 'Liều / bình': loai === 'goc' ? '' : x.lieu, 'ĐVT': loai === 'goc' ? st.dvKL : x.dvt, 'Tổng lượng': loai === 'goc' ? +x.lieu : (+x.lieu) * st.binh, 'Cách ly (ngày)': x.t.cachLy })) });
         if (st.ky.length) await API.goi('ghi', { bang: 'DuaVaoHop', dong: { 'Mã': G.ma('GH'), 'Ngày': '', 'Loại': 'Pha kỵ', 'Liên kết': '#/phunbon', 'Tiêu đề': 'Nhật ký ' + nk['Mã NK'], 'Nội dung': 'Pha kỵ: ' + st.ky.join('; ') + ' · ' + G.tenVT(vts.join('|')), 'Đội': S.u.doi || '', 'Trạng thái': 'Chờ họp', 'Người ghi': '' } }).catch(() => {});
