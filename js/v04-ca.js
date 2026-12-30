@@ -85,6 +85,54 @@
       const sot = r ? json(r['Còn sót'], []).length : 0;
       return `<a class="muc" href="#/ketthucca/xem/${ngay}" style="color:inherit;text-decoration:none"><div class="gian"><b>${esc(t)}</b><div class="mo">${r ? `Kết thúc ca ${esc(String(r['Giờ']).slice(11, 16))} · ${json(r['Đã làm'], []).length} đã làm${sot ? ` · <span style="color:var(--cam)">${sot} còn sót</span>` : ''}` : nghi.includes(t) ? `<span style="color:var(--cam)">Nghỉ${lamThay ? ' · ' + esc(lamThay) + ' làm thay' : ''}</span>` : ngay === hn() && gioNay() <= GIO_CA ? 'Đang trong ca' : '<span style="color:var(--do)">Chưa kết thúc ca</span>'}</div></div>${r ? `<span class="chip ${r['Trạng thái'] === 'Đã xem' ? 'xanh' : 'cam'}">${esc(r['Trạng thái'])}</span>` : ''}</a>`; }).join('')}</div>`;
   };
+  /* 0.28.2 (30/12): Trưởng bộ phận đánh dấu nội bộ nghỉ (kể cả cả hai cùng nghỉ) và ghi kết thúc ca thay — việc chưa làm có lý do "cả hai nghỉ" để lưu nhật ký */
+  const NGUOI_THAY = 'Nội bộ (cả hai nghỉ)';
+  const tnbGoc = G.theNoiBo;
+  G.theNoiBo = async (ngay) => {
+    const h = await tnbGoc(ngay); if (!G.laAnhVu()) return h;
+    const nb = (S.dm.nguoi || []).filter((x) => x.nhom === 'Nhân viên nội bộ').map((x) => x.ten); const ten = nb.length ? nb : ['Nguyễn Tấn Hiệp', 'Lê Hửu Nghị'];
+    const nghi = await G.nghiNB(ngay).catch(() => []); const kc = await G.doc('NgayLamViec', { 'Ngày': ngay, 'Loại': 'Kết thúc ca' }).catch(() => []);
+    const daGhi = kc.find((x) => x['Người'] === NGUOI_THAY); const caHai = ten.every((t) => nghi.includes(t));
+    return h + `<div class="the nb-nghi"><b>Nhân viên nội bộ nghỉ ${ngay === hn() ? 'hôm nay' : G.ngayVN(ngay)}</b><div class="mo">Bấm để đánh dấu nghỉ hoặc bỏ nghỉ.</div>
+      <div class="chon boc" style="margin-top:6px">${ten.map((t) => `<button type="button" data-nbnghi="${esc(t)}" data-ngay="${ngay}" class="${nghi.includes(t) ? 'dang' : ''}">${nghi.includes(t) ? '✓ ' : ''}${esc(t.split(' ').pop())} nghỉ</button>`).join('')}</div>
+      ${caHai ? (daGhi ? `<div class="mo" style="margin-top:6px">✓ Đã ghi kết thúc ca nội bộ lúc ${esc(String(daGhi['Giờ']).slice(11, 16))} · <a href="#/ketthucca/xem/${ngay}">Xem</a></div>`
+        : `<a class="nut chinh rong" href="#/ketthucca/thay/${ngay}" style="margin-top:8px">🌇 Ghi kết thúc ca nội bộ (cả hai nghỉ)</a><div class="mo">Việc nào có người làm thì anh cập nhật như mọi khi. Việc chưa làm sẽ ghi "chưa thực hiện vì cả hai nhân viên nội bộ nghỉ".</div>`) : ''}</div>`;
+  };
+  document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-nbnghi]'); if (!b || !G.laAnhVu()) return; e.preventDefault();
+    chay(async () => { const t = b.dataset.nbnghi; const ng = b.dataset.ngay || hn(); const nghi = await G.nghiNB(ng);
+      if (nghi.includes(t)) await API.goi('xoa', { bang: 'NghiNoiBo', khoa: { 'Ngày': ng, 'Người': t } }); else await API.goi('ghi', { bang: 'NghiNoiBo', dong: { 'Ngày': ng, 'Người': t, 'Người ghi': '' } });
+      bao(nghi.includes(t) ? `Đã bỏ nghỉ ${t.split(' ').pop()}` : `Đã ghi ${t.split(' ').pop()} nghỉ`); G.taiLai(); }, b); });
+
+  async function manThay(ngay) {
+    ngay = ngay || hn();
+    const m = G.khung('🌇 Kết thúc ca nội bộ · cả hai nghỉ', `${G.thu(ngay)}, ${G.ngayVN(ngay)} · Trưởng bộ phận ghi`, '#/homnay');
+    if (!G.laAnhVu()) { m.innerHTML = G.trong('Chỉ Trưởng bộ phận ghi được.'); return; }
+    const kc = await G.doc('NgayLamViec', { 'Ngày': ngay, 'Loại': 'Kết thúc ca' }); const cu = kc.find((x) => x['Người'] === NGUOI_THAY);
+    if (cu) { m.innerHTML = tomTat(cu) + `<p class="mo">Đã ghi lúc ${esc(String(cu['Giờ']).slice(11, 16))}.</p>`; return; }
+    const viec = await G.viecNoiBo(ngay); const daLam = viec.filter((x) => x.tt === 'xong'); const sot = viec.filter((x) => x.tt !== 'xong');
+    const LY0 = 'Cả hai nhân viên nội bộ nghỉ';
+    const st = {}; sot.forEach((x, i) => { st[i] = { ly: LY0, xl: 'Bỏ' }; });
+    const ve = () => {
+      m.innerHTML = `<div class="the the-xanh"><b>✅ Đã làm (${daLam.length})</b>${daLam.map((x) => `<div class="mo">• ${esc(x.ten)} · ${esc(x.phu)}</div>`).join('') || '<div class="mo">Chưa có việc nào được cập nhật hôm nay</div>'}<div class="mo" style="margin-top:4px">Việc có người làm thì cập nhật ở mục Việc như mọi khi, rồi quay lại đây.</div></div>
+        <div class="the ${sot.length ? 'the-mo' : ''}"><b>⬜ Chưa thực hiện (${sot.length})</b><div class="mo">Mặc định lý do "${LY0}". Đổi nếu khác.</div>
+        ${sot.map((x, i) => `<div style="border-top:1px solid #E3E8E3;padding:8px 0"><b>${esc(x.ten)}</b>
+          <div class="chon boc">${[LY0].concat(LY_DO(x.link)).map((l) => `<button type="button" data-i="${i}" data-ly="${esc(l)}" class="${st[i].ly === l ? 'dang' : ''}">${esc(l)}</button>`).join('')}</div>
+          <div class="chon">${['Bỏ', 'Làm tiếp ngày mai'].map((k) => `<button type="button" data-i="${i}" data-xl="${k}" class="${st[i].xl === k ? 'dang' : ''}">${k}</button>`).join('')}</div></div>`).join('')}</div>
+        <div class="the"><b>Ghi chú</b><textarea id="gc" rows="2" placeholder="Ví dụ: Hiệp nghỉ phép, Nghị nghỉ ốm"></textarea></div>
+        <button class="nut chinh rong" id="gui">Lưu kết thúc ca nội bộ</button>`;
+      m.querySelectorAll('[data-ly]').forEach((b) => { b.onclick = () => { st[+b.dataset.i].ly = b.dataset.ly; ve(); }; });
+      m.querySelectorAll('[data-xl]').forEach((b) => { b.onclick = () => { st[+b.dataset.i].xl = b.dataset.xl; ve(); }; });
+      m.querySelector('#gui').onclick = (e) => chay(async () => {
+        const conSot = sot.map((x, i) => ({ viec: x.ten, link: x.link, ly: st[i].ly, xl: st[i].xl }));
+        await API.goi('ghi', { bang: 'NgayLamViec', dong: { 'Ngày': ngay, 'Đội': 'Nội bộ', 'Người': NGUOI_THAY, 'Loại': 'Kết thúc ca', 'Giờ': API.bayGio(), 'Đúng hạn': 'Có',
+          'Đã làm': JSON.stringify(daLam.map((x) => ({ viec: x.ten, gio: x.gio, ai: x.ai, kl: x.kl || '', anh: x.na || 0, link: x.link }))), 'Còn sót': JSON.stringify(conSot), 'Làm thêm': '[]', 'Ghi chú': m.querySelector('#gc').value, 'Trạng thái': 'Đã xem' } });
+        const tiep = conSot.filter((x) => x.xl === 'Làm tiếp ngày mai' && !/^🎫/.test(x.viec || ''));
+        if (tiep.length) await API.goi('ghiNhieu', { bang: 'HoanViec', dong: tiep.map((x) => ({ 'Mã': G.ma('HV'), 'Ngày': ngay, 'Đội': 'Nội bộ', 'Việc': x.viec, 'Liên kết': x.link, 'Lý do': x.ly, 'Ngày làm bù': G.congNgay(ngay, 1), 'Người': S.u.ten })) });
+        bao('Đã lưu kết thúc ca nội bộ'); location.hash = '#/ketthucca/xem/' + ngay;
+      }, e.target);
+    };
+    ve();
+  }
   async function manXem(ngay) {
     ngay = ngay || hn();
     const m = G.khung('Một ngày của nội bộ', `${G.thu(ngay)}, ${G.ngayVN(ngay)}`, '#/homnay');
@@ -95,7 +143,7 @@
     m.querySelectorAll('[data-xem]').forEach((b) => { b.onclick = () => chay(async () => { const r = kc[+b.dataset.xem];
       await API.goi('sua', { bang: 'NgayLamViec', khoa: { 'Ngày': r['Ngày'], 'Loại': 'Kết thúc ca', 'Người': r['Người'] }, doi: { 'Trạng thái': 'Đã xem', 'Anh nhắn': m.querySelector('#nhan' + b.dataset.xem).value } }); bao('Đã xem'); G.taiLai(); }, b); });
   }
-  G.man.ketthucca = { an: true, thay: true, fn: (a, b) => (a === 'xem' ? manXem(b) : manKetThucCa()) };
+  G.man.ketthucca = { an: true, thay: true, fn: (a, b) => (a === 'xem' ? manXem(b) : a === 'thay' ? manThay(b) : manKetThucCa()) };
 
   /* chèn thẻ Nội bộ vào "Hôm nay toàn bộ phận" */
   const homGoc = G.man.homnay.fn;
@@ -114,7 +162,7 @@
       if (S.u.nhom === 'Nhân viên nội bộ' && !kc.some((x) => x['Người'] === S.u.ten)) out.push({ ten: '🌇 Sắp hết ca ' + GIO_CA + ': bấm Kết thúc ca', phu: 'Xem đã làm gì, còn sót gì', link: 'ketthucca' });
       if (G.laAnhVu()) {
         kc.filter((x) => x['Trạng thái'] !== 'Đã xem').forEach((x) => out.push({ ten: '🌇 ' + x['Người'] + ' đã kết thúc ca', phu: json(x['Còn sót'], []).length + ' việc còn sót', link: 'ketthucca/xem/' + hn() }));
-        if (g >= '17:45') ['Nguyễn Tấn Hiệp', 'Lê Hửu Nghị'].filter((t) => !kc.some((x) => x['Người'] === t)).forEach((t) => out.push({ ten: '🔴 ' + t + ' chưa kết thúc ca', phu: 'Quá ' + GIO_CA, link: 'ketthucca/xem/' + hn() }));
+        if (g >= '17:45') { const nghi = await G.nghiNB().catch(() => []); ['Nguyễn Tấn Hiệp', 'Lê Hửu Nghị'].filter((t) => !nghi.includes(t) && !kc.some((x) => x['Người'] === t)).forEach((t) => out.push({ ten: '🔴 ' + t + ' chưa kết thúc ca', phu: 'Quá ' + GIO_CA, link: 'ketthucca/xem/' + hn() })); }
       }
     } catch (e) { /* bỏ qua */ } return out;
   };
