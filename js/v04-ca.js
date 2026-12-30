@@ -47,7 +47,7 @@
         ${sot.map((x, i) => `<div style="border-top:1px solid #E3E8E3;padding:8px 0"><b>${esc(x.ten)}</b>${x.phu ? `<div class="mo">${esc(x.phu)}</div>` : ''}
           <div class="chon boc">${LY_DO(x.link).map((l) => `<button type="button" data-i="${i}" data-ly="${l}" class="${st[i].ly === l ? 'dang' : ''}">${l}</button>`).join('')}</div>
           <div class="chon">${['Làm tiếp ngày mai', 'Bỏ'].map((k) => `<button type="button" data-i="${i}" data-xl="${k}" class="${st[i].xl === k ? 'dang' : ''}">${k}</button>`).join('')}</div></div>`).join('')}</div>
-        <div class="the"><b>➕ Làm thêm (${ps.length})</b>${ps.map((x) => `<div class="mo">• ${esc(x['Mô tả'] || x['Nội dung'] || '')}</div>`).join('') || '<div class="mo">Việc phát sinh anh/chị ghi hôm nay sẽ hiện ở đây.</div>'}<button type="button" class="nut nho" id="themPS" style="margin-top:6px">＋ Thêm việc đã làm</button></div>
+        <div class="the"><b>➕ Làm thêm (${ps.length})</b>${ps.map((x) => `<div class="mo">• ${esc(G.chuPS ? G.chuPS(x) : x['Mô tả'] || x['Nội dung'] || '')}</div>`).join('') || '<div class="mo">Việc phát sinh anh/chị ghi hôm nay sẽ hiện ở đây.</div>'}<button type="button" class="nut nho" id="themPS" style="margin-top:6px">＋ Thêm việc đã làm</button></div>
         <div class="the"><b>Ghi chú</b><div class="hang"><textarea id="gc" rows="3" placeholder="Ghi chú cho Trưởng bộ phận"></textarea></div><button type="button" class="nut nho" id="mic">🎤 Nói</button></div>
         <button class="nut chinh rong" id="gui">Gửi kết thúc ca</button>`;
       m.querySelectorAll('[data-ly]').forEach((b) => { b.onclick = () => { st[+b.dataset.i].ly = b.dataset.ly; ve(); }; });
@@ -58,11 +58,11 @@
         const mai = G.congNgay(hn(), 1);
         const conSot = sot.map((x, i) => ({ viec: x.ten, link: x.link, ly: st[i].ly, xl: st[i].xl }));
         await API.goi('ghi', { bang: 'NgayLamViec', dong: { 'Ngày': hn(), 'Đội': 'Nội bộ', 'Người': S.u.ten, 'Loại': 'Kết thúc ca', 'Giờ': API.bayGio(), 'Đúng hạn': gioNay() <= GIO_CA ? 'Có' : 'Trễ',
-          'Đã làm': JSON.stringify(daLam.map((x) => ({ viec: x.ten, gio: x.gio, ai: x.ai, kl: x.kl || '', anh: x.na || 0, link: x.link }))), 'Còn sót': JSON.stringify(conSot), 'Làm thêm': JSON.stringify(ps.map((x) => x['Mô tả'] || x['Nội dung'] || '')), 'Ghi chú': m.querySelector('#gc').value, 'Trạng thái': 'Chờ anh xem' } });
+          'Đã làm': JSON.stringify(daLam.map((x) => ({ viec: x.ten, gio: x.gio, ai: x.ai, kl: x.kl || '', anh: x.na || 0, link: x.link }))), 'Còn sót': JSON.stringify(conSot), 'Làm thêm': JSON.stringify(ps.map((x) => (G.chuPS ? G.chuPS(x) : x['Mô tả'] || x['Nội dung'] || ''))), 'Ghi chú': m.querySelector('#gc').value, 'Trạng thái': 'Chờ anh xem' } });
         const tiep = conSot.filter((x) => x.xl === 'Làm tiếp ngày mai' && !/^🎫/.test(x.viec || ''));
         if (tiep.length) await API.goi('ghiNhieu', { bang: 'HoanViec', dong: tiep.map((x) => ({ 'Mã': G.ma('HV'), 'Ngày': hn(), 'Đội': 'Nội bộ', 'Việc': x.viec, 'Liên kết': x.link, 'Lý do': x.ly, 'Ngày làm bù': mai, 'Người': S.u.ten })) });
         const gcV = m.querySelector('#gc') ? m.querySelector('#gc').value : ''; bao('Đã gửi · Trưởng bộ phận nhận thông báo'); location.hash = '#/';
-        /* 0.4.9 mục 152: ảnh tóm tắt ca để gửi nhóm Zalo */ if (G.guiAnhCa) setTimeout(() => G.guiAnhCa({ daLam, conSot, them: ps.map((x) => x['Mô tả'] || x['Nội dung'] || ''), gc: gcV }).catch((er) => bao(er.message, true)), 600);
+        /* 0.4.9 mục 152: ảnh tóm tắt ca để gửi nhóm Zalo */ if (G.guiAnhCa) setTimeout(() => G.guiAnhCa({ daLam, conSot, them: ps.map((x) => (G.chuPS ? G.chuPS(x) : x['Mô tả'] || x['Nội dung'] || '')), gc: gcV }).catch((er) => bao(er.message, true)), 600);
       }, e.target);
     };
     ve();

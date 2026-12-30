@@ -142,7 +142,9 @@ function tongHopNgay_(D, ngay, C) {
   var ph = (D.Phieu || []).filter(function (p) { return !nb(p) && ['Giờ tạo', 'Giờ nhận', 'Giờ xong', 'Giờ báo xong', 'Giờ duyệt'].some(function (k) { return String(p[k] || '').slice(0, 10) === ngay; }); });
   F.phieu = ph.map(function (p) { return { ma: p['Mã phiếu'], loai: p['Loại lỗi'] || p['Loại'] || '', moTa: p['Mô tả'] || '', viTri: tenVT(p['Mã vị trí'], p['Vị trí khác']), trangThai: p['Trạng thái'] || '', giao: p['Giao cho'] || '',
     xong: /Báo xong|Đã duyệt/.test(p['Trạng thái'] || '') }; });
-  F.phatSinh = cua('ViecPhatSinh').map(function (r) { return { moTa: r['Mô tả'] || r['Loại việc'] || '', nguoi: num(r['Số người']), gio: num(r['Số giờ']), doi: r['Đội'] || '' }; });
+  F.phatSinh = cua('ViecPhatSinh').map(function (r) { var lo = String(r['Loại việc'] || '').trim(), mt = String(r['Mô tả'] || '').trim(); /* 30/12: ghi đủ loại việc, vị trí, khối lượng (màn mới để trống Mô tả) */
+    var moTa = [lo, mt && mt !== lo ? mt : '', tenVT(r['Mã vị trí'], r['Vị trí khác']) || '', String(r['Khối lượng'] || '').trim()].filter(String).join(' · ');
+    return { moTa: moTa, nguoi: num(r['Số người']), gio: num(r['Số giờ']), doi: r['Đội'] || '', ai: r['Người ghi'] || '' }; });
   F.khoKhan = cua('KhoKhan').map(function (r) { return { loai: r['Loại'] || '', moTa: r['Mô tả'] || '', xong: r['Trạng thái'] === 'Đã xử lý' }; });
   F.nhacNho = cua('NhacNho').map(function (r) { return { nguon: r['Nguồn'] || '', noiDung: r['Nội dung'] || '', xong: r['Trạng thái'] === 'Đã xong', khach: /khách|phàn nàn|complain|guest/i.test(r['Nội dung'] || '') }; });
 

@@ -148,8 +148,27 @@
     m.querySelectorAll('[data-buoi]').forEach((b) => { b.onclick = () => chay(async () => { await API.goi('diemDanh.tuDiem', { buoi: b.dataset.buoi }); bao('Đã ghi có mặt buổi ' + b.dataset.buoi.toLowerCase()); }, b); });
   };
 
+  /* 0.28.3 (30/12): việc phát sinh ghi đủ loại việc · vị trí · khối lượng · người ghi (màn mới để trống Mô tả) */
+  G.chuPS = (x, html) => { const lo = String(x['Loại việc'] || '').trim(); const mt = String(x['Mô tả'] || x['Nội dung'] || '').trim();
+    const vt = x['Mã vị trí'] ? G.tenVT(x['Mã vị trí']) : x['Vị trí khác'] || ''; const kl = String(x['Khối lượng'] || '').trim();
+    const ai = x['Người ghi'] ? String(x['Người ghi']).split(' ').pop() + ' ghi' : ''; const ng = +x['Số người'] ? x['Số người'] + ' người' : ''; const gio = +x['Số giờ'] ? G.so(+x['Số giờ']) + ' giờ' : '';
+    const dau = [lo, mt && mt !== lo ? mt : ''].filter(Boolean).join(': ') || 'Việc phát sinh'; const sau = [vt, kl, ai, ng, gio, x['Trạng thái'] || ''].filter(Boolean);
+    return html ? `<b>${esc(dau)}</b>${sau.length ? `<div class="mo">${sau.map(esc).join(' · ')}</div>` : ''}` : [dau].concat(sau).join(' · '); };
+  /* 0.28.3: thẻ phiếu trong ngày + phiếu còn mở */
+  G.thePhieuNgay = (ds, ngay) => { ds = ds || []; const trong = (x) => ['Giờ tạo', 'Giờ nhận', 'Giờ xong', 'Giờ duyệt'].some((k) => String(x[k] || '').slice(0, 10) === ngay);
+    const dong = /Đã duyệt|Hủy/; const hom = ds.filter(trong); const mo = ds.filter((x) => !trong(x) && !dong.test(x['Trạng thái'] || ''));
+    if (!hom.length && !mo.length) return '';
+    const gio = (x) => { const k = ['Giờ duyệt', 'Giờ xong', 'Giờ nhận', 'Giờ tạo'].find((k) => String(x[k] || '').slice(0, 10) === ngay); return k ? { 'Giờ duyệt': 'duyệt', 'Giờ xong': 'báo xong', 'Giờ nhận': 'nhận', 'Giờ tạo': 'tạo' }[k] + ' ' + String(x[k]).slice(11, 16) : ''; };
+    const qua = (x) => x['Hạn'] && String(x['Hạn']) < API.bayGio() && !/Báo xong|Đã duyệt/.test(x['Trạng thái'] || '');
+    const mot = (x, coGio) => { const vt = x['Mã vị trí'] ? G.tenVT(x['Mã vị trí']) : x['Vị trí khác'] || ''; const ai = [x['Giao cho'], x['Người nhận'] && x['Người nhận'] !== x['Giao cho'] ? x['Người nhận'].split(' ').pop() + ' nhận' : ''].filter(Boolean).join(', ');
+      return `<a class="muc" href="#/phieu/${encodeURIComponent(x['Mã phiếu'])}" style="color:inherit;text-decoration:none;display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px solid var(--vien2,#E7ECE6)"><div class="gian"><b>${esc(x['Loại lỗi'] || x['Loại'] || 'Phiếu')}</b> <span class="mo">· ${esc(x['Mã phiếu'])}</span>
+        <div class="mo">${[vt, ai, coGio ? gio(x) : ''].filter(Boolean).map(esc).join(' · ')}${x['Mô tả'] ? '<br>' + esc(String(x['Mô tả']).slice(0, 120)) : ''}</div>${qua(x) ? `<div class="mo" style="color:var(--do)">Quá hạn từ ${esc(G.ngayVN(String(x['Hạn']).slice(0, 10)).slice(0, 5))}</div>` : ''}</div>
+        <span class="chip ${x['Trạng thái'] === 'Báo xong' ? 'cam' : /Đã duyệt/.test(x['Trạng thái']) ? 'xanh' : ''}">${esc(x['Trạng thái'] || '')}</span>${x['Trạng thái'] === 'Báo xong' && G.laAnhVu() ? '<span class="nut nho chinh">Duyệt ›</span>' : ''}</a>`; };
+    return `<div class="the"><h2>Phiếu trong ngày (${hom.length})</h2>${hom.map((x) => mot(x, true)).join('') || '<div class="mo">Không có phiếu nào thay đổi trong ngày.</div>'}
+      ${mo.length ? `<div style="margin-top:10px"><b>Còn mở (${mo.length})</b></div>${mo.map((x) => mot(x, false)).join('')}` : ''}</div>`; };
   /* ---------- HÔM NAY TOÀN BỘ PHẬN (Trưởng bộ phận; anh Pháp chỉ xem) ---------- */
   G.man.homnay = { an: true, thay: true, fn: async (ngayMai) => {
+
     if (!G.laAnhVu() && S.u.nhom !== 'Quản lý nhà thầu') return G.manHomNayMoi();
     const mai = ngayMai === 'mai'; const ngay = mai ? G.congNgay(hn(), 1) : /^\d{4}-\d{2}-\d{2}$/.test(ngayMai || '') && ngayMai < hn() ? ngayMai : hn();
     const cu = !mai && ngay < hn(); /* 0.4.9 mục 147: xem lại ngày cũ, chỉ xem */
@@ -189,7 +208,8 @@
       ${canh.length ? `<div class="the the-do"><b>⚠ Cảnh báo</b>${canh.map((x) => `<div>• ${esc(x)}</div>`).join('')}</div>` : ''}
       <div class="the"><b>Sơ đồ cụm</b> <span class="mo">· xanh đủ người · vàng thiếu · đỏ trống</span><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px;margin-top:8px">${cums.map((c) => `<div style="background:${mau(c)};border-radius:10px;padding:8px;font-size:13px"><b>${esc(c)}</b><div class="mo">${khu.filter((r) => r['Cụm'] === c && coMat.has(r['Mã CN'])).length}/${G.DINH_BIEN_KHU[c] || '–'} người</div></div>`).join('')}</div></div>
       <div class="luoi-tq">${DOI2.map(cot).join('')}${nbCot}</div>
-      ${d.ViecPhatSinh.length ? `<div class="the"><h2>Phát sinh</h2>${d.ViecPhatSinh.map((x) => `<div class="mo">• ${esc(x['Mô tả'])} · ${esc(x['Trạng thái'])}</div>`).join('')}</div>` : ''}`;
+      ${d.ViecPhatSinh.length ? `<div class="the"><h2>Phát sinh (${d.ViecPhatSinh.length})</h2>${d.ViecPhatSinh.map((x) => `<div style="padding:5px 0;border-bottom:1px solid var(--vien2,#E7ECE6)">${G.chuPS(x, true)}</div>`).join('')}</div>` : ''}
+      ${G.thePhieuNgay(d.Phieu, ngay)}`;
     const cnNg = m.querySelector('#chonNgay'); if (cnNg) cnNg.onchange = () => { if (cnNg.value) location.hash = '#/homnay/' + (cnNg.value >= hn() ? '' : cnNg.value); };
     /* bấm một dòng kế hoạch → mở đúng màn công việc đó (giống Hôm nay của tổ trưởng); không có màn riêng thì hiện chi tiết */
     const LHN = { DV10: 'cum/DV10', DV11: 'cum/DV11', DV09: 'tuoi', DV17: 'vuonuom', DV12: 'donghonuoc', CN04: 'vanchuyen', CD01: 'htbien' };
