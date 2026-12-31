@@ -18,7 +18,7 @@
       truong: [{ k: 'Buổi', nhan: 'Buổi', loai: 'chips', ds: BUOI.concat('Bên kia hàng rào'), gt: Date.now() - (G._hangRao || 0) < 180000 ? 'Bên kia hàng rào' : new Date().getHours() < 12 ? 'Sáng' : 'Chiều', bb: true }, { k: 'kg rác', nhan: 'Số kg rác', loai: 'so', bb: true }, { k: 'Ảnh', nhan: 'Ảnh cân', loai: 'anh', bb: true, toiDa: 3 }],
       luu: (v) => API.goi('ghi', { bang: 'VeSinhBien', dong: Object.assign({ 'Ngày': '', 'Người ghi': '' }, v) }),
       dong: (r) => `<div class="gian"><b>${G.ngayVN(r['Ngày'])} · ${esc(r['Buổi'])}</b><div class="mo">${esc(r['Người ghi'])}</div></div><b>${G.so(r['kg rác'])} kg</b>` }),
-    ktbien: () => G.manSo({ tieuDe: 'Kiểm tra bãi biển', bang: 'KiemTraBien', lui: '#/viec', loc: { 'Ngày': { tu: G.congNgay(hn(), -6) } }, nutMoi: 'Ghi kiểm tra',
+    ktbien: () => G.manKTBien ? G.manKTBien() : G.manSo({ tieuDe: 'Kiểm tra bãi biển', bang: 'KiemTraBien', lui: '#/viec', loc: { 'Ngày': { tu: G.congNgay(hn(), -6) } }, nutMoi: 'Ghi kiểm tra',
       truong: [{ k: 'Buổi', nhan: 'Buổi', loai: 'chips', ds: ['Sáng', 'Trưa', 'Chiều'], gt: (() => { const h = new Date().getHours() * 60 + new Date().getMinutes(); return h < 660 ? 'Sáng' : h <= 810 ? 'Trưa' : 'Chiều'; })(), bb: true }, { k: 'Đoạn bãi', nhan: 'Đoạn bãi', loai: 'nhieu', ds: diem('Bãi biển').map((x) => x.ten) },
         { k: 'Tình trạng', nhan: 'Tình trạng', loai: 'chips', ds: ['Sạch', 'Có rác trôi dạt', 'Có rong, tảo', 'Cần sàng cát', 'Khác'], bb: true }, { k: 'Ảnh', nhan: 'Ảnh', loai: 'anh', toiDa: 3 }, { k: 'Ghi chú', nhan: 'Ghi chú', loai: 'mota' }],
       luu: (v) => API.goi('ghi', { bang: 'KiemTraBien', dong: Object.assign({ 'Ngày': '', 'Người ghi': '' }, v) }),

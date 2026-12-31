@@ -97,7 +97,7 @@ const VH = {
   AnhNgay: ['Ngày', 'Mã việc', 'Khu vực', 'Link ảnh', 'Nguồn ảnh', 'Mã băm', 'Người chụp', 'Giờ', 'GPS'],
   Tuoi: ['Ngày', 'Mã vị trí', 'Trạng thái', 'Lý do', 'Người ghi', 'Giờ', 'Hôm nay mưa'],
   ViecHangNgay: ['Ngày', 'Mã việc', 'Cụm', 'Trạng thái', 'Ảnh', 'Ghi chú', 'Người ghi', 'Giờ', 'Mã vị trí'],
-  KiemTraBien: ['Ngày', 'Buổi', 'Đoạn bãi', 'Tình trạng', 'Ảnh', 'Ghi chú', 'Người ghi'],
+  KiemTraBien: ['Ngày', 'Buổi', 'Đoạn bãi', 'Tình trạng', 'Ảnh', 'Ghi chú', 'Người ghi', 'Ghi trễ'],
   Phieu: ['Mã phiếu', 'Loại', 'Nguồn', 'Nhóm lỗi', 'Loại lỗi', 'Mức độ', 'Mã vị trí', 'Vị trí khác', 'Mô tả', 'Giao cho',
     'Người tạo', 'Giờ tạo', 'Hạn', 'Người nhận', 'Giờ nhận', 'Ảnh trước', 'Ảnh sau', 'Trạng thái', 'Số lần trả lại',
     'Giờ xong', 'Giờ duyệt', 'Đã khóa van', 'Mã tuần tra', 'Mã sự kiện', 'Mã dự án', 'Mã lặp lại', 'Chi tiết trồng', 'Ảnh trong'],
@@ -1613,7 +1613,15 @@ function baoCaoNgay_(hq, opt) {
     const s = function (b, k) { return ngay(b).reduce(function (a, x) { return a + (+String(x[k] || 0).replace(',', '.') || 0); }, 0); };
     const rac = s('RacHuuCo', 'kg rác thu gom'); if (rac) L.push('• Rau củ làm compost: ' + so(rac) + ' kg');
     const bien = s('VeSinhBien', 'kg rác'); if (bien) L.push('• Rác biển: ' + so(bien) + ' kg');
-    const ktb = {}; ngay('KiemTraBien').forEach(function (x) { ktb['• Kiểm tra biển ' + String(x['Buổi'] || '').toLowerCase() + ': ' + String(x['Tình trạng'] || '').toLowerCase()] = 1; }); Object.keys(ktb).forEach(function (x) { L.push(x); });
+    (function () { /* 0.28.5: kiểm tra biển trưa/chiều theo đoạn bãi, chỉ chi tiết khi bất thường / thiếu */
+      const kt = ngay('KiemTraBien'); if (!kt.length) return; let doan = dk.filter(function (y) { return y['Loại'] === 'Bãi biển'; }).map(function (y) { return y['Tên']; });
+      const tach = function (x) { return String(x['Đoạn bãi'] || '').split(/\s*[,|;]\s*/).filter(String); }; if (!doan.length) { const m0 = {}; kt.forEach(function (x) { tach(x).forEach(function (d) { m0[d] = 1; }); }); doan = Object.keys(m0); }
+      const ct = []; const ngan = ['Trưa', 'Chiều'].map(function (b) { const r = kt.filter(function (x) { return x['Buổi'] === b; }); const co = {}; r.forEach(function (x) { tach(x).forEach(function (d) { co[d] = 1; }); });
+        r.filter(function (x) { return x['Tình trạng'] && x['Tình trạng'] !== 'Sạch'; }).forEach(function (x) { ct.push('  ⚠ ' + b + ' · ' + (tach(x).join(', ') || 'không rõ đoạn') + ': ' + x['Tình trạng'] + (x['Ghi chú'] ? ' – ' + x['Ghi chú'] : '')); });
+        const thieu = doan.filter(function (d) { return !co[d]; }); if (thieu.length) ct.push('  ⬜ ' + b + ' thiếu: ' + thieu.join(', '));
+        return b + ' ' + doan.filter(function (d) { return co[d]; }).length + '/' + doan.length; });
+      const tre = kt.filter(function (x) { return x['Ghi trễ'] === 'Có'; }).length; if (tre) ct.push('  ⏱ ' + tre + ' lượt ghi trễ');
+      L.push('• Kiểm tra biển: ' + ngan.join(' · ')); ct.forEach(function (x) { L.push(x); }); })();
     ngay('MaySangCat').filter(function (x) { return x['Số giờ']; }).forEach(function (x) { L.push('• ' + x['Máy'] + ' chạy ' + so(+x['Số giờ']) + ' giờ' + (x['Đoạn bãi'] ? ' · ' + x['Đoạn bãi'] : '')); });
     const xang = s('MaySangCat', 'Nhiên liệu (lít)'); if (xang) L.push('• Đổ xăng máy sàng: ' + so(xang) + ' lít');
     const nt = s('CayNoiThat', 'Số chậu tưới'); if (nt) L.push('• Tưới cây nội thất: ' + nt + ' chậu');
