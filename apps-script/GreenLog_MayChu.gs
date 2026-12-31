@@ -351,6 +351,7 @@ const TRANG_04 = {
   BaoTriPH: ['Mã BT', 'Ngày tạo', 'Máy', 'Mã mốc', 'Mốc', 'Giờ máy', 'Trạng thái', 'Giao cho', 'Ngày phát hành', 'Việc cần làm', 'Ngày xong', 'Đã làm', 'Ảnh', 'Ghi chú', 'Người ghi'],
   MayHong: ['Mã', 'Ngày báo', 'Máy', 'Lỗi', 'Ảnh', 'Người báo', 'Trạng thái', 'Thợ ngoài', 'Chi phí', 'Ngày xong', 'Số ngày nằm'],
   NghiNoiBo: ['Ngày', 'Người', 'Người ghi', 'Giờ ghi'],
+  BanGiao: ['Mã', 'Ngày', 'Việc', 'Tên việc', 'Người giao', 'Giờ giao', 'Giao cho', 'Nội dung', 'Ảnh', 'Trạng thái', 'Người nhận', 'Giờ nhận', 'Giờ làm', 'Kết quả', 'Ảnh kết quả'], // 0.28.4
   GopY: ['Mã', 'Giờ', 'Người', 'Vai', 'Màn', 'Tên màn', 'Nội dung', 'Ảnh', 'Thiết bị', 'Trạng thái', 'Ghi chú xử lý'],
   KhachDen: ['Mã', 'Ngày đến', 'Danh sách', 'Số phòng', 'Nguồn', 'Hạn kiểm tra', 'Người nhập', 'Giờ nhập'], // 0.25.0
   KhachDenKT: ['Mã', 'Ngày', 'Phòng', 'Kết quả', 'Lỗi', 'Ghi chú', 'Ảnh', 'Phiếu', 'Chi tiết', 'Người ghi', 'Giờ ghi'],
@@ -1261,7 +1262,7 @@ Object.assign(BANG, {
   DaoTaoDiemDanh: ['homnay', 2], DaoTaoDeXuat: ['homnay', 2], KetQuaThi: ['homnay', 2], SOPDoc: ['homnay', 2],
   TuiThuocDua: ['phunbon', 2], BaoTriMay: ['noibo', 2], DanhDauSlide: ['homnay', 2], BaoCaoGM: ['homnay', 3], PhanQuyenViec: ['danhmuc', 3],
   KhuPhuTrach: ['congnhan', 3], PhunLai: ['phunbon', 2], AnhDanhMuc: ['homnay', 2], AnhDaiDien: ['homnay', 1], LinkViec: ['homnay', 2], LinkViecKetQua: ['homnay', 1],
-  NghiNoiBo: ['homnay', 2], KubotaLuot: ['homnay', 2], KubotaChuyen: ['homnay', 2], DotMua: ['homnay', 2], DotMuaGhi: ['homnay', 2], // 0.4.3
+  NghiNoiBo: ['homnay', 2], BanGiao: ['noibo', 2], KubotaLuot: ['homnay', 2], KubotaChuyen: ['homnay', 2], DotMua: ['homnay', 2], DotMuaGhi: ['homnay', 2], // 0.4.3
   KhoVatTu: ['noibo', 2], KhoGiaoDich: ['noibo', 2], DungCu: ['noibo', 2], DungCuMuon: ['noibo', 2], KiemTraDC: ['noibo', 2], BaoTriPH: ['noibo', 2], MayHong: ['noibo', 2], // 0.4.6 Kho & tài sản
   SuaChuaMay: ['noibo', 2], LinhKienMay: ['noibo', 2], // 07/12 nâng cấp 05: hồ sơ sửa chữa, linh kiện máy
   KhachDen: ['homnay', 3], KhachDenKT: ['homnay', 2], VillaRiengTu: ['homnay', 3], // 0.25.0
@@ -1576,6 +1577,8 @@ function baoCaoNgay_(hq, opt) {
       L.push('• ' + x.doi + ': sáng ' + x.sang + ', chiều ' + x.chieu + (v.length ? ' · vắng: ' + v.join('; ') : '')); });
     const nghi = lay(function () { return ngay('NghiNoiBo').map(function (x) { return x['Người']; }).filter(String); }) || [];
     if (nghi.length && !NGOAI) L.push('• Nội bộ nghỉ: ' + nghi.join(', '));
+    const bgMo = NGOAI ? [] : (lay(function () { return bang_(vh, 'BanGiao').filter(function (x) { return x['Trạng thái'] === 'Chờ nhận'; }); }) || []); // 0.28.4
+    if (bgMo.length) L.push('• Bàn giao nội bộ chưa nhận: ' + bgMo.map(function (x) { return (x['Tên việc'] || x['Việc']) + ' (' + String(x['Người giao'] || '').split(' ').pop() + ' → ' + String(x['Giao cho'] || '').split(' ').pop() + ')'; }).join('; '));
     const gioCho = tc.filter(function (x) { return x['Trạng thái duyệt'] !== 'Đã duyệt' && x['Trạng thái duyệt'] !== 'Từ chối'; }).reduce(function (a, x) { return a + (+x['Số giờ'] || 0); }, 0);
     L.push('• Công: trong ca ' + so(NL.congCa) + ' + tăng ca ' + so(NL.tangCa) + ' = ' + so(NL.cong) + ' / hợp đồng ' + F.congHD + ' (' + (NL.chenh >= 0 ? '+' : '') + so(NL.chenh) + ')'
       + (NL.thieuDB ? '\n  Thiếu định biên ' + NL.thieuDB + ' người' : '') + (gioCho ? '\n  Tăng ca chờ duyệt ' + so(gioCho) + ' giờ = ' + so(gioCho / 8) + ' công, chưa tính' : ''));
