@@ -42,7 +42,7 @@
         const v = lay(); const d = (await API.goi('docNhieu', { ds: [{ bang: 'DiemDanh', loc: { 'Ngày': v.ngay, 'Buổi': v.buoi, 'Mã CN': v.cn.ma } }] })).DiemDanh[0];
         const cu = d ? d[TT] : '(chưa có)';
         await API.goi('ghi', { bang: 'PhieuSuaCong', dong: { 'Mã phiếu': '', 'Ngày': v.ngay, 'Buổi': v.buoi, 'Mã CN': v.cn.ma, 'Giá trị cũ': cu, 'Giá trị mới': v.tt, 'Lý do': v.ly, 'Người đề nghị': S.u.ten, 'Giờ': API.bayGio(), 'Người duyệt': S.u.ten, 'Kết quả': 'Đã sửa' } });
-        if (d) await API.goi('sua', { bang: 'DiemDanh', khoa: { 'Ngày': v.ngay, 'Buổi': v.buoi, 'Mã CN': v.cn.ma }, doi: { [TT]: v.tt, 'Công': v.tt === 'Có mặt' ? 0.5 : 0 }, lyDo: v.ly });
+        if (d) await API.goi('sua', { bang: 'DiemDanh', khoa: { 'Ngày': v.ngay, 'Buổi': v.buoi, 'Mã CN': v.cn.ma }, doi: { [TT]: v.tt, 'Công': v.tt === 'Có mặt' ? (d['Ca'] && G.caTim ? G.congBuoi(G.caTim(d['Ca'], d['Giờ ca']), v.buoi) : 0.5) : 0 }, lyDo: v.ly });
         else await API.goi('ghi', { bang: 'DiemDanh', dong: { 'Ngày': v.ngay, 'Buổi': v.buoi, 'Mã CN': v.cn.ma, 'Họ tên': v.cn.ten, 'Đội': (cn.find((x) => x.ma === v.cn.ma) || {}).doi || '', [TT]: v.tt, 'Công': v.tt === 'Có mặt' ? 0.5 : 0, 'Người ghi': '', 'Giờ ghi': '', 'Trạng thái duyệt': 'Đã duyệt' } });
         dong(); bao('Đã sửa công, có ghi nhật ký'); G.taiLai();
       }, e.target);

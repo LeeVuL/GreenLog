@@ -86,7 +86,7 @@ const LOI_TUOI = [
 
 /* ---------- Dữ liệu vận hành: trang và cột ---------- */
 const VH = {
-  DiemDanh: ['Ngày', 'Buổi', 'Mã CN', 'Họ tên', 'Đội', 'Trạng thái (Có mặt/Vắng/Về sớm)', 'Giờ về', 'Lý do', 'Công',
+  DiemDanh: ['Ngày', 'Buổi', 'Mã CN', 'Họ tên', 'Đội', 'Trạng thái (Có mặt/Vắng/Về sớm)', 'Giờ về', 'Lý do', 'Công', 'Ca', 'Giờ ca',
     'Ảnh tập thể', 'Người ghi', 'Giờ ghi', 'Trạng thái duyệt'],
   DuyetCong: ['Ngày', 'Buổi', 'Đội', 'Người gửi', 'Giờ gửi', 'Người duyệt', 'Giờ duyệt', 'Khóa', 'Ảnh tập thể', 'Ghi chú'],
   PhieuSuaCong: ['Mã phiếu', 'Ngày', 'Buổi', 'Mã CN', 'Giá trị cũ', 'Giá trị mới', 'Lý do', 'Người đề nghị', 'Giờ', 'Người duyệt', 'Kết quả'],
@@ -793,6 +793,8 @@ function xoa_(u, r) {
 }
 
 /* ================= Điểm danh ================= */
+/* 0.28.6: công theo ca tổ trưởng chọn (mỗi ca 8 tiếng = 1 công, chia theo phút sáng/chiều); không có ca thì 0,5 như cũ */
+function congCa_(x) { const c = Number(x.cong); return x.ca && isFinite(c) && c >= 0 && c <= 1.5 ? Math.round(c * 1000) / 1000 : 0.5; }
 function ghiDD_(u, r) {
   const sc = vh_().getSheetByName('ChotNam'); // 0.4.7: năm đã chốt kỳ công thì khóa điểm danh
   if (sc && bang_(vh_(), 'ChotNam').some(function (x) { return x['Năm'] === String(r.ngay || ngay_()).slice(0, 4) && x['Trạng thái'] === 'Đã chốt'; })) throw new Error('Năm đã chốt kỳ công, Trưởng bộ phận mở lại ở Chốt năm nếu cần sửa.');
@@ -822,7 +824,7 @@ function ghiDD_(u, r) {
       const c = cu.filter(function (y) { return y['Mã CN'] === x.ma; })[0];
       if (anh && c && c[TT_DD] !== x.tt) ghi_(vh, 'NhatKyThayDoi', { 'Thời điểm': gio, 'Người': u.ten, 'Trang': 'DiemDanh', 'Mã bản ghi': r.ngay + '/' + r.buoi + '/' + x.ma, 'Trường': 'Trạng thái', 'Giá trị cũ': c[TT_DD], 'Giá trị mới': x.tt, 'Lý do': r.lyDo || 'Trưởng bộ phận sửa trực tiếp' });
       const o = { 'Ngày': r.ngay, 'Buổi': r.buoi, 'Mã CN': x.ma, 'Họ tên': ten(x.ma), 'Đội': anh ? (c ? c['Đội'] : (cnMap[x.ma] || {})['Đội'] || 'Chưa phân đội') : doi,
-        'Giờ về': x.gioVe || '', 'Lý do': x.lyDo || '', 'Công': x.tt === 'Có mặt' ? 0.5 : 0, 'Ảnh tập thể': '',
+        'Giờ về': x.gioVe || '', 'Lý do': x.lyDo || '', 'Công': x.tt === 'Có mặt' ? congCa_(x) : 0, 'Ca': x.ca || '', 'Giờ ca': x.gioCa || '', 'Ảnh tập thể': '',
         'Người ghi': anh && c ? c['Người ghi'] : u.ten, 'Giờ ghi': gio, 'Trạng thái duyệt': anh ? 'Đã duyệt' : 'Chờ duyệt' };
       o[TT_DD] = x.tt; return o;
     });

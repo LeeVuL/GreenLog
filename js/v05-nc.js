@@ -34,7 +34,7 @@
       if (!r['Họ tên'] && !ten(ma)) van('Thiếu họ tên', r, 'Điểm danh ' + bu);
       const k = r['Ngày'] + '|' + bu + '|' + ma; if (khoaDD[k]) van('Dữ liệu trùng', r, 'Điểm danh ' + bu + ' ghi ' + (khoaDD[k] + 1) + ' lần'); khoaDD[k] = (khoaDD[k] || 0) + 1;
       if (r['Trạng thái duyệt'] !== 'Đã duyệt') van('Chưa phê duyệt', r, 'Điểm danh ' + bu + ' · ' + (r[TT_DD] || r['Trạng thái'] || ''));
-      if (![0, 0.5, 1].includes(c)) van('Sai lệch công quy đổi', r, 'Công ' + r['Công'] + ' ở buổi ' + bu + ' (thường là 0, 0,5 hoặc 1)');
+      if (!r['Ca'] && ![0, 0.5, 1].includes(c)) van('Sai lệch công quy đổi', r, 'Công ' + r['Công'] + ' ở buổi ' + bu + ' (thường là 0, 0,5 hoặc 1)');
       const p = lay(ma, r['Đội']); if (/sáng/i.test(bu)) p.sang += c; else if (/chiều/i.test(bu)) p.chieu += c; else p.khac += c;
       if (r['Trạng thái duyệt'] === 'Đã duyệt') p.congDuyet += c; p.ngay[r['Ngày']] = (p.ngay[r['Ngày']] || 0) + c;
     });

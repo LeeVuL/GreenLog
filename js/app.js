@@ -390,8 +390,9 @@
     if (G._ddBuoi) { st.buoi = G._ddBuoi; st.ngay = API.ngay(); G._ddBuoi = null; } // 0.4.7b: mở từ Bắt đầu ngày thì vào thẳng buổi sáng
     if (q('diemdanh') < 3) st.ngay = API.ngay();
     if (q('diemdanh') >= 3 && /^\d{4}-\d\d-\d\d$/.test(ngayL || '')) { st.ngay = ngayL; if (buoiL === 'Sáng' || buoiL === 'Chiều') st.buoi = buoiL; history.replaceState(null, '', '#/diemdanh'); } // 18/12: mở từ ô Chờ duyệt đúng ngày, buổi
-    const d = await API.goi('docNhieu', { ds: [{ bang: 'DiemDanh', loc: { 'Ngày': st.ngay, 'Buổi': st.buoi } }, { bang: 'DuyetCong', loc: { 'Ngày': st.ngay, 'Buổi': st.buoi } }] });
-    const rows = d.DiemDanh; const duyet = d.DuyetCong;
+    const d = await API.goi('docNhieu', { ds: [{ bang: 'DiemDanh', loc: { 'Ngày': st.ngay } }, { bang: 'DuyetCong', loc: { 'Ngày': st.ngay, 'Buổi': st.buoi } }] });
+    const rows = d.DiemDanh.filter((r) => r['Buổi'] === st.buoi); const rowsSang = d.DiemDanh.filter((r) => r['Buổi'] === 'Sáng'); const duyet = d.DuyetCong;
+    const coCa = !!G.caTim; const caCua = (r) => (coCa && r && r['Ca'] ? G.caTim(r['Ca'], r['Giờ ca']) : null);
     const cn = (S.dm.congnhan || []).filter((x) => x.tt !== 'Đã nghỉ' && x.doi !== 'Quản lý nhà thầu' && !/Quản lý nhà thầu/.test(x.cd));
     const tenCN = (ma) => ((S.dm.congnhan || []).find((x) => x.ma === ma) || {}).ten || ma;
     const xemCu = st.ngay !== API.ngay();
@@ -405,7 +406,7 @@
     if (q('diemdanh') >= 3) {
       const nhom = {}; rows.forEach((r) => { (nhom[r['Đội']] = nhom[r['Đội']] || []).push(r); });
       const tsCo = rows.filter((r) => r[TT] === 'Có mặt').length;
-      m.innerHTML = dau + `<p class="mo">Tổng buổi ${st.buoi.toLowerCase()}: <b>${tsCo}</b> có mặt · ${G.so(tsCo * 0.5)} công</p>` + (Object.keys(nhom).length ? Object.keys(nhom).map((doi) => {
+      m.innerHTML = dau + `<p class="mo">Tổng buổi ${st.buoi.toLowerCase()}: <b>${tsCo}</b> có mặt · ${G.so(rows.filter((r) => r[TT] === 'Có mặt').reduce((a, r) => a + (r['Công'] === '' || r['Công'] == null ? 0.5 : +r['Công'] || 0), 0))} công</p>` + (Object.keys(nhom).length ? Object.keys(nhom).map((doi) => {
         const rs = nhom[doi]; const du = duyet.find((x) => x['Đội'] === doi) || {};
         const co = rs.filter((r) => r[TT] === 'Có mặt').length; const khac = rs.filter((r) => r[TT] !== 'Có mặt');
         return `<div class="the"><div class="hang"><h3 class="gian">${esc(doi)}${doi === 'Quản lý nhà thầu' && rs[0] ? ' · ' + esc(rs[0]['Họ tên'] || tenCN(rs[0]['Mã CN'])) : ''}</h3>${G.ddTraLai(du) ? '<span class="chip do">↩️ Đã trả lại, chờ tổ trưởng sửa</span>' : du['Khóa'] === 'Có' ? '<span class="chip xanh">Đã duyệt · khóa</span>' : '<span class="chip cam">Chờ duyệt</span>'}</div>${G.ddTraLai(du) ? `<p class="mo" style="color:var(--do);margin:4px 0">Lý do trả lại: ${esc(du['Trả lại'])} · ${esc(String(du['Lúc trả lại']).slice(11, 16))}</p>` : ''}
@@ -439,21 +440,25 @@
     const daGui = duyet.find((x) => x['Đội'] === st.doiDD); const khoa = daGui && daGui['Khóa'] === 'Có'; const biTraLai = G.ddTraLai(daGui);
     const guiKhac = thay && daGui && daGui['Người gửi'] !== S.u.ten;
     const tt = {}; const chan = {}; // chan[ma] = lý do không sửa được
-    cuaDoi.forEach((x) => { tt[x.ma] = { tt: thay && /tổ trưởng/i.test(x.cd || '') ? 'Vắng' : 'Có mặt' }; });
+    /* 0.28.6: ca mặc định = ca đã ghi buổi sáng hôm nay → ca lần trước trên máy này → 06:00–10:00 · 13:30–17:30 */
+    const caMD = (ma) => { const s0 = rowsSang.find((r) => r['Mã CN'] === ma && r['Ca']); if (s0) return { ca: s0['Ca'], gioCa: s0['Giờ ca'] || '' }; const n = coCa && G.caNho.lay(ma); return n ? { ca: n.ca, gioCa: n.gio || '' } : { ca: 'C1', gioCa: '' }; };
+    cuaDoi.forEach((x) => { tt[x.ma] = Object.assign({ tt: thay && /tổ trưởng/i.test(x.cd || '') ? 'Vắng' : 'Có mặt' }, caMD(x.ma)); });
     rows.forEach((r) => {
       const ma = r['Mã CN']; if (!tt[ma]) return;
-      tt[ma] = { tt: r[TT], gioVe: r['Giờ về'], lyDo: r['Lý do'] };
+      tt[ma] = Object.assign({ tt: r[TT], gioVe: r['Giờ về'], lyDo: r['Lý do'] }, r['Ca'] ? { ca: r['Ca'], gioCa: r['Giờ ca'] || '' } : caMD(ma));
       if (r['Trạng thái duyệt'] === 'Đã duyệt') chan[ma] = '🔒 Đã khóa';
       else if (r['Người ghi'] !== S.u.ten) chan[ma] = 'Đã được ' + r['Người ghi'] + ' điểm danh';
     });
     if (khoa || guiKhac) cuaDoi.forEach((x) => { chan[x.ma] = chan[x.ma] || (khoa ? '🔒 Đã khóa' : 'Đã được ' + daGui['Người gửi'] + ' điểm danh'); });
-    const sua = cuaDoi.filter((x) => !chan[x.ma]);
+    const khongChieu = coCa && st.buoi === 'Chiều' ? cuaDoi.filter((x) => { const s0 = rowsSang.find((r) => r['Mã CN'] === x.ma && r['Ca']); return s0 && !rows.some((r) => r['Mã CN'] === x.ma) && !G.caCoChieu(G.caTim(s0['Ca'], s0['Giờ ca'])); }) : [];
+    const sua = cuaDoi.filter((x) => !chan[x.ma] && !khongChieu.includes(x));
     const ve = () => {
       let cu = ''; let html = '';
       cuaDoi.forEach((x) => {
         const n = x.doi || 'Chưa phân đội'; if (n !== cu) { cu = n; html += `<div class="nhom-ten">${esc(cu)}</div>`; }
-        const t = tt[x.ma];
-        html += `<div class="muc" style="${chan[x.ma] ? 'opacity:.6' : ''}"><div class="gian"><div>${esc(x.ten)}</div><div class="mo">${esc(x.cd || '')}${t.tt === 'Về sớm' ? ` · về ${esc(t.gioVe)} · ${esc(t.lyDo)}` : ''}${chan[x.ma] ? ` · <b>${esc(chan[x.ma])}</b>` : ''}</div></div>
+        const t = tt[x.ma]; if (khongChieu.includes(x)) return;
+        const caX = coCa ? G.caTim(t.ca, t.gioCa) : null;
+        html += `<div class="muc" style="${chan[x.ma] ? 'opacity:.6' : ''}"><div class="gian"><div>${esc(x.ten)}</div>${caX && t.tt !== 'Vắng' ? `<div class="mo" style="margin:2px 0;color:var(--xanh);font-weight:600">🕐 ${esc(G.caNgan(caX))} · ${G.so(G.congBuoi(caX, st.buoi))} công</div>` : ''}<div class="mo">${esc(x.cd || '')}${t.tt === 'Về sớm' ? ` · về ${esc(t.gioVe)} · ${esc(t.lyDo)}` : ''}${chan[x.ma] ? ` · <b>${esc(chan[x.ma])}</b>` : ''}</div></div>
           <div class="tt3">${[['co', 'Có mặt', 'Có'], ['vang', 'Vắng', 'Vắng'], ['som', 'Về sớm', 'Về sớm']].map((b) => `<button class="${b[0]} ${t.tt === b[1] ? 'dang' : ''}" data-ma="${x.ma}" data-tt="${b[1]}" ${chan[x.ma] ? 'disabled' : ''}>${b[2]}</button>`).join('')}</div></div>`;
       });
       const co = sua.filter((x) => tt[x.ma].tt === 'Có mặt').length;
@@ -462,18 +467,28 @@
         + (cuaDoi.length || thay ? '' : `<div class="canh-bao">Chưa có công nhân nào được xếp vào ${esc(S.u.doi)}. Trưởng bộ phận xếp đội trong mục Công nhân.</div>`)
         + (khoa ? '<div class="canh-bao" style="background:var(--xanh-nhat);color:var(--xanh)">Trưởng bộ phận đã duyệt và khóa buổi này. Cần sửa thì báo Trưởng bộ phận.</div>' : daGui && !guiKhac ? '<div class="canh-bao">Đã gửi · chờ Trưởng bộ phận duyệt. Sửa rồi gửi lại được.</div>' : '')
         + (daGui && daGui['Ảnh tập thể'] ? `<div class="mo">Ảnh tập thể đã gửi:</div><div>${G.xemAnh(daGui['Ảnh tập thể'])}</div>` : '')
+        + (coCa && sua.length && !khoa ? `<div class="the" style="padding:8px"><b>🕐 Ca làm việc</b><div class="mo">Bấm một ca → tích những người làm ca đó → Xong. Đội có nhiều ca thì làm lần lượt từng ca. Ai chưa đổi giữ ca lần trước.</div><div class="chon boc">${G.CA_DS.map((c) => `<button type="button" data-cahet="${c.ma}">${esc(c.ten)}</button>`).join('')}<button type="button" data-cahet="KHAC">Ca khác…</button></div></div>` : '')
+        + (khongChieu.length ? `<div class="mo">Không cần điểm danh chiều (ca chỉ buổi sáng): ${khongChieu.map((x) => esc(x.ten)).join(', ')}</div>` : '')
         + `<p class="mo">Mặc định mọi người <b>Có mặt</b>. Chỉ cần bấm người Vắng hoặc Về sớm.</p><div class="ds" style="margin-bottom:90px">${html || '<div class="muc mo">Không có công nhân</div>'}</div>`
         + (khoa || !sua.length ? '' : `<div class="thanh-duoi"><button class="nut chinh" id="gui">Gửi điểm danh ${st.buoi.toLowerCase()} · ${co}/${sua.length} có mặt</button></div>`);
       ganDau();
       m.querySelectorAll('[data-dd]').forEach((b) => { b.onclick = () => { st.doiDD = b.dataset.dd; manDiemDanh(); }; });
+      m.querySelectorAll('[data-cahet]').forEach((b) => { b.onclick = async () => { let r = { ca: b.dataset.cahet, gio: '' };
+        if (r.ca === 'KHAC') { r = await G.chonCa('Ca khác – nhập giờ', { ca: 'KHAC', gio: '' }); if (!r) return; }
+        const caR = G.caTim(r.ca, r.gio); const ten = G.caNgan(caR);
+        const dsT = sua.filter((x) => tt[x.ma].tt !== 'Vắng').map((x) => { const t0 = tt[x.ma]; const cu = G.caTim(t0.ca, t0.gioCa); return { ma: x.ma, ten: x.ten, cd: x.cd, tick: t0.ca === r.ca && (r.ca !== 'KHAC' || t0.gioCa === r.gio), caNay: G.caNgan(cu) }; });
+        if (!dsT.length) return bao('Không có người đi làm để chọn ca', true);
+        const mas = await G.tickNguoiCa('Ai làm ca ' + ten + '?', dsT); if (!mas) return;
+        mas.forEach((ma) => { tt[ma].ca = r.ca; tt[ma].gioCa = r.gio; }); bao(mas.length + ' người làm ca ' + ten); ve(); }; });
       m.querySelectorAll('[data-tt]').forEach((b) => {
         b.onclick = () => {
           const ma = b.dataset.ma;
-          if (b.dataset.tt !== 'Về sớm') { tt[ma] = { tt: b.dataset.tt }; return ve(); }
+          const giuCa = { ca: (tt[ma] || {}).ca, gioCa: (tt[ma] || {}).gioCa };
+          if (b.dataset.tt !== 'Về sớm') { tt[ma] = Object.assign({ tt: b.dataset.tt }, giuCa); return ve(); }
           hop('Về sớm', `<label class="o"><span>Giờ về</span><input type="time" id="gv" value="${new Date().toTimeString().slice(0, 5)}"></label>
             <label class="o"><span>Lý do</span><input type="text" id="ld" placeholder="Ví dụ: việc gia đình"></label>
             <p class="mo">Về sớm tính 0 công cho buổi này, Trưởng bộ phận sẽ xác nhận.</p><button class="nut chinh rong" id="ok">Xong</button>`, (o, dong) => {
-            o.querySelector('#ok').onclick = () => { tt[ma] = { tt: 'Về sớm', gioVe: o.querySelector('#gv').value, lyDo: o.querySelector('#ld').value }; dong(); ve(); };
+            o.querySelector('#ok').onclick = () => { tt[ma] = Object.assign({ tt: 'Về sớm', gioVe: o.querySelector('#gv').value, lyDo: o.querySelector('#ld').value }, giuCa); dong(); ve(); };
           });
         };
       });
@@ -486,7 +501,9 @@
           const anh = G.oAnh(o.querySelector('#anhTT'), { batBuoc: !daCoAnh, toiDa: 3 }); void sang;
           o.querySelector('#ok').onclick = (e) => chay(async () => {
             const a = anh.kiemTra();
-            await API.goi('diemDanh.gui', { ngay: st.ngay, buoi: st.buoi, doi: st.doiDD, anh: a.length ? a : API.dsAnh(daGui && daGui['Ảnh tập thể']), ds: sua.map((x) => Object.assign({ ma: x.ma }, tt[x.ma])) });
+            const dsG = sua.map((x) => { const t0 = tt[x.ma]; const o0 = Object.assign({ ma: x.ma }, t0); if (coCa) { const c = G.caTim(t0.ca, t0.gioCa); o0.cong = t0.tt === 'Có mặt' ? G.congBuoi(c, st.buoi) : 0; o0.ca = t0.ca; o0.gioCa = t0.gioCa || ''; } return o0; });
+            await API.goi('diemDanh.gui', { ngay: st.ngay, buoi: st.buoi, doi: st.doiDD, anh: a.length ? a : API.dsAnh(daGui && daGui['Ảnh tập thể']), ds: dsG });
+            if (coCa) G.caNho.luu(dsG);
             dong(); bao('Đã gửi, chờ Trưởng bộ phận duyệt'); if (G._ddVe) { const v = G._ddVe; G._ddVe = null; location.hash = v; } else manDiemDanh();
           }, e.target);
         });
@@ -498,7 +515,7 @@
   /* Trưởng bộ phận điểm danh / sửa trực tiếp (kể cả buổi đã khóa), có nhật ký */
   function suaTrucTiep(st, rows, cn) {
     const TT = 'Trạng thái (Có mặt/Vắng/Về sớm)';
-    const cu = {}; rows.forEach((r) => { cu[r['Mã CN']] = { tt: r[TT], gioVe: r['Giờ về'], lyDo: r['Lý do'] }; });
+    const cu = {}; const caR = {}; rows.forEach((r) => { cu[r['Mã CN']] = { tt: r[TT], gioVe: r['Giờ về'], lyDo: r['Lý do'] }; if (r['Ca']) caR[r['Mã CN']] = r; });
     const moi = {};
     hop(`Sửa điểm danh ${st.buoi.toLowerCase()} ${G.ngayVN(st.ngay)}`, `<p class="mo" style="margin-top:0">Chỉ những người anh bấm đổi mới được lưu. Người chưa ai điểm danh hiện "chưa có".</p><div class="ds" id="dsS"></div>
       <label class="o"><span>Lý do sửa *</span><input type="text" id="lyDo" placeholder="Ví dụ: tổ trưởng ghi nhầm"></label><button class="nut chinh rong" id="luu">Lưu thay đổi</button>`, (o, dong) => {
@@ -509,7 +526,7 @@
       };
       ve();
       o.querySelector('#luu').onclick = (e) => chay(async () => {
-        const ds = Object.keys(moi).map((ma) => Object.assign({ ma }, moi[ma])); if (!ds.length) throw new Error('Chưa đổi người nào');
+        const ds = Object.keys(moi).map((ma) => { const o0 = Object.assign({ ma }, moi[ma]); const r = caR[ma]; if (r && G.caTim) { o0.ca = r['Ca']; o0.gioCa = r['Giờ ca'] || ''; o0.cong = G.congBuoi(G.caTim(r['Ca'], r['Giờ ca']), st.buoi); } return o0; }); if (!ds.length) throw new Error('Chưa đổi người nào');
         const ly = o.querySelector('#lyDo').value.trim(); if (!ly) throw new Error('Nhập lý do sửa');
         await API.goi('diemDanh.gui', { ngay: st.ngay, buoi: st.buoi, ds, lyDo: ly }); dong(); bao(`Đã sửa ${ds.length} người, có ghi nhật ký`); manDiemDanh();
       }, e.target);
@@ -524,11 +541,38 @@
     const ds = (await API.goi('docNhieu', { ds: [{ bang: 'Phieu', gioiHan: 400 }] })).Phieu.reverse();
     const TAB = { mo: ['Mới', 'Đang xử lý', 'Bị trả lại'], cho: ['Báo xong'], xong: ['Đã duyệt'] };
     const cua = (p) => !st.cuaToi || !p['Giao cho'] || p['Giao cho'] === S.u.doi || p['Giao cho'] === S.u.ten || p['Người nhận'] === S.u.ten;
-    const loc = ds.filter((p) => TAB[st.tab].includes(p['Trạng thái']) && cua(p));
+    /* 01/01/2027: lọc theo người / đội nhận + thời gian cho tab Đã xong (mặc định tháng này) */
+    if (st.ai == null) st.ai = ''; if (!st.tg) st.tg = 'thang';
+    const nguoiDM = (ten) => (S.dm.nguoi || []).find((n) => n.ten === ten);
+    const DOI3 = ['Đội cơ động', 'Đội khu vực', 'Nội bộ'];
+    const doiTen = (x) => { if (!x) return ''; if (x === 'Nhân viên nội bộ') return 'Nội bộ'; if (DOI3.includes(x)) return x; const n = nguoiDM(x); if (!n) return ''; if (n.nhom === 'Nhân viên nội bộ') return 'Nội bộ'; return n.doi || ''; };
+    const doiCua = (p) => doiTen(p['Giao cho']) || doiTen(p['Người nhận']);
+    const nguoiCua = (p) => [p['Giao cho'], p['Người nhận']].filter((x) => x && !DOI3.includes(x) && x !== 'Nhân viên nội bộ');
+    const khopAi = (p) => !st.ai || (st.ai.startsWith('D:') ? doiCua(p) === st.ai.slice(2) : nguoiCua(p).includes(st.ai.slice(2)));
+    const ngayXong = (p) => String(p['Giờ xong'] || p['Giờ duyệt'] || p['Giờ tạo'] || '').slice(0, 10);
+    const hn_ = API.ngay(); const dauThang = hn_.slice(0, 8) + '01';
+    const thangTruoc = (() => { const d = new Date(dauThang + 'T00:00:00'); d.setMonth(d.getMonth() - 1); return d.toISOString().slice(0, 7); })();
+    const khopTG = (p) => { if (st.tab !== 'xong' || st.tg === 'tat') return true; const n = ngayXong(p);
+      if (st.tg === 'thang') return n >= dauThang; if (st.tg === 'truoc') return n.slice(0, 7) === thangTruoc; return (!st.tu || n >= st.tu) && (!st.den || n <= st.den); };
+    const theoTab = ds.filter((p) => TAB[st.tab].includes(p['Trạng thái']) && cua(p));
     const tre = (p) => p['Hạn'] && p['Hạn'] < API.bayGio() && p['Trạng thái'] !== 'Đã duyệt' && p['Trạng thái'] !== 'Báo xong';
+    const loc = theoTab.filter((p) => khopTG(p) && khopAi(p));
+    if (st.tab === 'xong') loc.sort((a, b) => (ngayXong(a) + (a['Giờ xong'] || '') < ngayXong(b) + (b['Giờ xong'] || '') ? 1 : -1));
+    else loc.sort((a, b) => (tre(b) - tre(a)) || String(a['Hạn'] || '9').localeCompare(String(b['Hạn'] || '9')));
+    const theoTG = theoTab.filter(khopTG);
+    const demAi = (k) => theoTG.filter((p) => (k.startsWith('D:') ? doiCua(p) === k.slice(2) : nguoiCua(p).includes(k.slice(2)))).length;
+    const dsNguoi = [...new Set(ds.flatMap(nguoiCua))].sort((x, y) => x.localeCompare(y, 'vi'));
+    const TENTG = { thang: 'Tháng ' + hn_.slice(5, 7) + '/' + hn_.slice(0, 4), truoc: 'Tháng ' + thangTruoc.slice(5) + '/' + thangTruoc.slice(0, 4), tat: 'Tất cả', khoang: 'Khoảng ngày' };
+    const tomTat = () => { const c = {}; loc.forEach((p) => { const d = doiCua(p) || 'Khác'; c[d] = (c[d] || 0) + 1; }); return Object.keys(c).map((k) => k + ' ' + c[k]).join(' · '); };
+    const locHTML = `<div class="chon boc" style="margin-bottom:6px"><button data-ai="" class="${!st.ai ? 'dang' : ''}">Tất cả (${theoTG.length})</button>${DOI3.map((d) => `<button data-ai="D:${d}" class="${st.ai === 'D:' + d ? 'dang' : ''}">${d} (${demAi('D:' + d)})</button>`).join('')}
+      <select id="aiNguoi" style="border-radius:20px;padding:4px 10px;${st.ai.startsWith('N:') ? 'border:2px solid var(--xanh);font-weight:600' : ''}"><option value="">Người nhận ▾</option>${dsNguoi.map((n) => `<option value="N:${esc(n)}" ${st.ai === 'N:' + n ? 'selected' : ''}>${esc(n)} (${demAi('N:' + n)})</option>`).join('')}</select></div>
+      ${st.tab === 'xong' ? `<div class="chon boc" style="margin-bottom:6px">${['thang', 'truoc', 'tat', 'khoang'].map((k) => `<button data-tg="${k}" class="${st.tg === k ? 'dang' : ''}">${k === 'thang' ? 'Tháng này' : k === 'truoc' ? 'Tháng trước' : k === 'tat' ? 'Tất cả' : 'Chọn khoảng ngày'}</button>`).join('')}</div>
+        ${st.tg === 'khoang' ? `<div class="hang" style="gap:8px;margin-bottom:6px"><input type="date" id="tgTu" value="${esc(st.tu || '')}"><span>→</span><input type="date" id="tgDen" value="${esc(st.den || '')}"></div>` : ''}
+        <p class="mo" style="margin:2px 0 8px"><b>${esc(st.tg === 'khoang' ? (st.tu ? G.ngayVN(st.tu) : '…') + ' → ' + (st.den ? G.ngayVN(st.den) : '…') : TENTG[st.tg])}: ${loc.length} phiếu</b>${loc.length ? ' · ' + esc(tomTat()) : ''}</p>` : ''}`;
     m.innerHTML = `${q('phieu') >= 2 ? `<div class="nhom-nut" style="margin-bottom:12px"><button class="nut chinh" id="tao">＋ Phiếu giao việc</button>${G.phieuTuAnh && G.laAnhVu() ? '<button class="nut" id="taoAnh">📷 Tạo phiếu từ ảnh</button>' : ''}${G.taoPhieuTrong ? '<button class="nut" id="taoTrong">🌱 Phiếu trồng dặm, cải tạo</button>' : ''}</div>` : ''}
       <div class="chon">${[['mo', 'Đang mở'], ['cho', 'Chờ duyệt'], ['xong', 'Đã xong']].map((t) => `<button data-t="${t[0]}" class="${st.tab === t[0] ? 'dang' : ''}">${t[1]} (${ds.filter((p) => TAB[t[0]].includes(p['Trạng thái']) && cua(p)).length})</button>`).join('')}</div>
       ${S.u.nhom === 'Tổ trưởng' ? `<label class="mo" style="display:flex;gap:6px;align-items:center;margin-bottom:8px"><input type="checkbox" id="cuaToi" ${st.cuaToi ? 'checked' : ''}> Chỉ phiếu giao cho ${esc(S.u.doi)} / tôi</label>` : ''}
+      ${locHTML}
       ${q('phieu') >= 3 && st.tab === 'cho' && loc.length > 1 ? `<button class="nut rong" id="duyetHet" style="margin-bottom:10px">Duyệt hết ${loc.length} phiếu đã xem ảnh</button>` : ''}
       <div class="ds">${loc.length ? loc.map((p) => `<div class="muc" data-ma="${esc(p['Mã phiếu'])}" style="cursor:pointer;${tre(p) ? 'box-shadow:inset 4px 0 0 var(--do)' : ''}"><div class="gian"><div><b>${esc(p['Loại lỗi'])}</b></div>
         <div class="mo">📍 ${esc(G.tenVT(p['Mã vị trí'], p['Vị trí khác']))}</div><div class="mo">${p['Giao cho'] ? 'Giao: ' + esc(p['Giao cho']) + ' · ' : ''}hạn ${esc(G.gioVN(p['Hạn']))}${tre(p) ? ' · <b style="color:var(--do)">quá hạn</b>' : ''}</div></div>
@@ -536,6 +580,10 @@
         : '<div class="muc mo">Không có phiếu</div>'}</div>`;
     m.querySelectorAll('[data-t]').forEach((b) => { b.onclick = () => { st.tab = b.dataset.t; manPhieu(); }; });
     const ct = m.querySelector('#cuaToi'); if (ct) ct.onchange = () => { st.cuaToi = ct.checked; manPhieu(); };
+    m.querySelectorAll('[data-ai]').forEach((b) => { b.onclick = () => { st.ai = b.dataset.ai; manPhieu(); }; });
+    const an_ = m.querySelector('#aiNguoi'); if (an_) an_.onchange = () => { st.ai = an_.value; manPhieu(); };
+    m.querySelectorAll('[data-tg]').forEach((b) => { b.onclick = () => { st.tg = b.dataset.tg; manPhieu(); }; });
+    ['tgTu', 'tgDen'].forEach((id) => { const x = m.querySelector('#' + id); if (x) x.onchange = () => { st[id === 'tgTu' ? 'tu' : 'den'] = x.value; manPhieu(); }; });
     m.querySelectorAll('[data-ma]').forEach((r) => { r.onclick = () => chiTietPhieu(ds.find((p) => p['Mã phiếu'] === r.dataset.ma)); });
     const t = m.querySelector('#tao'); if (t) t.onclick = () => G.taoPhieu({ sau: (r) => { manPhieu(); hoiGuiZalo(r.ma); } });
     const ta_ = m.querySelector('#taoAnh'); if (ta_) ta_.onclick = () => G.phieuTuAnh({ sau: (r) => { manPhieu(); hoiGuiZalo(r.ma); } });

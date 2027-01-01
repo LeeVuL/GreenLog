@@ -368,7 +368,7 @@
         const lyDo = [ly, o.querySelector('#lyk').value.trim()].filter(Boolean).join(' · '); if (!lyDo) throw new Error('Chọn hoặc ghi lý do sửa công');
         if (doi.length) {
         for (const b of doi) {
-          const t = moi[b]; const cong = t === 'Có mặt' ? 0.5 : 0;
+          const t = moi[b]; const rCa = dd.find((x) => x['Buổi'] === b && x['Ca']) || dd.find((x) => x['Ca']); const cong = t === 'Có mặt' ? (rCa && G.caTim ? G.congBuoi(G.caTim(rCa['Ca'], rCa['Giờ ca']), b) : 0.5) : 0; // 0.28.6 theo ca
           await API.goi('ghi', { bang: 'PhieuSuaCong', dong: { 'Mã phiếu': '', 'Ngày': ngay, 'Buổi': b, 'Mã CN': ma, 'Giá trị cũ': cu[b] || '(chưa có)', 'Giá trị mới': t, 'Lý do': lyDo, 'Người đề nghị': S.u.ten, 'Giờ': API.bayGio(), 'Người duyệt': S.u.ten, 'Kết quả': 'Đã sửa' } });
           if (cu[b]) await API.goi('sua', { bang: 'DiemDanh', khoa: { 'Ngày': ngay, 'Buổi': b, 'Mã CN': ma }, doi: { [TT]: t, 'Công': cong }, lyDo });
           else await API.goi('ghi', { bang: 'DiemDanh', dong: { 'Ngày': ngay, 'Buổi': b, 'Mã CN': ma, 'Họ tên': cn.ten, 'Đội': cn.doi || '', [TT]: t, 'Công': cong, 'Lý do': lyDo, 'Người ghi': '', 'Giờ ghi': '', 'Trạng thái duyệt': 'Đã duyệt' } });

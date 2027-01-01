@@ -425,6 +425,8 @@
       'Chất cải tạo đất hữu cơ (bao)': i === 0 ? String(c.bao || '') : '', 'Cây trước khi cải tạo': c.truoc || '', 'Ghi chú': 'Từ phiếu ' + p['Mã phiếu'], 'Ảnh': [p['Ảnh trước'], p['Ảnh trong'], p['Ảnh sau']].filter(Boolean).join(' | '), 'Mã DA': c.da || '', 'Mã phiếu': p['Mã phiếu'], 'Người ghi': p['Người nhận'] || u.ten }));
     luuTb('SoTrongCay', so);
   }
+  /* 0.28.6: công theo ca (mỗi ca 8 tiếng = 1 công); không có ca thì 0,5 như cũ */
+  const congCaDD = (x) => { const c = Number(x.cong); return x.ca && isFinite(c) && c >= 0 && c <= 1.5 ? String(Math.round(c * 1000) / 1000) : '0.5'; };
   async function ghiDD(u, r) {
     can(u, 'diemdanh', 2);
     const anh = (u.quyen.diemdanh || 0) >= 3;
@@ -453,7 +455,7 @@
       const c = cu.find((y) => y['Mã CN'] === x.ma);
       if (anh && c && c['Trạng thái (Có mặt/Vắng/Về sớm)'] !== x.tt) nk.push({ 'Thời điểm': gio, 'Người': u.ten, 'Trang': 'DiemDanh', 'Mã bản ghi': r.ngay + '/' + r.buoi + '/' + x.ma, 'Trường': 'Trạng thái', 'Giá trị cũ': c['Trạng thái (Có mặt/Vắng/Về sớm)'], 'Giá trị mới': x.tt, 'Lý do': r.lyDo || 'Trưởng bộ phận sửa trực tiếp' });
       dd.push({ 'Ngày': r.ngay, 'Buổi': r.buoi, 'Mã CN': x.ma, 'Họ tên': (cnMap[x.ma] || {}).ten || '', 'Đội': anh ? (c ? c['Đội'] : (cnMap[x.ma] || {}).doi || 'Chưa phân đội') : doi,
-        'Trạng thái (Có mặt/Vắng/Về sớm)': x.tt, 'Giờ về': x.gioVe || '', 'Lý do': x.lyDo || '', 'Công': x.tt === 'Có mặt' ? '0.5' : '0', 'Ảnh tập thể': '',
+        'Trạng thái (Có mặt/Vắng/Về sớm)': x.tt, 'Giờ về': x.gioVe || '', 'Lý do': x.lyDo || '', 'Công': x.tt === 'Có mặt' ? congCaDD(x) : '0', 'Ca': x.ca || '', 'Giờ ca': x.gioCa || '', 'Ảnh tập thể': '',
         'Người ghi': anh && c ? c['Người ghi'] : u.ten, 'Giờ ghi': gio, 'Trạng thái duyệt': anh ? 'Đã duyệt' : 'Chờ duyệt' });
     });
     luuTb('DiemDanh', dd); if (anh) luuTb('NhatKyThayDoi', nk);
@@ -531,6 +533,7 @@
       return { gui: r, kq: { ok: true }, phu: [{ bang: 'Phieu', khoa: { 'Mã phiếu': r.ma }, doi: phang(doi) },
         { bang: 'PhieuLichSu', them: [{ 'Mã phiếu': r.ma, 'Thời điểm': gio, 'Hành động': r.hd, 'Người': u.ten, 'Ghi chú': r.ghiChu || '' }], thay: ['Mã phiếu', 'Hành động', 'Người'], bo: ['Thời điểm'] }] }; },
     'diemDanh.gui'(u, r) {
+      const congCa = (x) => { const c = Number(x.cong); return x.ca && isFinite(c) && c >= 0 && c <= 1.5 ? String(Math.round(c * 1000) / 1000) : '0.5'; }; // 0.28.6
       if (u.nhom === 'Quản lý nhà thầu') throw new Error('Anh Pháp chỉ tự điểm danh cho mình');
       can(u, 'diemdanh', 2); if (!Array.isArray(r.ds) || !r.ngay || !r.buoi) return null;
       const anh = (u.quyen.diemdanh || 0) >= 3; const doi = r.doi || u.doi || 'Chưa phân đội';
@@ -546,7 +549,7 @@
       const gio = bayGio();
       const dd = r.ds.map((x) => { const c = cu.find((y) => y['Mã CN'] === x.ma); const cn = cnMap[x.ma] || {};
         const o = { 'Ngày': r.ngay, 'Buổi': r.buoi, 'Mã CN': x.ma, 'Họ tên': cn.ten || x.ma, 'Đội': anh ? (c ? c['Đội'] : cn.doi || 'Chưa phân đội') : doi, 'Giờ về': x.gioVe || '', 'Lý do': x.lyDo || '',
-          'Công': x.tt === 'Có mặt' ? '0.5' : '0', 'Ảnh tập thể': '', 'Người ghi': anh && c ? c['Người ghi'] : u.ten, 'Giờ ghi': gio, 'Trạng thái duyệt': anh ? 'Đã duyệt' : 'Chờ duyệt' }; o[TT] = x.tt; return o; });
+          'Công': x.tt === 'Có mặt' ? congCa(x) : '0', 'Ca': x.ca || '', 'Giờ ca': x.gioCa || '', 'Ảnh tập thể': '', 'Người ghi': anh && c ? c['Người ghi'] : u.ten, 'Giờ ghi': gio, 'Trạng thái duyệt': anh ? 'Đã duyệt' : 'Chờ duyệt' }; o[TT] = x.tt; return o; });
       const phu = [{ bang: 'DiemDanh', them: dd, thay: ['Ngày', 'Buổi', 'Mã CN'], bo: ['Giờ ghi', 'Họ tên', 'Đội', 'Công'] }];
       if (!anh) phu.push({ bang: 'DuyetCong', them: [{ 'Ngày': r.ngay, 'Buổi': r.buoi, 'Đội': doi, 'Người gửi': u.ten, 'Giờ gửi': gio, 'Khóa': 'Không', 'Ảnh tập thể': (r.anh || []).join(' | '), 'Ghi chú': '' }], thay: ['Ngày', 'Buổi', 'Đội'], bo: ['Giờ gửi', 'Ghi chú'] });
       return { gui: r, kq: { ok: true }, phu };
