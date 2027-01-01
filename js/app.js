@@ -551,7 +551,7 @@
     const khopAi = (p) => !st.ai || (st.ai.startsWith('D:') ? doiCua(p) === st.ai.slice(2) : nguoiCua(p).includes(st.ai.slice(2)));
     const ngayXong = (p) => String(p['Giờ xong'] || p['Giờ duyệt'] || p['Giờ tạo'] || '').slice(0, 10);
     const hn_ = API.ngay(); const dauThang = hn_.slice(0, 8) + '01';
-    const thangTruoc = (() => { const d = new Date(dauThang + 'T00:00:00'); d.setMonth(d.getMonth() - 1); return d.toISOString().slice(0, 7); })();
+    const thangTruoc = (() => { let y = +hn_.slice(0, 4); let mo = +hn_.slice(5, 7) - 1; if (!mo) { mo = 12; y--; } return y + '-' + String(mo).padStart(2, '0'); })();
     const khopTG = (p) => { if (st.tab !== 'xong' || st.tg === 'tat') return true; const n = ngayXong(p);
       if (st.tg === 'thang') return n >= dauThang; if (st.tg === 'truoc') return n.slice(0, 7) === thangTruoc; return (!st.tu || n >= st.tu) && (!st.den || n <= st.den); };
     const theoTab = ds.filter((p) => TAB[st.tab].includes(p['Trạng thái']) && cua(p));
