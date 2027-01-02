@@ -27,20 +27,20 @@
   const villaSo = () => [...new Set(((S.dm && S.dm.vitri) || []).map(soVilla).filter((x) => x != null))].sort((a, b) => a - b);
   const khoang = (arr) => { const all = villaSo(); const a = [...new Set(arr)].sort((x, y) => x - y); const out = []; let i = 0;
     while (i < a.length) { let j = i; while (j + 1 < a.length && all.indexOf(a[j + 1]) === all.indexOf(a[j]) + 1) j++; out.push(j - i >= 2 ? `${a[i]} → ${a[j]}` : (j > i ? `${a[i]}, ${a[j]}` : `${a[i]}`)); i = j + 1; }
-    return out.join('; '); };
+    return out.join(', '); };
   const ORD_MAT = ['phía trước', 'hông', 'phía sau'];
   const noiMat = (ms) => { ms = ms.slice().sort((a, b) => (ORD_MAT.indexOf(a) + 9) % 9 - (ORD_MAT.indexOf(b) + 9) % 9); return ms.length > 1 ? ms.slice(0, -1).join(', ') + ' và ' + ms[ms.length - 1] : ms[0]; };
   /* villa theo mặt: các mặt có cùng khoảng villa thì ghép ("phía trước và hông villa 15 → 48; phía sau villa 25 → 37") */
   const villaTheoMat = (vs) => { const m = {}; vs.forEach((v) => { (m[matVilla(v)] = m[matVilla(v)] || []).push(soVilla(v)); });
     const g = {}; Object.keys(m).forEach((mat) => { const k = khoang(m[mat]); (g[k] = g[k] || []).push(mat); });
-    return Object.keys(g).sort((a, b) => parseInt(a, 10) - parseInt(b, 10)).map((k) => `${noiMat(g[k])} villa ${k}`).join('; '); };
+    const thu = (k) => Math.min(...g[k].map((m) => (ORD_MAT.indexOf(m) + 9) % 9)); return Object.keys(g).sort((a, b) => thu(a) - thu(b) || parseInt(a, 10) - parseInt(b, 10)).map((k) => `${noiMat(g[k])} villa ${k}`).join('; '); };
   /* villa cho nhổ cỏ: villa làm đủ mọi mặt ghi "đủ N mặt", còn lại theo mặt */
   const villaDuMat = (vs, ap) => { const matCua = {}; ap.filter((v) => soVilla(v) != null).forEach((v) => { (matCua[soVilla(v)] = matCua[soVilla(v)] || new Set()).add(matVilla(v)); });
     const lam = {}; vs.forEach((v) => { (lam[soVilla(v)] = lam[soVilla(v)] || new Set()).add(matVilla(v)); });
     const du = Object.keys(lam).filter((n) => matCua[n] && lam[n].size >= matCua[n].size && matCua[n].size > 1).map(Number);
     const le = vs.filter((v) => !du.includes(soVilla(v)));
     const nMat = du.length ? Math.max(...du.map((n) => matCua[n].size)) : 0;
-    return [du.length ? `đủ ${nMat} mặt villa ${khoang(du)}` : '', le.length ? villaTheoMat(le) : ''].filter(Boolean).join('; '); };
+    return [du.length ? `đủ ${nMat} mặt: ${khoang(du)}` : '', le.length ? villaTheoMat(le) : ''].filter(Boolean).join('; '); };
   const pt = (a, b) => (b ? Math.round(a / b * 100) : 0);
   /* mas: vị trí làm trong tuần · apDS: vị trí áp dụng của việc · lk: Set vị trí đã xong trong kỳ (null = % trong tuần) */
   const gonTuan = (mas, apDS, lk, opt) => { opt = opt || {}; const ap = (apDS || []).map((x) => (typeof x === 'string' ? vitriMa(x) : x)).filter(Boolean);
@@ -50,7 +50,7 @@
     return khuDS.map((k) => { const lam = theo[k]; const apK = ap.filter((v) => khuCua(v) === k); const n = apK.length || lam.length;
       const daK = lk ? apK.filter((v) => lk.has(v.ma)).length : lam.length; const p = opt.khongPT ? '' : ` <b>(${pt(daK, n)}%)</b>`;
       if (k === 'Villa') return `• ${opt.duMat ? 'Villa ' + villaDuMat(lam, ap) : villaTheoMat(lam).replace(/^./, (c) => c.toUpperCase())}${p}`;
-      const ten = lam.length >= n && n > 1 ? 'cả khu' : (lam.length <= 2 ? lam.map((v) => esc(String(v.ten || '').replace(new RegExp('\\s*' + k + '$', 'i'), ''))).join(', ') : `${lam.length}/${n} vị trí`);
+      const ten = lam.length >= n ? 'cả khu' : (lam.length <= 2 ? lam.map((v) => esc(String(v.ten || '').replace(new RegExp('\\s*' + k + '$', 'i'), '') || v.ten || '')).join(', ') : `${lam.length}/${n} vị trí`);
       return `• ${esc(k)}: ${ten}${p}`; }); };
 
   /* nội bộ (Hiệp, Nghị…) không thuộc hồ sơ nhà thầu — cùng quy tắc với nhật ký thi công */
