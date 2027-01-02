@@ -86,7 +86,7 @@
       let h = `<label class="hang" style="cursor:pointer"><input type="checkbox" data-tick="${i}" ${c ? 'checked' : ''}><div class="gian"><b>${esc(x.nd)}</b><div class="mo">${esc(x.nguon)}${x.vt ? ' · ' + esc(x.vt) : ''}</div></div></label>`;
       if (!c) return h;
       if (x.phun) { const md = st.md[x.ma] || []; h += `<div class="dn-phu"><span class="gian">🎯 ${md.length ? esc(md.join(', ')) : '<span style="color:var(--do)">Chưa chọn mục đích</span>'}</span><button type="button" class="nut nho" data-mdp="${i}">${md.length ? 'Đổi' : 'Chọn mục đích'}</button></div>`; }
-      if (x.maViec) { const v = st.vt[x.ma] || []; h += `<div class="dn-phu"><span class="gian">📍 ${v.length ? esc(G.tomVT(v, x.ds)) + ` <span class="mo">(${v.length} vị trí)</span>` : '<span style="color:var(--do)">Chưa chọn khu vực</span>'}</span><button type="button" class="nut nho" data-khu="${i}">${v.length ? 'Đổi' : 'Chọn khu vực'}</button></div>`; }
+      if (x.maViec || x.vtDot) { const v = st.vt[x.ma] || []; h += `<div class="dn-phu"><span class="gian">📍 ${v.length ? esc(G.tomVT(v, x.ds)) + ` <span class="mo">(${v.length} vị trí)</span>` : '<span style="color:var(--do)">Chưa chọn khu vực</span>'}</span><button type="button" class="nut nho" data-khu="${i}">${v.length ? 'Đổi' : 'Chọn khu vực'}</button></div>`; }
       const ten = [...c]; const mo = st.mo[x.ma];
       h += `<div class="dn-phu"><span class="gian">👥 ${ten.length ? `${ten.length} người <span class="mo">· ${esc(ten.slice(0, 3).map(ngan).join(', '))}${ten.length > 3 ? '…' : ''}</span>` : '<span style="color:var(--do)">Chưa chọn người</span>'}</span><button type="button" class="nut nho" data-mo="${i}">${mo ? 'Xong ▴' : 'Sửa ▾'}</button></div>`;
       if (mo) h += `<div class="chon boc" style="margin:6px 0 0 26px">${cm.map((r) => `<button type="button" data-ng="${i}" data-ten="${esc(r['Họ tên'])}" class="${c.has(r['Họ tên']) ? 'dang' : ''}">${esc(ngan(r['Họ tên']))}</button>`).join('') || '<span class="mo">Chưa có người điểm danh</span>'}</div>`;
@@ -115,7 +115,7 @@
     const chonMD = async (x) => { const md = G.chonMucDich ? await G.chonMucDich('🎯 Mục đích phun hôm nay', { chon: st.md[x.ma] || [] }) : null; if (md && md.length) st.md[x.ma] = md; return md; };
     const bat = async (x, i) => { st.chon[x.ma] = new Set(goiYNguoi(x, cm)); veDong(i);
       if (x.phun && !(st.md[x.ma] || []).length) { if (!(await chonMD(x))) { delete st.chon[x.ma]; veDong(i); capNhatNutNhom(nhomCua(x)); return; } veDong(i); }
-      if (x.maViec && !(st.vt[x.ma] || []).length) { const v = layVT(await chonKhu(x, null, st.md[x.ma])); if (v) st.vt[x.ma] = v; veDong(i); } };
+      if ((x.maViec || x.vtDot) && !(st.vt[x.ma] || []).length) { const v = layVT(await chonKhu(x, null, st.md[x.ma])); if (v) st.vt[x.ma] = v; veDong(i); } };
     /* một bộ bắt sự kiện cho cả màn: thay đổi chỉ vẽ lại dòng đó, trang đứng yên */
     m.addEventListener('change', (e) => { const t = e.target.closest('[data-tick]'); if (!t) return; const i = +t.dataset.tick; const x = ds[i];
       if (t.checked) bat(x, i); else { delete st.chon[x.ma]; delete st.mo[x.ma]; veDong(i); }
@@ -139,7 +139,7 @@
       const chon = ds.filter((x) => st.chon[x.ma]); if (!chon.length) throw new Error('Chưa tick việc nào');
       const thieu = chon.filter((x) => !st.chon[x.ma].size); if (thieu.length) throw new Error('Chọn người cho: ' + thieu.map((x) => x.nd).join(', '));
       const thieuMD = chon.filter((x) => x.phun && !(st.md[x.ma] || []).length); if (thieuMD.length) throw new Error('Chọn mục đích phun cho: ' + thieuMD.map((x) => x.nd).join(', '));
-      const thieuVT = chon.filter((x) => x.maViec && !(st.vt[x.ma] || []).length); if (thieuVT.length) throw new Error('Chọn khu vực cho: ' + thieuVT.map((x) => x.nd).join(', '));
+      const thieuVT = chon.filter((x) => (x.maViec || x.vtDot) && !(st.vt[x.ma] || []).length); if (thieuVT.length) throw new Error('Chọn khu vực cho: ' + thieuVT.map((x) => x.nd).join(', '));
       const gio = API.bayGio();
       /* mục 86: vị trí định kỳ chuyển "Đang làm" ngay khi gửi */
       for (const x of chon.filter((y) => y.maViec)) {
@@ -148,9 +148,9 @@
           ds: moi.map((v) => ({ vt: v, kv: (G.vt(v) || {}).kv || '', lyDo: x.xong.has(v) ? 'Theo kế hoạch ngày' : '' })) });
       }
       await API.goi('ghiNhieu', { bang: 'GiaoViecNgay', dong: chon.map((x) => ({ 'Mã': G.ma('GV'), 'Ngày': hn(), 'Đội': doi, 'Nguồn': x.nguon, 'Mã nguồn': x.ma, 'Nội dung': ndCua(x, st),
-        'Vị trí': x.maViec ? G.tomVT(st.vt[x.ma], x.ds) : (x.vt || ''), 'Mã vị trí': x.maViec ? st.vt[x.ma].join('|') : '', 'Người': [...st.chon[x.ma]].join(', '), 'Trạng thái': 'Chưa làm', 'Giờ giao': gio, 'Người giao': S.u.ten })) });
+        'Vị trí': (x.maViec || x.vtDot) ? G.tomVT(st.vt[x.ma], x.ds) : (x.vt || ''), 'Mã vị trí': (x.maViec || x.vtDot) ? st.vt[x.ma].join('|') : '', 'Người': [...st.chon[x.ma]].join(', '), 'Trạng thái': 'Chưa làm', 'Giờ giao': gio, 'Người giao': S.u.ten })) });
       if (!gv.length) await API.goi('ghiNhieu', { bang: 'NgayLamViec', thay: ['Ngày', 'Đội', 'Loại'], dong: [{ 'Ngày': hn(), 'Đội': doi, 'Loại': 'Bắt đầu ngày', 'Giờ': gio, 'Đúng hạn': gioNay() <= '07:30' ? 'Có' : 'Trễ', 'Số người': cm.length, 'Trạng thái': 'Đã gửi', 'Người ghi': S.u.ten }] });
-      const zalo = `🌅 KẾ HOẠCH ${doi.toUpperCase()} ${G.ngayVN(hn())}\nCó mặt: ${cm.length}\n${chon.map((x, i) => `${i + 1}. ${ndCua(x, st)}${x.maViec ? ' (' + G.tomVT(st.vt[x.ma], x.ds) + ')' : x.vt ? ' (' + x.vt + ')' : ''} · ${st.chon[x.ma].size} người`).join('\n')}`;
+      const zalo = `🌅 KẾ HOẠCH ${doi.toUpperCase()} ${G.ngayVN(hn())}\nCó mặt: ${cm.length}\n${chon.map((x, i) => `${i + 1}. ${ndCua(x, st)}${(x.maViec || x.vtDot) ? ' (' + G.tomVT(st.vt[x.ma], x.ds) + ')' : x.vt ? ' (' + x.vt + ')' : ''} · ${st.chon[x.ma].size} người`).join('\n')}`;
       chon.forEach((x) => { delete st.chon[x.ma]; delete st.vt[x.ma]; delete st.mo[x.ma]; delete st.md[x.ma]; }); st.them = st.them.filter((x) => !chon.includes(x));
       bao(`Đã gửi kế hoạch · ${chon.length} việc`); await (G.guiAnhNgay ? G.guiAnhNgay('dau', doi, zalo) : G.guiZalo(zalo, '')).catch(() => {});
       G.taiLai();

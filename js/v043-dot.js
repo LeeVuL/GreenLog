@@ -14,6 +14,8 @@
   const KHU_VILLA = () => [...new Set(S.dm.vitri.filter((v) => G.laVilla(v)).map((v) => v.kv))].map((kv) => ({ ma: 'K:' + kv, kv, cum: (S.dm.vitri.find((v) => v.kv === kv) || {}).cum, ten: kv }));
   const KHU_TAT = () => { const kv = [...new Set(S.dm.vitri.filter((v) => v.ap === 'Có').map((v) => v.kv))];
     return kv.map((k) => { const v = S.dm.vitri.find((x) => x.kv === k); return { ma: 'K:' + k, kv: k, cum: v.cum, ten: k }; }); };
+  /* 02/01/2027: dừa, cây lớn, gia cố theo vị trí như việc định kỳ */
+  const KHU_VT = () => S.dm.vitri.filter((v) => v.ap === 'Có');
   const KHU_BAI = () => (S.dm.diemkhac || []).filter((x) => x.loai === 'Bãi biển').map((x) => ({ ma: 'B:' + x.ten, kv: x.ten, cum: 'Bãi biển', ten: x.ten }));
   const LY_KHONG = ['Cây non, chưa có trái', 'Mới làm gần đây', 'Cây yếu, chết', 'Khác'];
   const DOT = {
@@ -21,10 +23,10 @@
       gd: [{ k: 'cang', ten: 'Căng lưới', mo: '04-20', han: '05-10', nhac: '04-06' }, { k: 'thao', ten: 'Tháo lưới', mo: '10-01', han: '10-31', nhac: '09-15' }],
       viec: [{ k: 'luoi', ten: 'Lưới chắn cát' }] },
     bao: { ten: 'Chuẩn bị mùa mưa bão', ic: 'bao', doi: 'Đội cơ động', gd: [{ k: 'bao', ten: 'Chuẩn bị mùa mưa bão', mo: '03-01', han: '07-15', nhac: '02-15', uuTien: '06-30' }],
-      viec: [{ k: 'dua', ten: 'Vệ sinh dừa', ic: 'tia_bong_mat', troi: '☀', khu: KHU_TAT, cay: 'cây dừa', ghiChu: 'Cắt bẹ khô · cắt toàn bộ trái và hoa. Cần dụng cụ leo chuyên dùng.' },
-        { k: 'caylon', ten: 'Tỉa thông thoáng cây lớn', ic: 'tia_bong_mat', troi: '☀', khu: KHU_TAT, cay: 'cây', ghiChu: 'Còng, ván hương, bàng biển, rừa, sanh, bằng lăng…' },
-        { k: 'giaco', ten: 'Chống chổi, gia cố cây', ic: 'trong_cay', troi: '🌧', khu: KHU_TAT, cay: 'cây', ghiChu: 'Cây lớn, cây có nguy cơ đổ.' },
-        { k: 'hoangnam', ten: 'Cắt tỉa hoàng nam villa', ic: 'tia_hang_rao', troi: '🌧', khu: KHU_VILLA, cay: 'cây', ghiChu: 'Quanh villa.' }] },
+      viec: [{ k: 'dua', ten: 'Vệ sinh dừa', ic: 'tia_bong_mat', theoVT: true, khu: KHU_VT, cay: 'cây dừa', ghiChu: 'Cắt bẹ khô · cắt toàn bộ trái và hoa. Cần dụng cụ leo chuyên dùng.' },
+        { k: 'caylon', ten: 'Tỉa thông thoáng cây lớn', ic: 'tia_bong_mat', theoVT: true, khu: KHU_VT, cay: 'cây', ghiChu: 'Còng, ván hương, bàng biển, rừa, sanh, bằng lăng…' },
+        { k: 'giaco', ten: 'Chống chổi, gia cố cây', ic: 'trong_cay', theoVT: true, khu: KHU_VT, cay: 'cây', ghiChu: 'Cây lớn, cây có nguy cơ đổ.' },
+        { k: 'hoangnam', ten: 'Cắt tỉa hoàng nam villa', ic: 'tia_hang_rao', khu: KHU_VILLA, cay: 'cây', ghiChu: 'Quanh villa.' }] },
   };
   G.DOT_MUA = DOT;
   const gdHienTai = (k) => { const n = md(hn()); return DOT[k].gd.find((g) => n >= g.nhac && n <= g.han) || null; };
@@ -64,7 +66,7 @@
         bao('Đã khởi chạy · việc hiện trong Bắt đầu ngày của ' + D.doi); G.taiLai(); }, e.target);
       return;
     }
-    const mua = !!API.LS.get('mua_' + hn(), 0);
+    const mua = false; /* 02/01/2027: không phụ thuộc thời tiết */
     const td = D.viec.map((v) => ({ v, t: tienDo(k, v, ghi, chay1['Mã đợt']) }));
     const pTong = Math.round(td.reduce((a, x) => a + x.t.p, 0) / td.length);
     const dk = duKien(chay1, pTong); const han = chay1['Hạn'];
@@ -73,7 +75,7 @@
     m.innerHTML = `<div class="the"><div class="hang"><b class="gian">Tiến độ chung ${pTong}%</b>${dk ? `<span class="chip ${mau}">Dự kiến xong ${G.ngayVN(dk)}</span>` : ''}</div><div class="thanh" style="margin-top:8px"><i style="width:${pTong}%"></i></div>
         <div class="mo" style="margin-top:6px">Hạn ${G.ngayVN(han)}${gd.uuTien ? ` · ⭐ khu ưu tiên xong trước ${gd.uuTien.split('-').reverse().join('/')}` : ''}${mua ? ' · ☔ hôm nay mưa: ưu tiên việc làm được khi mưa' : ''}</div></div>
       ${xep.map(({ v, t }) => `<a class="the-viec" href="#/dot/${k}/${v.k}" style="${mua && v.troi === '☀' ? 'opacity:.55' : ''}"><span class="bt">${G.ic(v.ic || D.ic, 44)}</span><span class="gian"><b>${v.troi ? v.troi + ' ' : ''}${esc(v.ten)}</b>
-        <div class="thanh" style="margin:6px 0 2px"><i style="width:${t.p}%"></i></div><span class="mo">${t.xong.size}/${t.khu.length} khu · ${t.p}%${t.lam ? ` · ${t.lam} ${v.cay || 'đã làm'}` : ''}${t.khong ? ` · ${t.khong} không cần làm` : ''}${mua && v.troi === '☀' ? ' · trời mưa, tạm hoãn' : ''}</span></span>›</a>`).join('')}
+        <div class="thanh" style="margin:6px 0 2px"><i style="width:${t.p}%"></i></div><span class="mo">${t.xong.size}/${t.khu.length} ${v.theoVT ? 'vị trí' : 'khu'} · ${t.p}%${t.lam ? ` · ${t.lam} ${v.cay || 'đã làm'}` : ''}${t.khong ? ` · ${t.khong} không cần làm` : ''}${mua && v.troi === '☀' ? ' · trời mưa, tạm hoãn' : ''}</span></span>›</a>`).join('')}
       ${laTBP() ? '<button class="nut do rong" id="ketThuc" style="margin-top:12px">■ Kết thúc đợt</button>' : ''}`;
     const kt = m.querySelector('#ketThuc'); if (kt) kt.onclick = async (e) => { if (!(await G.xacNhan(`Kết thúc đợt ${D.ten}? Tiến độ hiện tại ${pTong}%.`, 'Kết thúc đợt'))) return;
       chay(async () => { const tom = td.map(({ v, t }) => `${v.ten}: ${t.xong.size}/${t.khu.length} khu${t.lam ? ', ' + t.lam + ' ' + (v.cay || '') : ''}`).join(' · ');
@@ -83,6 +85,7 @@
   async function manViec(k, v, dot, ghi, gd) {
     const D = DOT[k]; const t = tienDo(k, v, ghi, dot['Mã đợt']);
     const m = G.khung(v.ten, `${D.ten} · ${t.xong.size}/${t.khu.length} khu · ${t.p}%`, '#/dot/' + k);
+    if (v.theoVT) return manViecVT(k, v, dot, t, m);
     const uuTien = new Set(ghi.filter((x) => x['Mã đợt'] === dot['Mã đợt'] && x['Việc'] === v.k && x['Ưu tiên'] === 'Có').map((x) => x['Khu']));
     const cuaKhu = (ma) => t.g.filter((x) => x['Khu'] === ma);
     const tt = (ma) => (t.xong.has(ma) ? { cls: 'xong', sub: '' } : t.dang.has(ma) ? { cls: 'dang', sub: (cuaKhu(ma).reduce((a, x) => a + (+x['Đã làm'] || 0), 0)) + ' ' + (v.cay || '') } : { cls: '' });
@@ -114,6 +117,40 @@
     G.luoiVT(m.querySelector('#lv'), { dem: true, ds: t.khu.slice().sort((a, b) => (uuTien.has(b.ma) ? 1 : 0) - (uuTien.has(a.ma) ? 1 : 0)), st, coMat: false, trangThai: tt, doi: () => { const ma = [...st.chon][0]; st.chon.clear(); if (ma && nguoiGhi()) moKhu(ma); } });
   }
 
+  /* 02/01/2027 (anh Vũ): dừa, cây lớn, gia cố — chọn vị trí như việc định kỳ; mỗi vị trí ghi số cây đã làm / không cần làm; "Không có cây" xong nhanh */
+  function manViecVT(k, v, dot, t, m) {
+    const cuaVT = (ma) => t.g.filter((x) => x['Khu'] === ma);
+    const tt = (ma) => (t.xong.has(ma) ? { cls: 'xong', sub: (() => { const c = cuaVT(ma); const l = c.reduce((a, x) => a + (+x['Đã làm'] || 0), 0); return l ? l + ' ' + (v.cay || '') : c.some((x) => x['Lý do không làm'] === 'Không có cây') ? 'không có cây' : ''; })() }
+      : t.dang.has(ma) ? { cls: 'dang', sub: cuaVT(ma).reduce((a, x) => a + (+x['Đã làm'] || 0), 0) + ' ' + (v.cay || '') } : { cls: '' });
+    const st = { cum: '', mat: 'Cả 3', chon: new Set() };
+    m.innerHTML = `${v.ghiChu ? `<p class="mo" style="margin-top:0">${esc(v.ghiChu)}</p>` : ''}
+      <div class="mo" style="margin-bottom:6px">Chọn vị trí (cả cụm, dãy villa, mặt villa) rồi bấm <b>Ghi</b>. Vị trí không có ${esc(v.cay || 'cây')} bấm <b>Không có cây</b>.</div><div id="lv"></div>
+      <div class="nhom-nut" style="position:sticky;bottom:64px;margin-top:8px"><button class="nut chinh" id="ghiVT">Ghi vị trí đã chọn</button><button class="nut" id="khongCay">Không có cây</button></div>
+      <div class="the" style="margin-top:12px"><b>Tổng</b><div class="mo">${t.lam} ${esc(v.cay || 'cây')} đã làm · ${t.khong} không cần làm · ${t.xong.size}/${t.khu.length} vị trí xong</div></div>`;
+    G.luoiVT(m.querySelector('#lv'), { dem: true, ds: t.khu, st, coMat: true, trangThai: tt, doi: () => {} });
+    const dsChon = () => [...st.chon].filter((ma) => t.khu.some((x) => x.ma === ma));
+    const ghiDong = async (rows, anh) => { if (!rows.length) return; const [dau, ...con] = rows;
+      await API.goi('ghi', { bang: 'DotMuaGhi', dong: Object.assign({}, dau, { 'Ảnh': anh || '' }) });
+      if (con.length) await API.goi('ghiNhieu', { bang: 'DotMuaGhi', dong: con }); };
+    const dongMoi = (ma, lam, khong, ly, xong, gc) => { const vt = G.vt(ma) || {}; return { 'Mã': G.ma('DG'), 'Mã đợt': dot['Mã đợt'], 'Loại': k, 'Việc': v.k, 'Ngày': hn(), 'Khu': ma, 'Tên khu': (vt.ten || '') + (vt.kv ? ' · ' + vt.kv : ''),
+      'Đã làm': lam, 'Không cần làm': khong, 'Lý do không làm': ly || '', 'Ghi chú': gc || '', 'Xong khu': xong ? 'Có' : '', 'Người ghi': '' }; };
+    m.querySelector('#khongCay').onclick = (e) => { const ds = dsChon(); if (!ds.length) return bao('Chọn vị trí trước', true); if (!nguoiGhi()) return bao('Chỉ người làm việc được ghi', true);
+      chay(async () => { if (!(await G.xacNhan(`${ds.length} vị trí không có ${v.cay || 'cây'}: tính là xong?`, 'Đúng, không có cây'))) return;
+        await ghiDong(ds.map((ma) => dongMoi(ma, 0, 0, 'Không có cây', true, '')), ''); bao(`✓ ${ds.length} vị trí không có cây`); G.taiLai(); }, e.target); };
+    m.querySelector('#ghiVT').onclick = () => { const ds = dsChon(); if (!ds.length) return bao('Chọn vị trí trước', true); if (!nguoiGhi()) return bao('Chỉ người làm việc được ghi', true);
+      G.hop(`${v.ten} · ${ds.length} vị trí`, `<div class="mo" style="margin-top:0">Mỗi vị trí: số ${esc(v.cay || 'cây')} đã làm hôm nay · số không cần làm.</div>
+        <div class="ds">${ds.map((ma) => `<div class="muc" style="gap:6px"><span class="gian">${esc(G.tenVT(ma))}</span><input type="number" min="0" inputmode="numeric" data-lam="${esc(ma)}" placeholder="Đã làm" style="width:76px"><input type="number" min="0" inputmode="numeric" data-khong="${esc(ma)}" placeholder="Không cần" style="width:84px"></div>`).join('')}</div>
+        <div id="f"></div><div class="nhom-nut"><button class="nut" id="luu">Lưu</button><button class="nut chinh" id="xong">✓ Lưu và xong các vị trí này</button></div>`, (o, dong) => {
+        const lay = G.form(o.querySelector('#f'), [{ k: 'ly', nhan: 'Vì sao không cần làm (nếu có)', loai: 'chips', ds: LY_KHONG }, { k: 'anh', nhan: 'Ảnh', loai: 'anh', toiDa: 4 }, { k: 'gc', nhan: 'Ghi chú', loai: 'mota' }]);
+        const luu = (xong) => (e) => chay(async () => { const x = lay();
+          const rows = ds.map((ma) => { const l = +(o.querySelector(`[data-lam="${CSS.escape(ma)}"]`).value || 0); const kh = +(o.querySelector(`[data-khong="${CSS.escape(ma)}"]`).value || 0); return { ma, l, kh }; });
+          const co = rows.filter((r) => r.l || r.kh || xong); if (!co.length) throw new Error('Nhập số cây cho ít nhất 1 vị trí');
+          await ghiDong(co.map((r) => dongMoi(r.ma, r.l, r.kh, r.kh ? x.ly : '', xong, x.gc)), x.anh);
+          dong(); bao(xong ? `✓ Xong ${co.length} vị trí` : 'Đã lưu'); G.taiLai(); }, e.target);
+        o.querySelector('#luu').onclick = luu(false); o.querySelector('#xong').onclick = luu(true);
+      }); };
+  }
+
   /* ---------- ô ở mục C trong màn Việc ---------- */
   const viecFn = G.man.viec.fn;
   G.man.viec.fn = async (...a) => {
@@ -132,10 +169,11 @@
   /* ---------- Bắt đầu ngày: đợt đang chạy của đội hiện trong nhóm "Kế hoạch tuần, phiếu, việc khác" ---------- */
   const goiY = G.goiYNgay;
   G.goiYNgay = async (doi, ngay) => { const out = await goiY(doi, ngay); try {
-    const mua = !!API.LS.get('mua_' + hn(), 0);
     for (const k of Object.keys(DOT)) { const D = DOT[k]; if (D.doi !== doi) continue; const x = await docDot(k); const c = dotChay(x.dot); if (!c) continue;
-      D.viec.slice().sort((a, b) => (mua ? (a.troi === '🌧' ? -1 : 1) : 0)).forEach((v) => { const t = tienDo(k, v, x.ghi, c['Mã đợt']); if (t.p >= 100) return;
-        out.push({ nhom: 2, nguon: 'Đợt theo mùa' + (v.troi ? ' ' + v.troi : ''), nd: (D.viec.length > 1 ? v.ten : D.gd.find((g) => g.k === c['Giai đoạn']).ten + ' · ' + D.ten) + (mua && v.troi === '☀' ? ' (trời mưa: hoãn)' : ''), ma: 'DM:' + c['Mã đợt'] + ':' + v.k + ':' + hn(), vt: `${t.xong.size}/${t.khu.length} khu · ${t.p}%` }); }); }
+      D.viec.forEach((v) => { const t = tienDo(k, v, x.ghi, c['Mã đợt']); if (t.p >= 100) return;
+        const it = { nhom: 2, nguon: D.viec.length > 1 ? D.ten : 'Đợt theo mùa', nd: (D.viec.length > 1 ? v.ten : D.gd.find((g) => g.k === c['Giai đoạn']).ten + ' · ' + D.ten), ma: 'DM:' + c['Mã đợt'] + ':' + v.k + ':' + hn(), vt: `${t.xong.size}/${t.khu.length} ${v.theoVT ? 'vị trí' : 'khu'} · ${t.p}%` };
+        if (v.theoVT) Object.assign(it, { vtDot: true, ds: t.khu, xong: t.xong, dang: [...t.dang].filter((m) => !t.xong.has(m)) });
+        out.push(it); }); }
   } catch (e) { /* bỏ qua */ } return out; };
 
   /* ---------- chuông: đến kỳ thì nhắc Trưởng bộ phận; gần hạn mà còn chậm thì báo ---------- */
