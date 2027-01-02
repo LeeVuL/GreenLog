@@ -565,7 +565,7 @@
       ops.forEach((o) => (o.phu || []).forEach((p) => {
         if (p.bang !== x.bang) return; const cho = !o.daGui;
         if (p.khoa) { rows.forEach((r) => { if (khop(r, p.khoa)) Object.keys(p.doi).forEach((c) => { if (cho || !laAnh(p.doi[c])) r[c] = p.doi[c]; }); }); return; }
-        const m = MA_SO[p.bang]; const coRoi = (h) => rows.some((r) => (m && h[m[0]] ? r[m[0]] === h[m[0]] : giong(r, h, p.bo)));
+        const m = MA_SO[p.bang] || (p.them.every((h) => h['Mã']) ? ['Mã'] : null); const coRoi = (h) => rows.some((r) => (m && h[m[0]] ? r[m[0]] === h[m[0]] : giong(r, h, p.bo))); // 02/01/2027: bảng có cột Mã thì so theo mã (dòng vừa gửi bị sửa trạng thái không hiện thành 2 dòng)
         if (p.them.every(coRoi)) return;
         if (p.thay) rows = rows.filter((r) => !p.them.some((h) => p.thay.every((c) => r[c] === h[c])));
         p.them.forEach((h) => { if (!coRoi(h) && khop(h, x.loc)) rows.push(Object.assign({}, h)); });

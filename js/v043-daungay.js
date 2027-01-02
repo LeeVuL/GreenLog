@@ -135,7 +135,7 @@
           <div class="chon boc">${ng.map((t) => `<span class="chip">${esc(t)}</span>`).join('')}</div>`); }
     });
     m.querySelector('#themViec').onclick = async () => { const t = await G.hoi('Việc thêm hôm nay'); if (t) { const x = { nhom: 2, nguon: 'Tổ trưởng thêm', nd: t, ma: G.ma('GV') }; st.them.push(x); st.chon[x.ma] = new Set(); G.taiLai(); } };
-    nut.onclick = (e) => chay(async () => {
+    nut.onclick = (e) => { if (nut.dataset.dangGui) return; nut.dataset.dangGui = '1'; chay(async () => {
       const chon = ds.filter((x) => st.chon[x.ma]); if (!chon.length) throw new Error('Chưa tick việc nào');
       const thieu = chon.filter((x) => !st.chon[x.ma].size); if (thieu.length) throw new Error('Chọn người cho: ' + thieu.map((x) => x.nd).join(', '));
       const thieuMD = chon.filter((x) => x.phun && !(st.md[x.ma] || []).length); if (thieuMD.length) throw new Error('Chọn mục đích phun cho: ' + thieuMD.map((x) => x.nd).join(', '));
@@ -154,7 +154,7 @@
       chon.forEach((x) => { delete st.chon[x.ma]; delete st.vt[x.ma]; delete st.mo[x.ma]; delete st.md[x.ma]; }); st.them = st.them.filter((x) => !chon.includes(x));
       bao(`Đã gửi kế hoạch · ${chon.length} việc`); await (G.guiAnhNgay ? G.guiAnhNgay('dau', doi, zalo) : G.guiZalo(zalo, '')).catch(() => {});
       G.taiLai();
-    }, e.target);
+    }, e.target).finally(() => { delete nut.dataset.dangGui; }); };
   } };
 
   /* đánh dấu vị trí định kỳ đã xong (dùng ở Hôm nay và Chốt ngày): con = các vị trí đang làm, sau(n) khi lưu xong */
