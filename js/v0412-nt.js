@@ -112,13 +112,24 @@
         dong(); bao('Đã lập ' + soBB + ' · ký 2 bên để qua bước'); G.taiLai(); }, e.target); });
   }
   function xemBB(a, h) { if (!h) return; const mau = (MAU[h['Bước']] || []).find((x) => x[0] === h['Mẫu']) || [h['Mẫu'], h['Mẫu'], false, []];
-    G.hop(h['Số'], `<div class="nhom-nut" style="flex-wrap:wrap"><button class="nut" id="in">🖨 In PDF</button>${!h['Ký KS'] && G.laAnhVu() ? '<button class="nut chinh" id="kyKS">✍ Khách sạn ký</button>' : ''}${!h['Ký NT'] && q('duan') >= 3 ? '<button class="nut chinh" id="kyNT">✍ Nhà thầu ký trên máy này</button>' : ''}</div><p class="mo">${daKy(h) ? 'Đã ký đủ 2 bên, không sửa được nữa.' : 'Đưa máy cho đại diện nhà thầu ký trực tiếp.'}</p>`, (o, dong) => {
+    G.hop(h['Số'], `<div class="nhom-nut" style="flex-wrap:wrap"><button class="nut" id="in">🖨 In PDF</button>${!h['Ký KS'] && G.laAnhVu() ? '<button class="nut chinh" id="kyKS">✍ Khách sạn ký</button>' : ''}${!h['Ký NT'] && q('duan') >= 3 ? '<button class="nut chinh" id="kyNT">✍ Nhà thầu ký trên máy này</button>' : ''}${!h['Ký KS'] && !h['Ký NT'] && q('duan') >= 3 ? '<button class="nut" id="suaBB">✏️ Sửa biên bản</button>' : ''}</div><p class="mo">${daKy(h) ? 'Đã ký đủ 2 bên, không sửa được nữa.' : h['Ký KS'] || h['Ký NT'] ? 'Đã có 1 bên ký nên không sửa được nội dung. Đưa máy cho bên còn lại ký.' : 'Sửa nội dung, thêm ảnh trước khi ký. Đưa máy cho đại diện nhà thầu ký trực tiếp.'}</p>`, (o, dong) => {
+      const sb = o.querySelector('#suaBB'); if (sb) sb.onclick = () => { dong(); suaBB(a, h, mau); };
       o.querySelector('#in').onclick = () => G.inA4(h['Số'], inBB(a, h, mau));
       const ky = (cot, ten) => async () => { const anh = await kyCanvas(ten); if (!anh) return; let nguoi = '';
         if (cot === 'Ký NT') { const x = await G.chonDS('Ai ký cho nhà thầu?', [{ ten: a['Đại diện nhà thầu'] || 'Đại diện nhà thầu' }]); nguoi = x ? x.ten : ''; }
         chay(async () => { await API.goi('sua', { bang: 'DuAnNTHoSo', khoa: { 'Số': h['Số'] }, doi: Object.assign({ [cot]: anh }, nguoi ? { 'Người ký NT': nguoi } : {}), lyDo: 'Ký ' + h['Số'] }); dong(); bao('Đã ký'); G.taiLai(); }); };
       const k1 = o.querySelector('#kyKS'); if (k1) k1.onclick = ky('Ký KS', 'Khách sạn ký ' + h['Số']);
       const k2 = o.querySelector('#kyNT'); if (k2) k2.onclick = ky('Ký NT', 'Nhà thầu ký ' + h['Số']); }); }
+  /* 02/01/2027 (anh Vũ): sửa biên bản và thêm ảnh khi CHƯA bên nào ký; số biên bản giữ nguyên, lịch sử sửa ghi lại */
+  function suaBB(a, h, mau) { let nd = {}; try { nd = JSON.parse(h['Nội dung'] || '{}'); } catch (e) { nd = {}; }
+    const anhCu = API.dsAnh(h['Ảnh']);
+    G.hop('Sửa ' + h['Số'], `<div id="f"></div><div class="o"><span class="nhan-o">Ảnh hiện trường</span><div id="anh"></div></div><button class="nut chinh rong" id="l">Lưu thay đổi</button>`, (o, dong) => {
+      const lay = G.form(o.querySelector('#f'), [{ k: 'ngay', nhan: 'Ngày lập', loai: 'ngay', bb: true, gt: h['Ngày'] || hn() }].concat(mau[3].map((t, i) => ({ k: 'c' + i, nhan: t, loai: 'mota', gt: nd[t] || '' }))).concat([{ k: 'gc', nhan: 'Ghi chú', loai: 'mota', gt: nd['Ghi chú'] || '' }]));
+      const anh = G.oAnh(o.querySelector('#anh'), { toiDa: 6, tuyChon: true, batBuoc: false, ban: anhCu });
+      o.querySelector('#l').onclick = (e) => chay(async () => { const v = lay(); const moi = Object.assign({}, nd); mau[3].forEach((t, i) => { moi[t] = v['c' + i] || ''; }); if (v.gc) moi['Ghi chú'] = v.gc; else delete moi['Ghi chú'];
+        await API.goi('sua', { bang: 'DuAnNTHoSo', khoa: { 'Số': h['Số'] }, doi: { 'Ngày': v.ngay, 'Nội dung': JSON.stringify(moi), 'Ảnh': anh.ds() }, lyDo: 'Sửa ' + h['Số'] + ' (chưa ký)' });
+        dong(); bao('Đã lưu ' + h['Số']); G.taiLai(); }, e.target); });
+  }
   /* nhắc bảo hành: 30 ngày trước hết hạn, và mỗi tháng một lần kiểm tra bảo hành */
   const ch = G.dsChuong; if (ch) G.dsChuong = async (...a) => { const out = (await ch(...a)) || []; try { if (!G.laAnhVu()) return out; const d = await tai();
     d.da.forEach((x) => { const hs = hsCua(d, x['Mã DANT']); const bg = hs.find((h) => h['Mẫu'] === 'BBBG' && daKy(h)); if (!bg || hs.some((h) => h['Mẫu'] === 'HTBH' && daKy(h))) return; x._bg = bg['Ngày']; const het = hetBH(x); const con = Math.round((new Date(het) - new Date(hn())) / 864e5);

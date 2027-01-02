@@ -149,7 +149,7 @@
       <div class="luoi-anh"></div><p class="mo goi-y" style="margin:6px 0 0">${opt.batBuoc ? 'Bắt buộc ít nhất 1 ảnh. ' : ''}Tối đa ${toiDa} ảnh. Ảnh Zalo: giữ ảnh → Sao chép → bấm Dán ảnh.</p>`;
     const luoi = goc.querySelector('.luoi-anh');
     const ve = () => {
-      luoi.innerHTML = ds.map((d, i) => `<div class="anh-nho"><img src="${d}" alt=""><button type="button" data-x="${i}">✕</button></div>`).join('');
+      luoi.innerHTML = ds.map((d, i) => `<div class="anh-nho"><img src="${window.GL_API && window.GL_API.anhUrl ? window.GL_API.anhUrl(d) : d}" alt=""><button type="button" data-x="${i}">✕</button></div>`).join('');
       luoi.querySelectorAll('[data-x]').forEach((b) => { b.onclick = () => { ds.splice(+b.dataset.x, 1); ve(); }; });
     };
     const them = async (files) => {
