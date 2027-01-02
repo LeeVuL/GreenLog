@@ -24,7 +24,7 @@
   G.caPhutBuoi = (ca) => { let sA = 0; let c = 0; (ca.seg || []).forEach(([a, b]) => { const x = phut(a); const y = phut(b); sA += Math.max(0, Math.min(y, 720) - x); c += Math.max(0, y - Math.max(x, 720)); }); return { s: sA, c, t: sA + c }; };
   /* anh Vũ 02/01: buổi nào ca có giờ làm thì buổi đó 0,5 công, không chia theo phút */
   G.congBuoi = (ca, buoi) => { const p = G.caPhutBuoi(ca); return (buoi === 'Chiều' ? p.c : p.s) > 0 ? 0.5 : 0; };
-  G.caNgan = (ca) => ca.ten + (G.caPhutBuoi(ca).c ? '' : ' (chỉ sáng)');
+  G.caNgan = (ca) => ca.ten;
   G.caCoChieu = (ca) => G.caPhutBuoi(ca).c > 0;
   G.caCoSang = (ca) => G.caPhutBuoi(ca).s > 0;
   const LS = 'gl_ca_cn';
@@ -59,7 +59,7 @@
     let ds = G.caDSTho().map((x) => Object.assign({}, x));
     const luu = async (thongBao) => { await G.datCaiDat('Ca làm việc', JSON.stringify(ds)); G.bao(thongBao); ve(); };
     const ve = () => {
-      m.innerHTML = `<div class="ds">${ds.map((x, i) => { const c = lam(x); return `<div class="muc" style="${x.tat ? 'opacity:.55' : ''}"><div class="gian"><b>${G.esc(c.ten || x.gio)}</b><div class="mo">${G.esc(G.caPhutBuoi(c).c ? 'Sáng 0,5 + chiều 0,5 công' : 'Chỉ buổi sáng · 0,5 công')}${x.tat ? ' · <b>đang tắt</b>' : ''}</div></div>
+      m.innerHTML = `<div class="ds">${ds.map((x, i) => { const c = lam(x); return `<div class="muc" style="${x.tat ? 'opacity:.55' : ''}"><div class="gian"><b>${G.esc(c.ten || x.gio)}</b><div class="mo">Sáng 0,5 + chiều 0,5 công${x.tat ? ' · <b>đang tắt</b>' : ''}</div></div>
         <div class="hang" style="gap:6px"><button class="nut nho" data-sua="${i}">Sửa giờ</button><button class="nut nho" data-tat="${i}">${x.tat ? 'Bật' : 'Tắt'}</button></div></div>`; }).join('')}</div>
         <button class="nut chinh rong" id="themCa" style="margin-top:12px">＋ Thêm ca mới</button>
         <p class="mo" style="margin-top:10px">Mỗi buổi làm theo ca tính 0,5 công. Ca tắt thì tổ trưởng không chọn được nữa, điểm danh cũ vẫn giữ ca cũ.</p>`;
@@ -69,9 +69,9 @@
     };
     const nhap = (tieuDe, gio, xong) => G.hop(tieuDe, `<label class="o"><span>Giờ làm (1 hoặc 2 đoạn)</span><input type="text" id="gio" value="${G.esc(gio)}" placeholder="VD: 06:00-11:00, 14:00-17:00"></label><div class="mo" id="kt"></div><button class="nut chinh rong" id="ok">Lưu</button>`, (o, dong) => {
       const ip = o.querySelector('#gio'); const kt = o.querySelector('#kt');
-      const tinh = () => { const seg = G.docGioCa(ip.value); kt.textContent = seg.length ? '= ' + tenGio(seg) + (seg.some(([, b]) => phut(b) > 720) ? ' · sáng + chiều' : ' · chỉ buổi sáng') : 'Nhập giờ vào–ra, 2 đoạn cách nhau dấu phẩy'; return seg; };
+      const tinh = () => { const seg = G.docGioCa(ip.value); kt.textContent = seg.length ? '= ' + tenGio(seg) + (seg.some(([a0]) => phut(a0) < 720) && seg.some(([, b]) => phut(b) > 720) ? ' · sáng + chiều' : ' · thiếu buổi sáng hoặc chiều') : 'Nhập giờ vào–ra, 2 đoạn cách nhau dấu phẩy'; return seg; };
       ip.oninput = tinh; tinh();
-      o.querySelector('#ok').onclick = () => { const seg = tinh(); if (!seg.length) return; dong(); xong(seg.map((x) => x.join('-')).join(', ')).catch((e) => G.bao(e.message, true)); };
+      o.querySelector('#ok').onclick = () => { const seg = tinh(); if (!seg.length) return; if (!seg.some(([a0]) => phut(a0) < 720) || !seg.some(([, b0]) => phut(b0) > 720)) { kt.textContent = 'Ca phải có cả buổi sáng và buổi chiều'; kt.style.color = 'var(--do)'; return; } dong(); xong(seg.map((x) => x.join('-')).join(', ')).catch((e) => G.bao(e.message, true)); };
     });
     ve();
   } };
