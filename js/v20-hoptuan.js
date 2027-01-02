@@ -126,6 +126,8 @@
     const choSua = !laPhap() && (!khoaHop || laTBP());
     // chọn mặc định: đã đăng ký + bắt buộc; nháp đè lên
     gy.forEach((x) => { if (!(x.khoa in n.chon) && (x.da || x.bb)) n.chon[x.khoa] = true; });
+    /* 02/01/2027: bỏ phần Gợi ý — chỉ giữ việc đã đăng ký và sự kiện (tự vào kế hoạch); gợi ý khác (tiếp tục, phiếu) không còn chọn */
+    gy.forEach((x) => { if (!(x.da || x.bb) && /^(TIEP|P)\|/.test(x.khoa)) delete n.chon[x.khoa]; if (x.da || x.bb) n.chon[x.khoa] = true; });
     const chuaGhi = kq.dong.filter((x) => x.tt === 'chuaGhi' && !(n.kh[x.khoa] && n.kh[x.khoa].tt));
     const gt = kq.luuY.filter((x) => x.loai === 'giaiTrinh'); const gtThieu = gt.filter((x) => !(n.phanHoi[x.ma] && n.phanHoi[x.ma].nd) && !(x.traLoi && x.traLoi.nd));
     const canKT = chuaGhi.length + gtThieu.length;
@@ -170,7 +172,7 @@
     const chonDS = Object.keys(n.chon).filter((k) => n.chon[k]);
     h += `<details class="the" open id="buoc3" data-mo="b3"><summary><h2 style="display:inline">Bước 3 · Kế hoạch tuần ${tenTuan(ph.keHoach)}</h2></summary>
       <p class="mo" style="margin-top:4px">Việc thường xuyên theo phân công (tưới, vệ sinh, nhổ cỏ) tự có trong kế hoạch, không cần chọn.</p>
-      ${gy.length ? `<b>Gợi ý (${gy.length})</b>${gy.map((x) => `<label class="hang" style="padding:6px 0;border-bottom:1px solid var(--vien2,#E7ECE6);gap:8px"><input type="checkbox" data-chon="${esc(x.khoa)}" ${n.chon[x.khoa] ? 'checked' : ''} ${choSua ? '' : 'disabled'}><span class="gian"><b>${esc(x.ten)}</b> · ${esc(x.noi || 'phạm vi chung')}${x.bb ? ' <span class="chip cam">Bắt buộc</span>' : ''}<div class="mo">${esc(x.ly)}${x.maV && x.cum ? ' · ' + esc(tienDo(x.maV, x.cum)) : ''}</div></span></label>`).join('')}` : ''}
+      ${(() => { const co = gy.filter((x) => x.da || x.bb); return co.length ? `<div class="the" style="padding:8px;background:var(--nen2,#F3F7EE)"><b>Đã có sẵn trong kế hoạch (${co.length})</b>${co.map((x) => `<div class="mo">• ${esc(x.ten)} · ${esc(x.noi || 'phạm vi chung')}${/^SK\|/.test(x.khoa) ? ' · <b>sự kiện</b>' : x.bb ? ' · <b>bắt buộc</b>' : ' · đã đăng ký'}</div>`).join('')}</div>` : ''; })()}
       <div style="margin-top:10px"><b>Việc định kỳ · chọn đầu việc rồi chọn cụm</b>${dvs.map((v) => { const cums = [...new Set((G.dsVT(v.ma) || []).map((x) => x.cum))]; return `<details ${st.mo['dv' + v.ma] ? 'open' : ''} data-mo="dv${v.ma}" style="padding:4px 0"><summary>${esc(v.ten)} <span class="mo">${cums.filter((c) => n.chon['DK|' + v.ma + '|' + c]).length ? '· đã chọn ' + cums.filter((c) => n.chon['DK|' + v.ma + '|' + c]).length + ' cụm' : ''}</span></summary>
         <div class="chon boc">${cums.map((c) => { const k = 'DK|' + v.ma + '|' + c; return `<button type="button" data-cum="${esc(k)}" class="${n.chon[k] ? 'dang' : ''}" ${choSua ? '' : 'disabled'}>${esc(c)}<small class="mo" style="display:block">${esc(tienDo(v.ma, c))}</small></button>`; }).join('')}</div>
         ${cums.filter((c) => n.chon['DK|' + v.ma + '|' + c]).map((c) => { const k = 'DK|' + v.ma + '|' + c; const tong = (G.dsVT(v.ma) || []).filter((y) => y.cum === c).length; const ch = (n.vt[k] || []).length;
